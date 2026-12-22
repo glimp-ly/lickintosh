@@ -49,6 +49,10 @@ Singleton {
     function activate(id) {
         var c = root.table[id]
         if (!c) return
+        if (c.internal === "osk") {
+            OskState.toggle()
+            return
+        }
         if (c.kind === "memo") {
             root.toggleMemo()
             return

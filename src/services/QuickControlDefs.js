@@ -65,10 +65,9 @@ function defs(tr) {
             on: "setsid orca >/dev/null 2>&1 &", off: "pkill -x orca"
         },
         onScreenKeyboardWidget: {
-            title: "Clavier visuel", icon: "notch/type.svg", category: "utilities",
-            avail: "command -v wvkbd-mobintl",
-            state: "pgrep -x wvkbd-mobintl",
-            on: "setsid wvkbd-mobintl >/dev/null 2>&1 &", off: "pkill -x wvkbd-mobintl"
+            title: "Clavier visuel", icon: "notch/type.svg", category: "utilities", kind: "action", internal: "osk",
+            avail: "command -v ydotool",
+            cmd: "true"
         },
         switchUserWidget: {
             title: "Changer d'utilisateur", icon: "notch/users.svg", category: "utilities", kind: "action",

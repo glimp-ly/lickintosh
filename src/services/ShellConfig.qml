@@ -51,6 +51,10 @@ Singleton {
                 property list<var> pinnedFiles: []
             }
 
+            property JsonObject osk: JsonObject {
+                property string layout: ""
+            }
+
             property JsonObject battery: JsonObject {
                 property string powerProfile: ""
             }
