@@ -39,6 +39,7 @@ RowLayout {
         case "controlcenter": return t.showControlCenter
         case "ai":            return t.showAI
         case "clock":         return t.clockVisible
+        case "battery":       return t.batteryVisible
         default:              return true
         }
     }
@@ -56,10 +57,7 @@ RowLayout {
         case "ai":            return aiComp
         case "clock":         return clockComp
         case "keyboard":      return keyboardComp
-        case "vpn":           return vpnComp
-        case "weather":       return weatherComp
         case "focus":         return focusComp
-        case "nowplaying":    return nowPlayingComp
         case "record":        return recordComp
         case "mirror":        return mirrorComp
         default:              return id.indexOf("qc:") === 0 ? controlComp : null
@@ -332,18 +330,13 @@ RowLayout {
         id: keyboardComp
 
         Item {
-            implicitWidth: _kbText.implicitWidth
+            implicitWidth: 16
             implicitHeight: 16
 
-            Text {
-                id: _kbText
+            StatusGlyph {
                 anchors.centerIn: parent
-                text: KeyboardState.selectedLayout.toUpperCase()
-                font.pixelSize: 12
-                font.weight: Font.DemiBold
-                font.family: "SF Pro Text"
-                color: "#FFFFFF"
-                renderType: Text.NativeRendering
+                icon: "devices/keyboard.svg"
+                size: 15
             }
 
             MouseArea {
@@ -363,108 +356,17 @@ RowLayout {
     }
 
     Component {
-        id: vpnComp
-
-        Item {
-            id: _vpn
-            property bool active: false
-            implicitWidth: _vpn.active ? 14 : 0
-            implicitHeight: 14
-
-            StatusGlyph {
-                anchors.centerIn: parent
-                visible: _vpn.active
-                icon: "notch/shield.svg"
-                size: 14
-            }
-
-            Process {
-                id: _vpnProbe
-                command: ["sh", "-c", "command -v nmcli >/dev/null 2>&1 && nmcli -t -f TYPE,STATE connection show --active | grep -Eq '^(vpn|wireguard):'"]
-                onExited: (code) => _vpn.active = (code === 0)
-            }
-
-            Timer {
-                interval: 10000
-                repeat: true
-                running: true
-                triggeredOnStart: true
-                onTriggered: if (!_vpnProbe.running) _vpnProbe.running = true
-            }
-        }
-    }
-
-    Component {
-        id: weatherComp
-
-        Item {
-            implicitWidth: WeatherState.available ? _wText.implicitWidth : 0
-            implicitHeight: 16
-
-            Text {
-                id: _wText
-                anchors.centerIn: parent
-                text: Math.round(WeatherState.tempC) + "°"
-                font.pixelSize: 13
-                font.family: "SF Pro Text"
-                color: "#FFFFFF"
-                renderType: Text.NativeRendering
-            }
-        }
-    }
-
-    Component {
         id: focusComp
 
         Item {
-            implicitWidth: NotchState.focusActive ? 14 : 0
-            implicitHeight: 14
+            implicitWidth: 15
+            implicitHeight: 15
 
             StatusGlyph {
                 anchors.centerIn: parent
-                visible: NotchState.focusActive
-                icon: "dnd.svg"
+                icon: "notch/moon.svg"
                 size: 14
-            }
-        }
-    }
-
-    Component {
-        id: nowPlayingComp
-
-        Item {
-            id: _np
-            implicitWidth: MprisState.hasPlayer ? Math.min(170, _npText.implicitWidth + 20) : 0
-            implicitHeight: 16
-            clip: true
-
-            StatusGlyph {
-                id: _npIcon
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                icon: "notch/music.svg"
-                size: 13
-                color: MprisState.isPlaying ? "#FFFFFF" : "#AAAAAA"
-            }
-
-            Text {
-                id: _npText
-                anchors.left: _npIcon.right
-                anchors.leftMargin: 6
-                anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(implicitWidth, 150)
-                elide: Text.ElideRight
-                text: MprisState.trackTitle
-                font.pixelSize: 12
-                font.family: "SF Pro Text"
-                color: MprisState.isPlaying ? "#FFFFFF" : "#AAAAAA"
-                renderType: Text.NativeRendering
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: MprisState.togglePlaying()
+                color: NotchState.focusActive ? "#FFFFFF" : "#7d7d82"
             }
         }
     }
@@ -475,19 +377,19 @@ RowLayout {
         Item {
             id: _mir
             property bool active: false
-            implicitWidth: _mir.active ? 14 : 0
-            implicitHeight: 14
+            implicitWidth: 15
+            implicitHeight: 15
 
             StatusGlyph {
                 anchors.centerIn: parent
-                visible: _mir.active
                 icon: "notch/monitor.svg"
                 size: 14
+                color: _mir.active ? "#0a84ff" : "#7d7d82"
             }
 
             Process {
                 id: _mirProbe
-                command: ["sh", "-c", "command -v hyprctl >/dev/null 2>&1 && hyprctl monitors -j 2>/dev/null | grep '\"mirrorOf\"' | grep -vq 'none'"]
+                command: ["sh", "-c", "command -v hyprctl >/dev/null 2>&1 && hyprctl monitors -j 2>/dev/null | grep '\\"mirrorOf\\"' | grep -vq 'none'"]
                 onExited: (code) => _mir.active = (code === 0)
             }
 
@@ -505,30 +407,15 @@ RowLayout {
         id: recordComp
 
         Item {
-            implicitWidth: ScreenshotState.recording ? _recRow.implicitWidth : 0
+            implicitWidth: ScreenshotState.recording ? 16 : 0
             implicitHeight: 16
 
-            Row {
-                id: _recRow
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 5
+            StatusGlyph {
+                anchors.centerIn: parent
                 visible: ScreenshotState.recording
-
-                Rectangle {
-                    width: 8
-                    height: 8
-                    radius: 4
-                    color: "#FF453A"
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-
-                Text {
-                    text: I18n.tr("Arrêter")
-                    font.pixelSize: 12
-                    font.family: "SF Pro Text"
-                    color: "#FFFFFF"
-                    renderType: Text.NativeRendering
-                }
+                icon: "notch/stop-circle.svg"
+                size: 15
+                color: "#FF453A"
             }
 
             MouseArea {

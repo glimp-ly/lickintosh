@@ -74,8 +74,10 @@ Singleton {
                 property string clockFormat:  "ddd d MMM HH:mm"
                 property int    barHeight:    30
                 property string background:   "none"
+                property bool   floating:     false
+                property real   backgroundOpacity: 0.85
                 property list<string> statusOrder:  []
-                property list<string> statusHidden: ["nowplaying", "focus", "mirror", "vpn", "keyboard", "weather"]
+                property list<string> statusHidden: ["focus", "mirror", "keyboard"]
                 property list<string> trayHidden:   []
             }
 

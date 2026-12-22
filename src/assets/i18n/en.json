@@ -1014,5 +1014,9 @@
  "Minuteur : %1 s": "Timer: %1 s",
  "Pointeur": "Pointer",
  "Presse-papiers": "Clipboard",
- "Enregistrement d'écran": "Screen recording"
+ "Enregistrement d'écran": "Screen recording",
+ "Éléments de la barre": "Menu bar items",
+ "Apparence de la barre": "Menu bar appearance",
+ "Barre flottante": "Floating bar",
+ "Opacité du fond": "Background opacity"
 }

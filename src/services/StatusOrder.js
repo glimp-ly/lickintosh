@@ -1,8 +1,8 @@
 .pragma library
 
-var DEFAULT_ORDER = ["tray", "record", "nowplaying", "focus", "mirror", "vpn", "btdevices", "volume", "battery", "bluetooth", "wifi", "keyboard", "weather", "spotlight", "controlcenter", "ai", "clock"]
+var DEFAULT_ORDER = ["tray", "record", "focus", "mirror", "btdevices", "volume", "battery", "bluetooth", "wifi", "keyboard", "spotlight", "controlcenter", "ai", "clock"]
 
-var DEFAULT_HIDDEN = ["nowplaying", "focus", "mirror", "vpn", "keyboard", "weather"]
+var DEFAULT_HIDDEN = ["focus", "mirror", "keyboard"]
 
 function isKnown(id) {
     return DEFAULT_ORDER.indexOf(id) !== -1 || (id.indexOf("qc:") === 0 && id.length > 3)

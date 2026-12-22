@@ -21,10 +21,7 @@ ContentPage {
         case "ai":            return I18n.tr("IA")
         case "clock":         return I18n.tr("Horloge")
         case "keyboard":      return I18n.tr("Disposition du clavier")
-        case "vpn":           return I18n.tr("VPN")
-        case "weather":       return I18n.tr("Météo")
         case "focus":         return I18n.tr("Focus")
-        case "nowplaying":    return I18n.tr("Lecture en cours")
         case "mirror":        return I18n.tr("Recopie d'écran")
         case "record":        return I18n.tr("Enregistrement d'écran")
         default:
@@ -86,6 +83,27 @@ ContentPage {
     }
 
     ContentSection {
+        title: I18n.tr("Apparence de la barre")
+
+        ConfigSwitch {
+            text: I18n.tr("Barre flottante")
+            checked: ShellConfig.options.topbar.floating
+            onToggled: function(v) { ShellConfig.options.topbar.floating = v }
+        }
+
+        ConfigSlider {
+            text: I18n.tr("Opacité du fond")
+            enabled: ShellConfig.options.topbar.background !== "none"
+            from: 0
+            to: 100
+            decimals: 0
+            valueSuffix: " %"
+            value: ShellConfig.options.topbar.backgroundOpacity * 100
+            onMoved: function(v) { ShellConfig.options.topbar.backgroundOpacity = v / 100 }
+        }
+    }
+
+    ContentSection {
         title: I18n.tr("Horloge")
 
         ConfigSwitch {
@@ -134,47 +152,7 @@ ContentPage {
     }
 
     ContentSection {
-        title: I18n.tr("Éléments affichés")
-
-        ConfigSwitch {
-            text: I18n.tr("Bluetooth")
-            checked: ShellConfig.options.topbar.showBluetooth
-            onToggled: function(v) { ShellConfig.options.topbar.showBluetooth = v }
-        }
-
-        ConfigSwitch {
-            text: I18n.tr("Wi-Fi")
-            checked: ShellConfig.options.topbar.showWifi
-            onToggled: function(v) { ShellConfig.options.topbar.showWifi = v }
-        }
-
-        ConfigSwitch {
-            text: I18n.tr("Icônes système (tray)")
-            checked: ShellConfig.options.topbar.showSystemTray
-            onToggled: function(v) { ShellConfig.options.topbar.showSystemTray = v }
-        }
-
-        ConfigSwitch {
-            text: I18n.tr("Control Center")
-            checked: ShellConfig.options.topbar.showControlCenter
-            onToggled: function(v) { ShellConfig.options.topbar.showControlCenter = v }
-        }
-
-        ConfigSwitch {
-            text: I18n.tr("IA")
-            checked: ShellConfig.options.topbar.showAI
-            onToggled: function(v) { ShellConfig.options.topbar.showAI = v }
-        }
-
-        ConfigSwitch {
-            text: I18n.tr("Spotlight")
-            checked: ShellConfig.options.topbar.showSpotlight
-            onToggled: function(v) { ShellConfig.options.topbar.showSpotlight = v }
-        }
-    }
-
-    ContentSection {
-        title: I18n.tr("Ordre des icônes")
+        title: I18n.tr("Éléments de la barre")
 
         CFText {
             Layout.fillWidth: true
@@ -191,10 +169,10 @@ ContentPage {
                 required property string modelData
                 required property int index
                 text: root.statusLabel(modelData)
-                checked: !StatusLayout.isHidden(modelData)
+                checked: StatusLayout.isShown(modelData)
                 canMoveUp: index > 0
                 canMoveDown: index < StatusLayout.order.length - 1
-                onToggled: function(v) { StatusLayout.setHidden(modelData, !v) }
+                onToggled: function(v) { StatusLayout.setShown(modelData, v) }
                 onMoveUp: StatusLayout.move(modelData, -1)
                 onMoveDown: StatusLayout.move(modelData, 1)
             }

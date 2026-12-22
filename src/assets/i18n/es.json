@@ -1292,5 +1292,9 @@
  "Minuteur : %1 s": "Temporizador: %1 s",
  "Pointeur": "Puntero",
  "Presse-papiers": "Portapapeles",
- "Enregistrement d'écran": "Grabación de pantalla"
+ "Enregistrement d'écran": "Grabación de pantalla",
+ "Éléments de la barre": "Elementos de la barra",
+ "Apparence de la barre": "Apariencia de la barra",
+ "Barre flottante": "Barra flotante",
+ "Opacité du fond": "Opacidad del fondo"
 }

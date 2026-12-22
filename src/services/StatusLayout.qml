@@ -28,6 +28,24 @@ Singleton {
     readonly property var order: O.normalize(ShellConfig.options.topbar.statusOrder)
     readonly property var visibleIds: O.visibleOrder(ShellConfig.options.topbar.statusOrder, ShellConfig.options.topbar.statusHidden)
 
+    readonly property var flagKeys: ({
+        tray: "showSystemTray", bluetooth: "showBluetooth", wifi: "showWifi",
+        spotlight: "showSpotlight", controlcenter: "showControlCenter", ai: "showAI",
+        clock: "clockVisible", battery: "batteryVisible"
+    })
+
+    function isShown(id) {
+        var key = root.flagKeys[id]
+        if (key) return ShellConfig.options.topbar[key]
+        return !root.isHidden(id)
+    }
+
+    function setShown(id, on) {
+        var key = root.flagKeys[id]
+        if (key) ShellConfig.options.topbar[key] = on
+        else root.setHidden(id, !on)
+    }
+
     function isHidden(id) {
         return O.isHidden(ShellConfig.options.topbar.statusHidden, id)
     }

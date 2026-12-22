@@ -39,9 +39,15 @@ Rectangle {
     implicitHeight: themeHeight
     color:          themeBackground
 
+    readonly property bool floating: ShellConfig.options.topbar.floating
+    readonly property real bgOpacity: ShellConfig.options.topbar.backgroundOpacity
+    radius: root.floating ? 14 : 0
     anchors.top:   parent.top
     anchors.left:  parent.left
     anchors.right: parent.right
+    anchors.topMargin:   root.floating ? 6 : 0
+    anchors.leftMargin:  root.floating ? 10 : 0
+    anchors.rightMargin: root.floating ? 10 : 0
 
 
     readonly property real notchZoneLeft:  root.themeMargin + menuBarItem.width
@@ -70,13 +76,15 @@ Rectangle {
     Rectangle {
         anchors.fill: parent
         visible: ShellConfig.options.topbar.background === "solid"
-        color: Theme.isLight ? "#d9f2f2f7" : "#d91c1c1e"
+        radius: root.radius
+        color: Theme.isLight ? Qt.rgba(0.95, 0.95, 0.97, root.bgOpacity) : Qt.rgba(0.11, 0.11, 0.12, root.bgOpacity)
     }
 
     Loader {
         anchors.fill: parent
         active: ShellConfig.options.topbar.background === "glass"
-        sourceComponent: BoxGlass { radius: 0 }
+        opacity: root.bgOpacity
+        sourceComponent: BoxGlass { radius: root.radius }
     }
 
     RowLayout {

@@ -87,7 +87,7 @@ ShellRoot {
             implicitHeight: 420
             color: "transparent"
             exclusionMode: ExclusionMode.Normal
-            exclusiveZone: ShellConfig.options.menuBar.autoHide ? 0 : barHeight
+            exclusiveZone: ShellConfig.options.menuBar.autoHide ? 0 : barHeight + (ShellConfig.options.topbar.floating ? 6 : 0)
             WlrLayershell.keyboardFocus: NotchState.expanded ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
             mask: NotchState.visualState === "idle" ? _barMask : _fullMask
