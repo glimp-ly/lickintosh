@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Lickintosh — A macOS Tahoe-inspired desktop shell for Hyprland built with Quickshell and Qt 6, with real Liquid Glass and water shaders.">
+  <meta name="color-scheme" content="light dark">
+  <title>Lickintosh — macOS Tahoe for Hyprland</title>
+  <link rel="icon" type="image/png" href="assets/img/lickintosh-logo.png">
+  <script>(function(){try{var t=localStorage.getItem("lickintosh-theme");if(t==="dark"||t==="light"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}document.documentElement.classList.add("is-preload");})();</script>
+  <style>html[data-theme="dark"],html[data-theme="dark"] body{background:#000000;color:#f5f5f7;}</style>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/i18n.js" defer></script>
+  <script src="js/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main" data-i18n="a11y.skip">Skip to content</a>
+
+  <header class="globalnav" role="banner">
+    <div class="globalnav-inner">
+      <a class="globalnav-brand" href="#overview" aria-label="Lickintosh">
+        <img src="assets/img/lickintosh-logo.png" alt="" class="brand-logo" width="22" height="22">
+        <span class="brand-word">lickintosh</span>
+      </a>
+
+      <nav class="globalnav-links" aria-label="Quick links">
+        <a href="https://github.com/kelian-4/lickintosh" target="_blank" rel="noopener noreferrer" data-i18n="globalnav.github">GitHub</a>
+        <a href="https://github.com/kelian-4/lickintosh/tree/dev/plugin" target="_blank" rel="noopener noreferrer" data-i18n="globalnav.plugin">Plugin</a>
+        <a href="https://github.com/kelian-4/lickintosh/releases" target="_blank" rel="noopener noreferrer" data-i18n="globalnav.releases">Releases</a>
+        <a href="https://github.com/kelian-4/lickintosh/issues" target="_blank" rel="noopener noreferrer" data-i18n="globalnav.issues">Issues</a>
+      </nav>
+
+      <div class="globalnav-controls">
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" class="lang-btn" data-lang="en" aria-pressed="true">EN</button>
+          <button type="button" class="lang-btn" data-lang="fr" aria-pressed="false">FR</button>
+          <button type="button" class="lang-btn" data-lang="es" aria-pressed="false">ES</button>
+        </div>
+        <button type="button" class="theme-toggle" id="themeToggle" aria-label="Toggle color theme" title="Toggle color theme">
+          <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"></circle>
+            <path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20.2 14.8A8.2 8.2 0 0 1 9.2 3.8a8.4 8.4 0 1 0 11 11z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="localnav" id="localnav" aria-label="Section navigation">
+    <div class="localnav-inner">
+      <button type="button" class="localnav-arrow localnav-arrow-prev" id="localnavPrev" aria-label="Scroll sections left">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M10 3.5L5.5 8L10 12.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+      </button>
+
+      <div class="localnav-menu" id="localnavMenu">
+        <a href="#overview" class="localnav-link is-active" data-i18n="nav.overview">Overview</a>
+        <a href="#highlights" class="localnav-link" data-i18n="nav.interface">Interface</a>
+        <a href="#bento" class="localnav-link" data-i18n="nav.desktop">Desktop</a>
+        <a href="#poseidon" class="localnav-link" data-i18n="nav.poseidon">Liquid Glass</a>
+        <a href="#plugin" class="localnav-link" data-i18n="nav.plugin">Plugin</a>
+        <a href="#install" class="localnav-link" data-i18n="nav.install">Install</a>
+        <a href="#faq" class="localnav-link" data-i18n="nav.faq">FAQ</a>
+      </div>
+
+      <button type="button" class="localnav-arrow localnav-arrow-next" id="localnavNext" aria-label="Scroll sections right">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M6 3.5L10.5 8L6 12.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+      </button>
+
+      <div class="localnav-actions">
+        <a href="#install" class="pill-cta pill-cta-sm" data-i18n="nav.cta">Get started</a>
+      </div>
+    </div>
+  </nav>
+
+  <main id="main">
+    <section class="hero" id="overview">
+      <div class="container hero-copy">
+        <div class="hero-logo-wrap hero-enter" style="--d: 0ms">
+          <img src="assets/img/lickintosh-logo.png" alt="Lickintosh" class="hero-logo" width="76" height="76">
+        </div>
+        <h1 class="hero-headline hero-enter" style="--d: 80ms">
+          <span data-i18n="hero.titleLine1">macOS Tahoe.</span>
+          <span class="headline-accent" data-i18n="hero.titleLine2">Built for Hyprland.</span>
+        </h1>
+        <p class="hero-lead hero-enter" style="--d: 160ms">
+          <span data-i18n="hero.subtitle">A desktop shell written in QML with Quickshell, paired with a standalone Hyprland plugin for real Liquid Glass and water shaders, made by</span>
+          <a class="hero-author-link" href="https://github.com/kelian-4" target="_blank" rel="noopener noreferrer">kelian</a>.
+        </p>
+
+        <div class="hero-actions hero-enter" style="--d: 240ms">
+          <a href="#install" class="pill-cta pill-cta-lg" data-i18n="hero.primaryCta">Install Lickintosh</a>
+          <a href="https://github.com/kelian-4/lickintosh" target="_blank" rel="noopener noreferrer" class="pill-secondary pill-cta-lg">
+            <span data-i18n="hero.secondaryCta">View on GitHub</span>
+            <svg class="cta-arrow" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+          </a>
+        </div>
+
+        <div class="hero-meta hero-enter" style="--d: 310ms">
+          <span class="meta-chip" data-i18n="hero.metaLicense">GPL-3.0-or-later</span>
+          <a href="https://github.com/kelian-4/lickintosh/stargazers" target="_blank" rel="noopener noreferrer" class="meta-chip meta-chip-live" id="githubStatsPill" hidden>
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M8 1.5l1.96 3.97 4.38.64-3.17 3.09.75 4.36L8 11.5l-3.92 2.06.75-4.36L1.66 6.11l4.38-.64L8 1.5z" fill="currentColor"></path>
+            </svg>
+            <span id="ghStars">--</span>
+            <span class="meta-sep">·</span>
+            <span id="ghForks">--</span>
+            <span data-i18n="hero.forksLabel">forks</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="hero-stage-wrap hero-enter" style="--d: 380ms">
+        <div class="hero-stage" id="heroStage">
+          <div class="display-bezel">
+            <img
+              src="https://github.com/user-attachments/assets/bba9e432-9503-44a3-b68d-7e639a09ac38"
+              data-fallback="assets/img/wallpaper-tahoe.jpg"
+              alt="Lickintosh desktop shell on Hyprland"
+              data-i18n-alt="hero.desktopAlt"
+              width="1366"
+              height="768"
+              decoding="async"
+              class="hero-desktop-img"
+            >
+          </div>
+          <div class="hero-glass-strip" aria-hidden="true">
+            <span data-i18n="hero.strip1">Spotlight &amp; Control Center</span>
+            <span class="strip-dot"></span>
+            <span data-i18n="hero.strip2">Top Bar &amp; Notch</span>
+            <span class="strip-dot"></span>
+            <span data-i18n="hero.strip3">Dock &amp; Lock Screen</span>
+            <span class="strip-dot"></span>
+            <span data-i18n="hero.strip4">Liquid Glass &amp; Poséidon</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-tinted" id="highlights">
+      <div class="container">
+        <div class="section-header-row reveal reveal-up">
+          <div>
+            <p class="section-eyebrow" data-i18n="highlights.eyebrow">Interface</p>
+            <h2 class="section-headline" data-i18n="highlights.title">Get the highlights.</h2>
+          </div>
+          <div class="gallery-controls" aria-label="Gallery navigation">
+            <button type="button" class="circle-btn" id="galleryPrev" aria-label="Previous slide">
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M12.5 5L7.5 10L12.5 15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+            </button>
+            <button type="button" class="circle-btn" id="galleryNext" aria-label="Next slide">
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M7.5 5L12.5 10L7.5 15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="gallery-track" id="galleryTrack" tabindex="0" aria-label="Lickintosh feature gallery">
+        <article class="gallery-card gallery-card-fused gallery-card-gif sheen-card reveal reveal-slide" style="--stagger: 0ms">
+          <div class="gallery-media gallery-media-gif">
+            <img src="assets/media/spotlight.gif" alt="Lickintosh Spotlight search animation" data-i18n-alt="highlights.slide1Alt" loading="lazy">
+          </div>
+          <div class="gallery-card-copy">
+            <span class="card-kicker" data-i18n="highlights.slide1Kicker">Spotlight</span>
+            <h3 data-i18n="highlights.slide1Title">Apps, files, calculator, and clipboard in one press.</h3>
+            <p data-i18n="highlights.slide1Desc">Press SUPER + Space to search apps, recent files, system actions, math, and text or image clipboard history.</p>
+          </div>
+        </article>
+
+        <article class="gallery-card gallery-card-fused gallery-card-shot sheen-card reveal reveal-slide" style="--stagger: 90ms">
+          <div class="gallery-media gallery-media-shot">
+            <img
+              src="https://github.com/user-attachments/assets/66731d92-1944-42ce-816a-512671c8297e"
+              data-fallback="assets/img/wallpaper-tahoe.jpg"
+              alt="Lickintosh Control Center panel"
+              data-i18n-alt="highlights.slide2Alt"
+              loading="lazy"
+            >
+          </div>
+          <div class="gallery-card-copy">
+            <span class="card-kicker" data-i18n="highlights.slide2Kicker">Control Center</span>
+            <h3 data-i18n="highlights.slide2Title">17 editable controls at your fingertips.</h3>
+            <p data-i18n="highlights.slide2Desc">Wi-Fi, Bluetooth, KDE Connect, Now Playing, Focus, screenshot, brightness, sound, dark mode, Game Mode, Night Shift, and timers.</p>
+          </div>
+        </article>
+
+        <article class="gallery-card gallery-card-fused gallery-card-wide sheen-card reveal reveal-slide" style="--stagger: 160ms">
+          <div class="gallery-media gallery-media-wide">
+            <img
+              src="https://github.com/user-attachments/assets/6c98b03f-9987-4055-88e4-af598535ca06"
+              data-fallback="assets/img/wallpaper-tahoe.jpg"
+              alt="Lickintosh PAM lock screen"
+              data-i18n-alt="highlights.slide3Alt"
+              loading="lazy"
+            >
+          </div>
+          <div class="gallery-card-copy">
+            <span class="card-kicker" data-i18n="highlights.slide3Kicker">Lock Screen</span>
+            <h3 data-i18n="highlights.slide3Title">PAM authentication before the desktop appears.</h3>
+            <p data-i18n="highlights.slide3Desc">Custom clock styles, media playback, notifications, startup lock, and hypridle integration for screen off and suspend.</p>
+          </div>
+        </article>
+
+        <article class="gallery-card gallery-card-fused gallery-card-shot sheen-card reveal reveal-slide" style="--stagger: 220ms">
+          <div class="gallery-media gallery-media-shot">
+            <img
+              src="https://github.com/user-attachments/assets/8964d9f3-2cb7-4f15-9c22-a10ec5304ab1"
+              data-fallback="assets/img/poseidon-poster.jpg"
+              alt="Lickintosh Apple menu and top bar"
+              data-i18n-alt="highlights.slide4Alt"
+              loading="lazy"
+            >
+          </div>
+          <div class="gallery-card-copy">
+            <span class="card-kicker" data-i18n="highlights.slide4Kicker">Top Bar &amp; Notch</span>
+            <h3 data-i18n="highlights.slide4Title">Global menu, status area, and expanding Notch.</h3>
+            <p data-i18n="highlights.slide4Desc">Apple menu, per-app global menu templates, system tray, and a Focus-aware Notch pill that can be turned off anytime.</p>
+          </div>
+        </article>
+
+        <article class="gallery-card gallery-card-fused gallery-card-gif sheen-card reveal reveal-slide" style="--stagger: 280ms">
+          <div class="gallery-media gallery-media-gif">
+            <img src="assets/media/dock.gif" alt="Lickintosh Dock hover magnification animation" data-i18n-alt="highlights.slide5Alt" loading="lazy">
+          </div>
+          <div class="gallery-card-copy">
+            <span class="card-kicker" data-i18n="highlights.slide5Kicker">Dock</span>
+            <h3 data-i18n="highlights.slide5Title">Hover magnification, running dots, and custom tint.</h3>
+            <p data-i18n="highlights.slide5Desc">Pin apps, spot open windows, reach the trash, and tune icon size, scale, overflow, and tint right in Settings.</p>
+          </div>
+        </article>
+      </div>
+
+      <div class="gallery-dots" id="galleryDots" role="tablist" aria-label="Gallery slides"></div>
+    </section>
+
+    <section class="section" id="bento">
+      <div class="container">
+        <div class="section-header-centered reveal reveal-up">
+          <p class="section-eyebrow" data-i18n="bento.eyebrow">Desktop &amp; Apps</p>
+          <h2 class="section-headline" data-i18n="bento.title">Every surface, deeply configurable.</h2>
+          <p class="section-lead" data-i18n="bento.subtitle">Native widgets, wallpapers, a multi-provider AI assistant, and a dedicated Settings app.</p>
+        </div>
+
+        <div class="bento-grid">
+          <article class="bento-card bento-card-fused bento-widgets sheen-card bento-span-7 reveal reveal-scale" style="--stagger: 0ms" id="widgetCard" data-widget-theme="glass">
+            <canvas class="widget-water-canvas" id="widgetWaterCanvas" width="640" height="360" aria-hidden="true"></canvas>
+            <div class="bento-copy-layer">
+              <div class="bento-card-head">
+                <div>
+                  <span class="card-kicker" data-i18n="bento.widgetsKicker">Desktop &amp; Widgets</span>
+                  <h3 data-i18n="bento.widgetsTitle">Four main themes, with over 10 variants.</h3>
+                </div>
+                <div class="mini-segmented" role="group" aria-label="Widget theme preview">
+                  <button type="button" class="seg-mini active" data-wtheme="glass" data-i18n="bento.themeGlass">Glass</button>
+                  <button type="button" class="seg-mini" data-wtheme="water" data-i18n="bento.themeWater">Water</button>
+                  <button type="button" class="seg-mini" data-wtheme="light" data-i18n="bento.themeLight">Light</button>
+                  <button type="button" class="seg-mini" data-wtheme="dark" data-i18n="bento.themeDark">Dark</button>
+                </div>
+              </div>
+              <p class="bento-desc" data-i18n="bento.widgetsDesc">Place widgets freely across your desktop in glass, water, light, or dark themes — alongside file icons and still, dark-mode, or video wallpapers.</p>
+            </div>
+            <div class="widget-stage">
+              <div class="widget-pills" id="widgetPills"></div>
+            </div>
+          </article>
+
+          <article class="bento-card sheen-card bento-span-5 bento-ai reveal reveal-scale" style="--stagger: 90ms">
+            <div class="ai-head">
+              <img src="assets/img/ai-full.png" alt="Lickintosh AI assistant icon" width="56" height="56" class="ai-icon">
+              <div>
+                <span class="card-kicker" data-i18n="bento.aiKicker">AI Assistant</span>
+                <h3 data-i18n="bento.aiTitle">Four providers. Cloud or local.</h3>
+              </div>
+            </div>
+            <p class="bento-desc" data-i18n="bento.aiDesc">Open the assistant from the top bar in any workspace and switch providers anytime.</p>
+            <div class="provider-grid">
+              <div class="provider-pill">
+                <span class="provider-name">Anthropic</span>
+                <span class="provider-tag" data-i18n="bento.providerCloud">API</span>
+              </div>
+              <div class="provider-pill">
+                <span class="provider-name">OpenAI</span>
+                <span class="provider-tag" data-i18n="bento.providerCloud">API</span>
+              </div>
+              <div class="provider-pill">
+                <span class="provider-name">Google Gemini</span>
+                <span class="provider-tag" data-i18n="bento.providerCloud">API</span>
+              </div>
+              <div class="provider-pill provider-local">
+                <span class="provider-name">Ollama</span>
+                <span class="provider-tag" data-i18n="bento.providerLocal">Local</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="bento-card bento-card-fused bento-osd sheen-card bento-span-5 reveal reveal-scale" style="--stagger: 140ms">
+            <div class="bento-copy-layer">
+              <span class="card-kicker" data-i18n="bento.fxKicker">OSD, Profile &amp; Window FX</span>
+              <h3 data-i18n="bento.fxTitle">Polish in every detail.</h3>
+              <p class="bento-desc" data-i18n="bento.fxDesc">Volume, brightness, and battery overlays, your ~/.face avatar across the Notch and lock screen, plus a GLSL Genie animation from the Dock.</p>
+            </div>
+            <div class="osd-shot-wrap">
+              <img
+                src="assets/img/osd.png"
+                alt="Lickintosh battery on-screen display overlay"
+                data-i18n-alt="bento.fxAlt"
+                loading="lazy"
+                class="osd-shot"
+              >
+            </div>
+          </article>
+
+          <article class="bento-card bento-card-fused bento-settings sheen-card bento-span-7 reveal reveal-scale" style="--stagger: 200ms">
+            <div class="bento-copy-layer">
+              <span class="card-kicker" data-i18n="bento.settingsKicker">System Settings</span>
+              <h3 data-i18n="bento.settingsTitle">14 panels to tune the shell visually.</h3>
+              <p class="bento-desc" data-i18n="bento.settingsDesc">Open from the Apple menu or the Dock, with built-in Software Update under General.</p>
+              <div class="settings-chips" id="settingsChips"></div>
+            </div>
+            <div class="settings-duo">
+              <img
+                src="https://github.com/user-attachments/assets/657b6060-fc4f-4797-9326-94cabac4d5cf"
+                data-fallback="assets/img/wallpaper-tahoe.jpg"
+                alt="Lickintosh Settings application view 1"
+                data-i18n-alt="bento.settingsAlt1"
+                loading="lazy"
+              >
+              <img
+                src="https://github.com/user-attachments/assets/ae88562b-6be1-4818-a47e-15a2a8c40081"
+                data-fallback="assets/img/wallpaper-aurora.jpg"
+                alt="Lickintosh Settings application view 2"
+                data-i18n-alt="bento.settingsAlt2"
+                loading="lazy"
+              >
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-dark section-poseidon" id="poseidon">
+      <div class="aurora-backdrop" aria-hidden="true"></div>
+      <div class="container">
+        <div class="section-header-centered reveal reveal-up">
+          <p class="section-eyebrow eyebrow-cyan" data-i18n="poseidon.eyebrow">Liquid Glass &amp; Poséidon</p>
+          <h2 class="section-headline headline-luminous" data-i18n="poseidon.title">Water that reacts to your cursor.</h2>
+          <p class="section-lead" data-i18n="poseidon.subtitle">Real-time simulated water on glass with optical refraction, caustics, and pointer ripples — standalone and reusable in any Qt 6 / Quickshell project.</p>
+        </div>
+
+        <div class="cinema-frame reveal reveal-scale">
+          <video
+            id="poseidonVideo"
+            class="poseidon-video"
+            src="assets/media/poseidon.mp4"
+            poster="assets/img/poseidon-poster.jpg"
+            muted
+            loop
+            playsinline
+            preload="metadata"
+          ></video>
+          <div class="video-controls">
+            <button type="button" class="video-glass-btn" id="videoPlayBtn" aria-label="Play or pause demo">
+              <svg class="icon-play" viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M6.5 4.8L15.5 10L6.5 15.2V4.8Z" fill="currentColor"></path>
+              </svg>
+              <svg class="icon-pause" viewBox="0 0 20 20" aria-hidden="true">
+                <rect x="5.5" y="4.8" width="3.2" height="10.4" rx="1" fill="currentColor"></rect>
+                <rect x="11.3" y="4.8" width="3.2" height="10.4" rx="1" fill="currentColor"></rect>
+              </svg>
+              <span id="videoPlayLabel" data-i18n="poseidon.play">Play Poséidon demo</span>
+            </button>
+            <span class="video-badge">plugin/demo/eau/poseidon.mp4 · 1366×768</span>
+          </div>
+        </div>
+
+        <div class="water-lab reveal reveal-up">
+          <div class="water-lab-head">
+            <div>
+              <h3 data-i18n="poseidon.stylesTitle">Five simulated water styles.</h3>
+              <p data-i18n="poseidon.stylesHint">Pick a style and glide or click across the glass to test live optical refraction.</p>
+            </div>
+            <div class="style-pills" id="waterStyleTabs" role="tablist" aria-label="Water glass styles">
+              <button type="button" class="style-pill active" role="tab" aria-selected="true" data-style="calm" data-i18n="poseidon.styleCalm">Calm</button>
+              <button type="button" class="style-pill" role="tab" aria-selected="false" data-style="rain" data-i18n="poseidon.styleRain">Rain</button>
+              <button type="button" class="style-pill" role="tab" aria-selected="false" data-style="cascade" data-i18n="poseidon.styleCascade">Cascade</button>
+              <button type="button" class="style-pill" role="tab" aria-selected="false" data-style="whirlpool" data-i18n="poseidon.styleWhirlpool">Whirlpool</button>
+              <button type="button" class="style-pill" role="tab" aria-selected="false" data-style="lagoon" data-i18n="poseidon.styleLagoon">Lagoon</button>
+            </div>
+          </div>
+
+          <div class="water-lab-grid">
+            <div class="water-playground" id="waterPlayground">
+              <canvas id="waterCanvas" width="760" height="420" aria-hidden="true"></canvas>
+              <div class="water-overlay-hud">
+                <div class="water-hud-top">
+                  <span class="sample-badge" id="waterActiveName">Calm</span>
+                  <span class="sample-meta" id="waterEngineBadge">WaterSim · GLSL</span>
+                </div>
+                <p id="waterActiveDesc" data-i18n="poseidon.descCalm">Gentle ambient swell with clean optical refraction and subtle pointer wake.</p>
+              </div>
+            </div>
+
+            <div class="shader-uniforms">
+              <h4 data-i18n="poseidon.uniformsTitle">Verified WaterGlass uniforms</h4>
+              <dl class="uniform-grid" id="uniformGrid">
+                <div><dt>swell</dt><dd id="uSwell">0.45</dd></div>
+                <div><dt>causticGain</dt><dd id="uCaustic">0</dd></div>
+                <div><dt>tintMode</dt><dd id="uTint">0</dd></div>
+                <div><dt>streak</dt><dd id="uStreak">0</dd></div>
+                <div><dt>fallSpeed</dt><dd id="uFall">0</dd></div>
+                <div><dt>vortexAmount</dt><dd id="uVortex">0</dd></div>
+                <div><dt>spin</dt><dd id="uSpin">0</dd></div>
+                <div><dt>damping</dt><dd>0.985</dd></div>
+              </dl>
+              <p class="uniform-note" data-i18n="poseidon.fallbackNote">Without the Hyprland plugin, Lickintosh falls back to a classic capture and notifies you cleanly.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-dark section-plugin" id="plugin">
+      <div class="container">
+        <div class="section-header-centered reveal reveal-up">
+          <p class="section-eyebrow eyebrow-blue" data-i18n="plugin.eyebrow">Hyprland Plugin · Standalone</p>
+          <h2 class="section-headline" data-i18n="plugin.title">lickintosh_blur_v1</h2>
+          <p class="section-lead" data-i18n="plugin.subtitle">Wayland clients cannot see what is rendered behind them. This C++ Hyprland plugin exports the live compositor scene via zero-copy dmabuf buffers to authorized clients — usable in any project.</p>
+          <p class="maintainer-line">
+            <span data-i18n="plugin.maintainerLabel">Maintained by</span>
+            <a href="https://github.com/kelian-4" target="_blank" rel="noopener noreferrer">kelian-4</a>
+            <span class="meta-sep">·</span>
+            <span data-i18n="plugin.contributorLabel">contribution by</span>
+            <a href="https://github.com/tom-jm69" target="_blank" rel="noopener noreferrer">tom-jm69</a>
+          </p>
+        </div>
+
+        <div class="pipeline-card sheen-card reveal reveal-scale">
+          <div class="pipeline-top">
+            <div>
+              <h3 data-i18n="plugin.levelsTitle">Choose the exact compositor capture level.</h3>
+              <p data-i18n="plugin.levelsDesc">One pass element is inserted per monitor and level, shared across all streams. Zero overhead when no client is listening.</p>
+            </div>
+            <div class="style-pills" id="levelTabs" role="tablist" aria-label="Capture levels">
+              <button type="button" class="style-pill" role="tab" aria-selected="false" data-level="bottom">bottom</button>
+              <button type="button" class="style-pill active" role="tab" aria-selected="true" data-level="top">top</button>
+              <button type="button" class="style-pill" role="tab" aria-selected="false" data-level="overlay">overlay</button>
+            </div>
+          </div>
+
+          <div class="level-detail">
+            <div class="level-metric">
+              <span class="metric-label" data-i18n="plugin.hookLabel">Hyprland hook</span>
+              <code id="levelHook">RENDER_POST_WINDOWS</code>
+            </div>
+            <div class="level-metric">
+              <span class="metric-label" data-i18n="plugin.sceneLabel">Captured scene</span>
+              <span id="levelScene" data-i18n="plugin.levelTopScene">Wallpaper, bottom layers, and windows</span>
+            </div>
+          </div>
+
+          <div class="flow-steps" aria-label="Protocol sequence">
+            <div class="flow-step reveal reveal-up" style="--stagger: 0ms">
+              <span class="flow-num">01</span>
+              <code>get_scene(output, level)</code>
+              <p data-i18n="plugin.step1">Compositor verifies same UID and allowlist before opening a stream.</p>
+            </div>
+            <div class="flow-step reveal reveal-up" style="--stagger: 80ms">
+              <span class="flow-num">02</span>
+              <code>buffer × 3 (GBM dmabuf)</code>
+              <p data-i18n="plugin.step2">Single-plane XRGB8888 buffers (linear or NVIDIA-tiled modifier) imported via EGL.</p>
+            </div>
+            <div class="flow-step reveal reveal-up" style="--stagger: 160ms">
+              <span class="flow-num">03</span>
+              <code>glBlitFramebuffer + glFlush</code>
+              <p data-i18n="plugin.step3">GPU-to-GPU copy with implicit kernel fence sync, or optional glFinish mode.</p>
+            </div>
+            <div class="flow-step reveal reveal-up" style="--stagger: 240ms">
+              <span class="flow-num">04</span>
+              <code>frame → release(index)</code>
+              <p data-i18n="plugin.step4">Client samples the texture and releases it; RTLD_NODELETE ensures safe unloads.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="plugin-specs-grid">
+          <div class="spec-tile sheen-card reveal reveal-up" style="--stagger: 0ms">
+            <h4 data-i18n="plugin.spec1Title">Compositor-side security</h4>
+            <p data-i18n="plugin.spec1Desc">Checks session UID plus executable or comm name against LICKINTOSH_BLUR_ALLOW (defaults to quickshell, handles Nix wrappers).</p>
+          </div>
+          <div class="spec-tile sheen-card reveal reveal-up" style="--stagger: 70ms">
+            <h4 data-i18n="plugin.spec2Title">QML, C, and Rust clients</h4>
+            <p data-i18n="plugin.spec2Desc">Ships with the native Lickintosh.Blur QML module (BlurScene), blurdump EGL diagnostic tool, and documented C, QML, and Rust examples.</p>
+          </div>
+          <div class="spec-tile sheen-card reveal reveal-up" style="--stagger: 140ms">
+            <h4 data-i18n="plugin.spec3Title">Window FX transformer</h4>
+            <p data-i18n="plugin.spec3Desc">Includes lickintosh_window_fx_v1 and lickintosh-fxd to render windows onto custom GLSL meshes with custom uniforms.</p>
+          </div>
+          <div class="spec-tile sheen-card reveal reveal-up" style="--stagger: 210ms">
+            <h4 data-i18n="plugin.spec4Title">Hyprland ABI aware</h4>
+            <p data-i18n="plugin.spec4Desc">Verifies Hyprland version at load time and refuses mismatches cleanly. Rebuild via hyprpm or Installer → Tools → Rebuild the plugin.</p>
+          </div>
+        </div>
+
+        <div class="code-showcase reveal reveal-up">
+          <div class="code-bar">
+            <div class="code-tabs" role="tablist" aria-label="Plugin code examples">
+              <button type="button" class="code-tab active" role="tab" aria-selected="true" data-code="qml">QML (Lickintosh.Blur)</button>
+              <button type="button" class="code-tab" role="tab" aria-selected="false" data-code="build">Build &amp; Load (fish)</button>
+              <button type="button" class="code-tab" role="tab" aria-selected="false" data-code="lua">Hyprland Lua</button>
+              <button type="button" class="code-tab" role="tab" aria-selected="false" data-code="poseidon">Poséidon Sparse Clone</button>
+            </div>
+            <button type="button" class="copy-btn" id="copyPluginCode" data-i18n="common.copy">Copy</button>
+          </div>
+          <pre class="code-block"><code id="pluginCodeContent"></code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-tinted" id="install">
+      <div class="container">
+        <div class="section-header-centered reveal reveal-up">
+          <p class="section-eyebrow" data-i18n="install.eyebrow">Installation &amp; Tech Specs</p>
+          <h2 class="section-headline" data-i18n="install.title">Up and running in three lines.</h2>
+          <p class="section-lead" data-i18n="install.subtitle">Clone the repository and run ./setup.sh. The graphical installer handles dependencies and the glass plugin.</p>
+        </div>
+
+        <div class="terminal-card reveal reveal-scale">
+          <div class="terminal-chrome">
+            <div class="traffic-lights" aria-hidden="true">
+              <span class="dot-red"></span>
+              <span class="dot-yellow"></span>
+              <span class="dot-green"></span>
+            </div>
+            <span class="terminal-title">setup.sh — lickintosh</span>
+            <button type="button" class="copy-btn copy-btn-light" id="copyInstallCode" data-i18n="common.copy">Copy</button>
+          </div>
+          <pre class="terminal-code" id="installCommand"><code>git clone https://github.com/kelian-4/lickintosh.git
+cd lickintosh
+./setup.sh</code></pre>
+          <div class="terminal-notes">
+            <span data-i18n="install.noteRoot">Do not run as root — the installer asks for sudo or doas when needed.</span>
+            <span data-i18n="install.noteDistros">Automatic dependency installation on Arch, Debian, and Fedora.</span>
+            <span data-i18n="install.noteLauncher">Managed by src/tools/lickintosh-start (crash recovery, single instance, log in ~/.local/state/lickintosh/shell.log).</span>
+          </div>
+        </div>
+
+        <div class="specs-container reveal reveal-up">
+          <div class="segmented-bar" role="tablist" aria-label="Technical reference">
+            <button type="button" class="segmented-btn active" role="tab" aria-selected="true" data-spec="options" data-i18n="specs.tabOptions">Installer Options</button>
+            <button type="button" class="segmented-btn" role="tab" aria-selected="false" data-spec="requirements" data-i18n="specs.tabRequirements">Requirements</button>
+            <button type="button" class="segmented-btn" role="tab" aria-selected="false" data-spec="keybinds" data-i18n="specs.tabKeybinds">Keybinds</button>
+            <button type="button" class="segmented-btn" role="tab" aria-selected="false" data-spec="layout" data-i18n="specs.tabLayout">Repository Layout</button>
+          </div>
+
+          <div class="spec-panel active" id="panel-options" role="tabpanel">
+            <div class="spec-table" id="optionsTable"></div>
+          </div>
+
+          <div class="spec-panel" id="panel-requirements" role="tabpanel" hidden>
+            <div class="spec-table" id="requirementsTable"></div>
+          </div>
+
+          <div class="spec-panel" id="panel-keybinds" role="tabpanel" hidden>
+            <div class="keybind-toolbar">
+              <p class="keybind-hint" data-i18n="specs.keybindHint">Main modifier: SUPER</p>
+              <input type="search" id="keybindFilter" class="apple-search" placeholder="Filter shortcuts..." data-i18n-placeholder="specs.keybindFilter" aria-label="Filter shortcuts">
+            </div>
+            <div class="keybind-grid" id="keybindGrid"></div>
+          </div>
+
+          <div class="spec-panel" id="panel-layout" role="tabpanel" hidden>
+            <div class="spec-table" id="layoutTable"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="faq">
+      <div class="container container-narrow">
+        <div class="section-header-centered reveal reveal-up">
+          <p class="section-eyebrow" data-i18n="faq.eyebrow">FAQ</p>
+          <h2 class="section-headline" data-i18n="faq.title">Questions and answers.</h2>
+        </div>
+
+        <div class="faq-list reveal reveal-up" id="faqList"></div>
+      </div>
+    </section>
+
+    <section class="section section-tinted section-cta">
+      <div class="container container-narrow">
+        <div class="cta-box sheen-card reveal reveal-scale">
+          <p class="section-eyebrow" data-i18n="cta.eyebrow">Open Source · GPL-3.0-or-later</p>
+          <h2 class="section-headline" data-i18n="cta.title">Explore the code. Contribute.</h2>
+          <p class="section-lead" data-i18n="cta.subtitle">Lickintosh 1.2 is an active beta. Pull requests for code, translations, and documentation are welcome.</p>
+          <div class="hero-actions">
+            <a href="https://github.com/kelian-4/lickintosh" target="_blank" rel="noopener noreferrer" class="pill-cta pill-cta-lg" data-i18n="cta.repoBtn">Open Repository</a>
+            <a href="https://github.com/kelian-4/lickintosh/issues" target="_blank" rel="noopener noreferrer" class="pill-secondary pill-cta-lg" data-i18n="cta.issueBtn">Report an Issue</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer" role="contentinfo">
+    <div class="container">
+      <div class="footer-notes">
+        <p data-i18n="footer.disclaimer">Lickintosh is an independent free software project released under GNU GPL-3.0-or-later, not affiliated with Apple Inc. macOS and Tahoe are trademarks of Apple Inc.</p>
+        <p data-i18n="footer.credits">Credits: Liquid Glass references OverShifted/LiquidGlass (MIT) and MacTahoe Liquid KDE (GPL-3.0); music widget and graphical installer adapted from 0-ss/MacShell (MIT); MacTahoe-icon-theme by vinceliuice (bold variant); San Francisco fonts belong to Apple; Hyprland plugin maintained by kelian-4 with contribution by tom-jm69.</p>
+      </div>
+
+      <div class="footer-columns">
+        <div class="footer-col">
+          <h3 data-i18n="footer.colExplore">Explore</h3>
+          <a href="#overview" data-i18n="nav.overview">Overview</a>
+          <a href="#highlights" data-i18n="nav.interface">Interface</a>
+          <a href="#bento" data-i18n="nav.desktop">Desktop</a>
+          <a href="#poseidon" data-i18n="nav.poseidon">Liquid Glass</a>
+          <a href="#plugin" data-i18n="nav.plugin">Plugin</a>
+        </div>
+        <div class="footer-col">
+          <h3 data-i18n="footer.colDocs">Documentation</h3>
+          <a href="https://github.com/kelian-4/lickintosh/blob/dev/README.md" target="_blank" rel="noopener noreferrer">README (EN)</a>
+          <a href="https://github.com/kelian-4/lickintosh/blob/dev/README.fr.md" target="_blank" rel="noopener noreferrer">README (FR)</a>
+          <a href="https://github.com/kelian-4/lickintosh/blob/dev/plugin/README.md" target="_blank" rel="noopener noreferrer" data-i18n="footer.linkPluginDoc">Plugin Documentation</a>
+          <a href="https://github.com/kelian-4/lickintosh/blob/dev/plugin/docs/PROTOCOLE.md" target="_blank" rel="noopener noreferrer">lickintosh_blur_v1</a>
+          <a href="https://github.com/kelian-4/lickintosh/blob/dev/plugin/demo/eau/README.md" target="_blank" rel="noopener noreferrer" data-i18n="footer.linkPoseidon">Poséidon Shaders</a>
+        </div>
+        <div class="footer-col">
+          <h3 data-i18n="footer.colCommunity">Project</h3>
+          <a href="https://github.com/kelian-4/lickintosh" target="_blank" rel="noopener noreferrer" data-i18n="footer.linkRepo">GitHub Repository</a>
+          <a href="https://github.com/kelian-4/lickintosh/releases" target="_blank" rel="noopener noreferrer" data-i18n="globalnav.releases">Releases</a>
+          <a href="https://github.com/kelian-4/lickintosh/issues" target="_blank" rel="noopener noreferrer" data-i18n="globalnav.issues">Issues</a>
+          <a href="https://github.com/kelian-4/lickintosh/blob/dev/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer" data-i18n="footer.linkContributing">Contributing</a>
+          <a href="https://github.com/kelian-4/lickintosh/blob/dev/LICENSE" target="_blank" rel="noopener noreferrer" data-i18n="footer.linkLicense">GPL-3.0 License</a>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span data-i18n="footer.bottomLine">Lickintosh · Built for Hyprland &amp; Quickshell</span>
+        <div class="footer-lang-links" role="group" aria-label="Footer language selector">
+          <button type="button" class="footer-lang-btn" data-lang="en">English</button>
+          <span>·</span>
+          <button type="button" class="footer-lang-btn" data-lang="fr">Français</button>
+          <span>·</span>
+          <button type="button" class="footer-lang-btn" data-lang="es">Español</button>
+        </div>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
