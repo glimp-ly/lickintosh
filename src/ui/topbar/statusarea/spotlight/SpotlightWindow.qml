@@ -368,9 +368,9 @@ Scope {
     }
 
     readonly property var systemActions: [
-        { title: "Screenshot région",    description: "Prefix: > | Capture zone",             cmd: "sleep 0.5 && grim -g \"$(slurp)\" ~/Pictures/Screenshots/$(date +%Y%m%d_%H%M%S).png", icon: "screenshot/region.svg",  keywords: ["screenshot", "capture", "zone", "region"], instantClose: true },
-        { title: "Screenshot écran",     description: "Prefix: > | Capture totale",           cmd: "sleep 0.5 && grim ~/Pictures/Screenshots/$(date +%Y%m%d_%H%M%S).png", icon: "screenshot/monitor.svg", keywords: ["screenshot", "capture", "ecran", "screen", "full"], instantClose: true },
-        { title: "Screenshot fenêtre",   description: "Prefix: > | Capture fenêtre active",   cmd: "sleep 0.5 && geom=$(hyprctl activewindow -j | jq -r '\"\\(.at[0]),\\(.at[1]) \\(.size[0])x\\(.size[1])\"'); grim -g \"$geom\" ~/Pictures/Screenshots/$(date +%Y%m%d_%H%M%S).png", icon: "screenshot/monitor.svg", keywords: ["screenshot", "capture", "fenetre", "window", "active"], instantClose: true },
+        { title: "Screenshot région",    description: "Prefix: > | Capture zone",             screenshotMode: "region", icon: "screenshot/region.svg",  keywords: ["screenshot", "capture", "zone", "region"], instantClose: true },
+        { title: "Screenshot écran",     description: "Prefix: > | Capture totale",           screenshotMode: "screen", icon: "screenshot/monitor.svg", keywords: ["screenshot", "capture", "ecran", "screen", "full"], instantClose: true },
+        { title: "Screenshot fenêtre",   description: "Prefix: > | Capture fenêtre active",   screenshotMode: "window", icon: "screenshot/monitor.svg", keywords: ["screenshot", "capture", "fenetre", "window", "active"], instantClose: true },
         { title: "Sélecteur de couleur", description: "Prefix: > | Copier une couleur (hex)", cmd: "sleep 0.5 && hyprpicker -a", icon: "color-picker", keywords: ["color", "couleur", "picker", "hex", "pipette"], instantClose: true },
         { title: "Google Lens",          description: "Prefix: > | Recherche visuelle",       cmd: "~/.cache/quickshell/spotlight_lens.sh", icon: "search.svg", keywords: ["lens", "image", "visuelle"], instantClose: true },
         { title: "Lock",                 description: "Prefix: > | Verrouiller",              cmd: "hyprlock", icon: "lock.svg", keywords: ["lock", "verrouiller", "verrou"] },
@@ -1100,6 +1100,7 @@ Scope {
                     if (a.isTodoItem) return a.todoDone ? I18n.tr("Supprimer") : I18n.tr("Marquer fait")
                     if (a.randomWallpaper) return I18n.tr("Changer")
                     if (a.reindex) return I18n.tr("Actualiser")
+                    if (a.screenshotMode) return I18n.tr("Capturer")
                     if (a.cmd) return I18n.tr("Exécuter")
                     if (a.path) return I18n.tr("Ouvrir")
                     return ""

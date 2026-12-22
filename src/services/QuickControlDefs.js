@@ -17,7 +17,15 @@ function defs(tr) {
             title: "Partage de connexion", icon: "notch/share.svg", category: "connectivity",
             avail: "command -v nmcli",
             state: "nmcli -t -f NAME,TYPE connection show --active | grep -q '^Hotspot:'",
-            on: "nmcli device wifi hotspot >/dev/null 2>&1 && notify-send " + sq(tr("Partage de connexion")) + " \"$(nmcli -s -g 802-11-wireless.ssid,802-11-wireless-security.psk connection show Hotspot | paste -sd ' ')\" || notify-send " + sq(tr("Partage de connexion")) + " " + sq(tr("Impossible d'activer le point d'accès")),
+            on: "f=\"$HOME/.config/lickintosh/hotspot.psk\"; mkdir -p \"$(dirname \"$f\")\"; " +
+                "[ -s \"$f\" ] || { tr -dc 'A-Za-z0-9' </dev/urandom | head -c 12 > \"$f\"; chmod 600 \"$f\"; }; " +
+                "ssid=\"$(hostname)\"; psk=\"$(cat \"$f\")\"; " +
+                "dev=\"$(nmcli -t -f DEVICE,TYPE device | awk -F: '$2==\"wifi\"{print $1; exit}')\"; " +
+                "nmcli connection delete Hotspot >/dev/null 2>&1; " +
+                "if [ -n \"$dev\" ] && nmcli device wifi hotspot ifname \"$dev\" con-name Hotspot ssid \"$ssid\" password \"$psk\" >/dev/null 2>&1; then " +
+                "nmcli connection modify Hotspot connection.autoconnect no >/dev/null 2>&1; " +
+                "notify-send " + sq(tr("Partage de connexion")) + " \"$ssid / $psk\"; " +
+                "else notify-send " + sq(tr("Partage de connexion")) + " " + sq(tr("Impossible d'activer le point d'accès")) + "; fi",
             off: "nmcli connection down Hotspot"
         },
         vpnWidget: {

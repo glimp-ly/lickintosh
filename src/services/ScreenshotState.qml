@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 
 Singleton {
     id: root
@@ -73,6 +74,27 @@ Singleton {
         stderr: SplitParser {
             onRead: function(line) { console.warn("wf-recorder: " + line) }
         }
+    }
+
+    GlobalShortcut {
+        appid: "lickintosh"
+        name: "screenshot"
+        description: "Screenshot selection"
+        onPressed: root.open("region")
+    }
+
+    GlobalShortcut {
+        appid: "lickintosh"
+        name: "screenshot-screen"
+        description: "Screenshot entire screen"
+        onPressed: root.open("screen")
+    }
+
+    GlobalShortcut {
+        appid: "lickintosh"
+        name: "screenshot-window"
+        description: "Screenshot window"
+        onPressed: root.open("window")
     }
 
     IpcHandler {

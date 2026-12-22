@@ -41,11 +41,9 @@ for _, direction in ipairs({ "left", "right", "up", "down" }) do
     )
 end
 
-hl.bind(
-    mainMod .. " + PRINT",
-    hl.dsp.exec_cmd([[mkdir -p ~/Pictures/Screenshots && grim -g "$(slurp)" - | tee ~/Pictures/Screenshots/$(date +%F_%T).png | wl-copy]])
-)
-hl.bind(mainMod .. " + SHIFT + PRINT", hl.dsp.exec_cmd([[grim -g "$(slurp)" - | wl-copy]]))
+hl.bind(mainMod .. " + PRINT", hl.dsp.global("lickintosh:screenshot"))
+hl.bind(mainMod .. " + SHIFT + PRINT", hl.dsp.global("lickintosh:screenshot-screen"))
+hl.bind(mainMod .. " + CTRL + PRINT", hl.dsp.global("lickintosh:screenshot-window"))
 
 for i = 1, 10 do
     local key = i % 10
