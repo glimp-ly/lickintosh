@@ -389,7 +389,7 @@ RowLayout {
 
             Process {
                 id: _mirProbe
-                command: ["sh", "-c", "command -v hyprctl >/dev/null 2>&1 && hyprctl monitors -j 2>/dev/null | grep '\\"mirrorOf\\"' | grep -vq 'none'"]
+                command: ["sh", "-c", "command -v hyprctl >/dev/null 2>&1 && hyprctl monitors -j 2>/dev/null | grep -F mirrorOf | grep -vq none"]
                 onExited: (code) => _mir.active = (code === 0)
             }
 
