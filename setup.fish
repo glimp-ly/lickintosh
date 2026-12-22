@@ -342,6 +342,21 @@ function link_xdg_icon --argument-names name
     end
 end
 
+function same_tree --argument-names from to
+    test -d $to; and not test -L $to; or return 1
+    diff -rq --no-dereference -x icon-theme.cache $from $to >/dev/null 2>&1
+end
+
+function replace_tree --argument-names from to
+    rm -rf $to.new
+    if not cp -a $from $to.new
+        rm -rf $to.new
+        return 1
+    end
+    rm -rf $to
+    mv $to.new $to
+end
+
 function in_group --argument-names grp
     id -nG 2>/dev/null | string split ' ' | contains -- $grp
 end
@@ -1371,10 +1386,13 @@ else
     set -l installed 0
     for f in $fonts
         set -l name (basename $f)
-        if test -e $fonts_dst/$name; and test $overwrite -eq 0
-            continue
+        if test -e $fonts_dst/$name
+            test $overwrite -eq 0; and continue
+            cmp -s $f $fonts_dst/$name; and continue
         end
-        cp -f $f $fonts_dst/$name; and set installed (math $installed + 1)
+        if cp $f $fonts_dst/.$name.tmp; and mv -f $fonts_dst/.$name.tmp $fonts_dst/$name
+            set installed (math $installed + 1)
+        end
     end
     msg "    $installed police(s) installee(s), "(math (count $fonts) - $installed)" ignoree(s)"
     if test $installed -gt 0
@@ -1405,15 +1423,18 @@ else
     mkdir -p $icons_dst
     for t in $themes
         set -l name (basename $t)
+        if same_tree $t $icons_dst/$name
+            msg "    $name deja a jour"
+            continue
+        end
         if test -e $icons_dst/$name; or test -L $icons_dst/$name
             if set -q _flag_reinstall; or ask "    $icons_dst/$name existe deja. Le remplacer ?"
-                rm -rf $icons_dst/$name
             else
                 msg "    $name conserve"
                 continue
             end
         end
-        cp -a $t $icons_dst/$name; and msg "    $name installe"
+        replace_tree $t $icons_dst/$name; and msg "    $name installe"
         command -q gtk-update-icon-cache; and gtk-update-icon-cache -f -q $icons_dst/$name 2>/dev/null
     end
 end
@@ -1426,12 +1447,13 @@ if not test -d $cursor_src
 else
     test -d $cursor_src/cursors; or msg "    attention : $cursor_src ne contient pas de dossier cursors"
     set -l cursor_install 1
-    if test -e $icons_dst/MacOS-Tahoe-Cursor; or test -L $icons_dst/MacOS-Tahoe-Cursor
+    if same_tree $cursor_src $icons_dst/MacOS-Tahoe-Cursor
+        set cursor_install 0
+        msg "    MacOS-Tahoe-Cursor deja a jour"
+    else if test -e $icons_dst/MacOS-Tahoe-Cursor; or test -L $icons_dst/MacOS-Tahoe-Cursor
         if not test -d $icons_dst/MacOS-Tahoe-Cursor/cursors
             msg "    $icons_dst/MacOS-Tahoe-Cursor est incomplet (pas de dossier cursors), remplace"
-            rm -rf $icons_dst/MacOS-Tahoe-Cursor
         else if set -q _flag_reinstall; or ask "    $icons_dst/MacOS-Tahoe-Cursor existe deja. Le remplacer ?"
-            rm -rf $icons_dst/MacOS-Tahoe-Cursor
         else
             set cursor_install 0
             msg "    MacOS-Tahoe-Cursor conserve"
@@ -1439,7 +1461,7 @@ else
     end
     if test $cursor_install -eq 1
         mkdir -p $icons_dst
-        cp -a $cursor_src $icons_dst/MacOS-Tahoe-Cursor; and msg "    MacOS-Tahoe-Cursor installe"
+        replace_tree $cursor_src $icons_dst/MacOS-Tahoe-Cursor; and msg "    MacOS-Tahoe-Cursor installe"
     end
 end
 
