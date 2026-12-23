@@ -1,5 +1,3 @@
-// Mainteneur : tom-jm69 (https://github.com/tom-jm69)
-
 #include "blurscene.h"
 
 #include <QtGui/QOpenGLContext>
@@ -14,7 +12,6 @@
 #include <poll.h>
 #include <sys/eventfd.h>
 #include <unistd.h>
-#include <vector>
 #include <wayland-client.h>
 
 #include "lickintosh-blur-v1-client-protocol.h"
@@ -34,32 +31,6 @@ bool loadEgl()
     pDestroyImage = reinterpret_cast<PFNEGLDESTROYIMAGEKHRPROC>(eglGetProcAddress("eglDestroyImageKHR"));
     pImageTarget = reinterpret_cast<PFNGLEGLIMAGETARGETTEXTURE2DOESPROC>(eglGetProcAddress("glEGLImageTargetTexture2DOES"));
     return pCreateImage && pDestroyImage && pImageTarget;
-}
-
-// GL imports (texture + EGLImage) of items removed from their window: releaseResources() runs on the
-// GUI thread with no current context, so they are freed at the next updatePaintNode in the same context.
-struct PendingGl {
-    QOpenGLContext *ctx;
-    unsigned tex;
-    void *image;
-};
-std::mutex g_pendingMx;
-std::vector<PendingGl> g_pending;
-
-void drainPending(QOpenGLContext *ctx)
-{
-    std::lock_guard<std::mutex> l(g_pendingMx);
-    for (auto it = g_pending.begin(); it != g_pending.end();) {
-        if (it->ctx != ctx) {
-            ++it;
-            continue;
-        }
-        if (it->tex)
-            ctx->functions()->glDeleteTextures(1, &it->tex);
-        if (it->image && pDestroyImage)
-            pDestroyImage(eglGetCurrentDisplay(), static_cast<EGLImageKHR>(it->image));
-        it = g_pending.erase(it);
-    }
 }
 
 struct Reg {
@@ -359,9 +330,7 @@ QSGNode *BlurScene::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
         delete node;
         return nullptr;
     }
-    drainPending(ctx);
     std::lock_guard<std::mutex> l(m_mx);
-    m_glCtx = ctx;
     if (m_resetPending) {
         for (auto &b : m_buf)
             freeGl(b);
@@ -432,24 +401,6 @@ QSGNode *BlurScene::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
 
 void BlurScene::releaseResources()
 {
-    // Item removed from its window (hidden popup, inactive Loader, destruction): without this every
-    // instance left its dmabuf imports in video memory (~20 MB per buffer at 3440x1440).
-    {
-        std::lock_guard<std::mutex> l(m_mx);
-        std::lock_guard<std::mutex> g(g_pendingMx);
-        for (auto &b : m_buf) {
-            if (m_glCtx && (b.tex || b.image))
-                g_pending.push_back({m_glCtx, b.tex, b.image});
-            b.tex = 0;
-            b.image = nullptr;
-            b.texGen = ~0u;
-        }
-        if (m_current >= 0) {
-            m_releaseMask |= 1u << m_current;
-            uint64_t one = 1;
-            (void)!write(m_wake, &one, sizeof one);
-        }
-        m_current = -1;
-    }
+    // Les ressources GL sont libérées au prochain reset/arrêt ; le contexte de rendu les détruit avec lui.
     QQuickItem::releaseResources();
 }

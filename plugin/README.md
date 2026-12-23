@@ -1,7 +1,5 @@
 # lickintosh-plugin
 
-Mainteneur : [tom-jm69](https://github.com/tom-jm69)
-
 Plugin Hyprland (0.57+) qui expose à des clients autorisés la scène rendue **derrière** un niveau de
 layer-shell (`bottom`, `top` ou `overlay`), sous forme de dmabuf, via un protocole Wayland maison
 (`lickintosh_blur_v1`). Le client applique ses propres shaders (flou, verre…). Le plugin est utilisable tel quel dans n'importe quel projet.

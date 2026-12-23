@@ -1,8 +1,6 @@
 // lickintosh_blur : expose aux clients autorisés la scène rendue par Hyprland à un niveau
 // de layer-shell donné, sous forme de buffers dmabuf.
 //
-// Mainteneur : tom-jm69 (https://github.com/tom-jm69)
-//
 #include <hyprland/src/plugins/PluginAPI.hpp>
 #include <hyprland/src/Compositor.hpp>
 #include <hyprland/src/output/Monitor.hpp>
@@ -130,7 +128,7 @@ static bool clientAuthorized(wl_client* client) {
 // ---------------------------------------------------------------------------------------
 // Scènes
 // ---------------------------------------------------------------------------------------
-// Exportable buffer: allocated by GBM (linear when the driver accepts it, single plane), imported in GL to copy the scene into.
+// Buffer exportable : alloué par GBM (linéaire, un seul plan), importé en GL pour y copier la scène.
 // Fonctionne avec tout pilote qui sait importer/exporter du dmabuf (pas seulement Mesa).
 struct SExportBuf {
     gbm_bo*     bo   = nullptr;
@@ -242,8 +240,6 @@ static PHLMONITOR findMonitor(const std::string& name) {
 }
 
 // Alloue (ou réalloue) les deux buffers exportables. Contexte GL courant requis.
-static bool allocBufs(SScene& s, int w, int h, EGLDisplay dpy, uint32_t flags);
-
 static bool ensureBuffers(SScene& s, int w, int h) {
     if (s.announced && s.w == w && s.h == h)
         return true;
@@ -267,38 +263,10 @@ static bool ensureBuffers(SScene& s, int w, int h) {
     glActiveTexture(GL_TEXTURE0);
     glGetIntegerv(GL_TEXTURE_BINDING_2D, &prevTex);
 
-    // Linear first (CPU-readable); otherwise let the driver pick the modifier (NVIDIA refuses to render into linear)
-    const bool LINEAR = allocBufs(s, w, h, dpy, GBM_BO_USE_RENDERING | GBM_BO_USE_LINEAR);
-    const bool ok     = LINEAR || allocBufs(s, w, h, dpy, GBM_BO_USE_RENDERING);
-
-    glBindTexture(GL_TEXTURE_2D, prevTex);
-    glActiveTexture(prevActive);
-
-    if (!ok) {
-        failScene(s, LICKINTOSH_BLUR_SCENE_V1_FAILURE_GPU_ERROR);
-        return false;
-    }
-    for (int i = 0; i < BUF_COUNT; i++) {
-        auto&          b        = s.bufs[i];
-        const uint64_t MODIFIER = gbm_bo_get_modifier(b.bo);
-        // y_inverted : voir FB_Y_INVERTED, déterminé par le test D4
-        lickintosh_blur_scene_v1_send_buffer(s.res, i, b.fd, w, h, gbm_bo_get_stride(b.bo), gbm_bo_get_offset(b.bo, 0), gbm_bo_get_format(b.bo), (uint32_t)(MODIFIER >> 32),
-                                             (uint32_t)(MODIFIER & 0xffffffff), FB_Y_INVERTED ? LICKINTOSH_BLUR_SCENE_V1_FLAGS_Y_INVERTED : 0);
-    }
-    s.w         = w;
-    s.h         = h;
-    s.announced = true;
-    BLOG("scène {} niveau {} : buffers {}x{} annoncés ({})", s.monitor, s.level, w, h, LINEAR ? "linear" : "driver modifier");
-    return true;
-}
-
-// Allocates and imports the BUF_COUNT buffers with these GBM flags; frees everything on failure.
-// Requires a current GL context (active texture: GL_TEXTURE0, restored by the caller).
-static bool allocBufs(SScene& s, int w, int h, EGLDisplay dpy, uint32_t flags) {
     bool ok = true;
     for (int i = 0; i < BUF_COUNT && ok; i++) {
         auto& b = s.bufs[i];
-        b.bo = gbm_bo_create(g_gbm, w, h, GBM_FORMAT_XRGB8888, flags);
+        b.bo = gbm_bo_create(g_gbm, w, h, GBM_FORMAT_XRGB8888, GBM_BO_USE_RENDERING | GBM_BO_USE_LINEAR);
         if (!b.bo) {
             BERR("gbm_bo_create {}x{} a échoué", w, h);
             ok = false;
@@ -349,11 +317,24 @@ static bool allocBufs(SScene& s, int w, int h, EGLDisplay dpy, uint32_t flags) {
             ok = false;
             break;
         }
+
+        // y_inverted : voir FB_Y_INVERTED, déterminé par le test D4
+        lickintosh_blur_scene_v1_send_buffer(s.res, i, b.fd, w, h, STRIDE, OFFSET, FOURCC, (uint32_t)(MODIFIER >> 32), (uint32_t)(MODIFIER & 0xffffffff),
+                                             FB_Y_INVERTED ? LICKINTOSH_BLUR_SCENE_V1_FLAGS_Y_INVERTED : 0);
     }
-    if (!ok)
-        for (auto& b : s.bufs)
-            freeBuf(b);
-    return ok;
+
+    glBindTexture(GL_TEXTURE_2D, prevTex);
+    glActiveTexture(prevActive);
+
+    if (!ok) {
+        failScene(s, LICKINTOSH_BLUR_SCENE_V1_FAILURE_GPU_ERROR);
+        return false;
+    }
+    s.w         = w;
+    s.h         = h;
+    s.announced = true;
+    BLOG("scène {} niveau {} : buffers {}x{} annoncés", s.monitor, s.level, w, h);
+    return true;
 }
 
 // Copie plein cadre du framebuffer courant vers un buffer libre. Contexte GL courant requis.

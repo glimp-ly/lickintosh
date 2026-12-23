@@ -40,9 +40,8 @@ un redessin complet (`requiresFullDamage`) et la désactivation de la simplifica
 
 ## Buffers
 
-- Trois buffers par flux, alloués par GBM : `XRGB8888`, un seul plan, à la taille du
-  framebuffer du moniteur (pixels physiques). Linéaires si le pilote accepte d'y rendre ; sinon
-  (NVIDIA) le jeu entier est réalloué avec le modificateur choisi par le pilote, transmis au client.
+- Trois buffers par flux, alloués par GBM : `XRGB8888`, linéaires, un seul plan, à la taille du
+  framebuffer du moniteur (pixels physiques).
 - Ils sont importés en GL (`EGL_LINUX_DMA_BUF_EXT`) pour recevoir la copie, et envoyés au client sous
   forme de descripteurs.
 - Un buffer appartient au client de `frame` à `release`. Si les trois sont retenus, l'image est sautée.

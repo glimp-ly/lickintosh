@@ -32,8 +32,7 @@ marche à suivre. Des clients existent : les exemples de `docs/exemples/` (C, QM
    image = eglCreateImageKHR(dpy, EGL_NO_CONTEXT, EGL_LINUX_DMA_BUF_EXT, NULL, attrs);
    glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, image);
    ```
-   Pour une lecture CPU, `mmap` du descripteur fonctionne si le modificateur reçu est `DRM_FORMAT_MOD_LINEAR`
-   (sur NVIDIA, les buffers sont tuilés : passer par l'import EGL) ; entourer la lecture de
+   Pour une lecture CPU, `mmap` du descripteur fonctionne (buffers linéaires) ; entourer la lecture de
    `DMA_BUF_IOCTL_SYNC` (`DMA_BUF_SYNC_START` / `DMA_BUF_SYNC_END`), comme le fait l'exemple C.
 6. **À chaque `frame(index, …)`** : le buffer est prêt. L'utiliser (échantillonner la texture, copier…),
    puis envoyer `release(index)` dès que la lecture est terminée, au plus tard à la frame suivante.
