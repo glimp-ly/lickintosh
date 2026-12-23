@@ -80,7 +80,30 @@ function qs_pattern
 end
 
 function qs_running
-    pgrep -u (id -u) -f -- (qs_pattern) >/dev/null 2>&1
+    set -l uid (id -u)
+    pgrep -u $uid -f -- (qs_pattern) >/dev/null 2>&1; or pgrep -u $uid -fx '(/usr/bin/)?quickshell' >/dev/null 2>&1
+end
+
+function stop_shell
+    set -l uid (id -u)
+    pkill -u $uid -f '[l]ickintosh-start' >/dev/null 2>&1
+    set -l kill_bin $qs_bin
+    if test -z "$kill_bin"
+        command -q qs; and set kill_bin qs
+        test -z "$kill_bin"; and command -q quickshell; and set kill_bin quickshell
+    end
+    if test -n "$kill_bin"
+        $kill_bin -c $qs_name kill >/dev/null 2>&1
+    end
+    for n in 1 2 3 4 5 6
+        qs_running; or break
+        sleep 0.5
+    end
+    if qs_running
+        pkill -u $uid -f -- (qs_pattern) >/dev/null 2>&1
+        pkill -u $uid -fx '(/usr/bin/)?quickshell' >/dev/null 2>&1
+        sleep 0.5
+    end
 end
 set -g fonts_dst ~/.local/share/fonts/SF
 set -g icons_dst ~/.icons
@@ -1545,6 +1568,7 @@ if test $same_dir -eq 1
 else if test (count $present) -gt 0
     msg "    deja present : $present"
         if set -q _flag_reinstall; or ask "    Remplacer le code du shell ? Une sauvegarde est faite avant."
+        stop_shell
         set -l backup ~/.local/share/lickintosh/backups/shell-(date +%Y%m%d-%H%M%S)
         mkdir -p $backup
         for e in $present
@@ -1917,15 +1941,7 @@ else
     if test $running -eq 1; and test $shell_replaced -eq 0; and test $plugin_changed -eq 0; and not set -q _flag_reinstall
         msg "    Quickshell tourne deja et ni son code ni le plugin n'ont change"
     else
-        if test $running -eq 1
-            $qs_bin -c $qs_name kill >/dev/null 2>&1
-            for n in 1 2 3 4 5 6
-                qs_running; or break
-                sleep 0.5
-            end
-            qs_running; and pkill -u (id -u) -f -- (qs_pattern)
-            sleep 0.5
-        end
+        stop_shell
         nohup sh $qs_dst/tools/lickintosh-start >/dev/null 2>&1 &
         disown
         sleep 3

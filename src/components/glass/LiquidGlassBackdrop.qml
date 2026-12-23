@@ -38,7 +38,7 @@ Item {
     readonly property bool compositorScene: pluginLoader.item !== null && pluginLoader.item.ok
     // Raison du repli (vide si la scène du plugin est utilisée ou désactivée par la config)
     readonly property string sceneIssue: {
-        if (!root.useCompositorScene || root.monitorName === "") return ""
+        if (!root.ready || !root.useCompositorScene || root.monitorName === "" || GlassTracker.sessionLocked) return ""
         if (pluginLoader.status === Loader.Error) return "module QML Lickintosh.Blur introuvable"
         if (pluginLoader.item !== null) return pluginLoader.item.ok ? "" : (pluginLoader.item.error !== "" ? pluginLoader.item.error : "connexion au plugin en cours")
         return pluginLoader.status === Loader.Loading ? "" : "module QML Lickintosh.Blur introuvable"
