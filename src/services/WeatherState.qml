@@ -60,13 +60,12 @@ Singleton {
     function _get(url, onDone, onError) {
         var finished = false
         var xhr = new XMLHttpRequest()
-        var timer = _timeoutComp.createObject(root, {
-            onTimedOut: function() {
-                if (finished) return
-                finished = true
-                xhr.abort()
-                if (onError) onError("timeout")
-            }
+        var timer = _timeoutComp.createObject(root)
+        timer.timedOut.connect(function() {
+            if (finished) return
+            finished = true
+            xhr.abort()
+            if (onError) onError("timeout")
         })
         xhr.onreadystatechange = function() {
             if (xhr.readyState !== XMLHttpRequest.DONE || finished) return
