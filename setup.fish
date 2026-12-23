@@ -1754,7 +1754,7 @@ if test $want_bars -eq 1
                 set -a warnings "hyprbars : extra/hyprbars absent de la branche $hpm_branch"
             end
         end
-        test -f $extras_dir/hyprbars; and hpm disable hyprbars >/dev/null 2>&1
+        hpm disable hyprbars >/dev/null 2>&1
         if hpm enable lickintosh_bars >/dev/null 2>&1
             rm -f $extras_dir/hyprbars.refuse
             touch $extras_dir/hyprbars
