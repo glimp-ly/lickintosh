@@ -819,6 +819,8 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
         g_syncFinish = true;
     g_loaded = true;
 
+    if (!g_pCompositor || !g_pCompositor->m_wlDisplay)
+        throw std::runtime_error("[lickintosh_blur] g_pCompositor indisponible");
     g_global = wl_global_create(g_pCompositor->m_wlDisplay, &lickintosh_blur_manager_v1_interface, 1, nullptr, bindManager);
     if (!g_global)
         throw std::runtime_error("[lickintosh_blur] wl_global_create a échoué");

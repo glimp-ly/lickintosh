@@ -30,7 +30,7 @@ add_dependencies(lickintosh_blur lickintosh_blur_proto)
 target_include_directories(lickintosh_blur PRIVATE ${GEN})
 target_compile_options(lickintosh_blur PRIVATE -Wall -Wextra -Wno-unused-parameter -Wno-c++11-narrowing --no-gnu-unique)
 target_link_libraries(lickintosh_blur PRIVATE PkgConfig::deps PkgConfig::lua)
-set_target_properties(lickintosh_blur PROPERTIES PREFIX "" OUTPUT_NAME "lickintosh_blur" CXX_VISIBILITY_PRESET hidden)
+set_target_properties(lickintosh_blur PROPERTIES PREFIX "" OUTPUT_NAME "lickintosh_blur")
 
 # --- client de test (n'est pas installé avec le plugin) ---
 option(BUILD_TEST_CLIENT "Compile les clients blurdump et capture" ON)
