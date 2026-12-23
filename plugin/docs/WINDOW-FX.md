@@ -31,3 +31,10 @@ Le plugin ajoute l'en-tête (`#version 300 es`) et ces déclarations :
 `lickintosh-fxd [--watch]` (installé dans `~/.local/share/lickintosh/bin`) parle le protocole pour les clients sans Wayland. Sur stdout : `ready`, `opened<TAB>adresse<TAB>app_id<TAB>sortie<TAB>x<TAB>y<TAB>w<TAB>h`, `finished adresse`, `failed adresse raison message`. Sur stdin, une ligne séparée par des tabulations : `fx adresse vertex.glsl fragment.glsl cols rows durée_ms gauche haut droite bas p0 p1 …`.
 
 Le shell l'utilise dans `src/services/WindowFx.qml` ; l'animation d'ouverture depuis le Dock est dans `src/assets/shaders/windowfx/genie.{vert,frag}`.
+
+## Effet inversé
+
+Avec `reverse`, la dernière image reste affichée après `finished` jusqu'à `release` (600 ms au plus) :
+le client masque ou déplace la fenêtre entre les deux, sans qu'elle réapparaisse.
+
+`lickintosh-fxd` : `fxr` lance l'effet inversé (mêmes champs que `fx`), `release<TAB>adresse` le termine.

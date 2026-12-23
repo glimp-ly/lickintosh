@@ -233,7 +233,9 @@ FloatingWindow {
                                     cursorShape: Qt.PointingHandCursor
                                     onEntered: _trafficLights._hovered = true
                                     onExited:  _trafficLights._hovered = false
-                                    onClicked: Quickshell.execDetached(["hyprctl", "dispatch", "hl.dsp.window.move({ workspace = \"special:minimized\" })"])
+                                    onClicked: Quickshell.execDetached(["hyprctl", "dispatch", ShellConfig.options.dockAppearance.enabled
+                                        ? "hl.dsp.event(\"lickintosh-minimize\")"
+                                        : "hl.dsp.window.move({ workspace = \"special:minimized\" })"])
                                 }
                             }
 

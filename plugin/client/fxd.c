@@ -10,6 +10,7 @@
 
 struct fx {
     char addr[32];
+    int  reverse;
     struct lickintosh_window_fx_v1* obj;
     struct fx* next;
 };
@@ -20,8 +21,10 @@ static struct fx* fxs;
 
 static void on_finished(void* d, struct lickintosh_window_fx_v1* o) {
     struct fx* f = d;
-    printf("finished %s\n", f->addr);
+    printf("finished\t%s\n", f->addr);
     fflush(stdout);
+    if (f->reverse)
+        return;
     lickintosh_window_fx_v1_destroy(o);
     for (struct fx** p = &fxs; *p; p = &(*p)->next)
         if (*p == f) {
@@ -37,7 +40,7 @@ static void on_failed(void* d, struct lickintosh_window_fx_v1* o, uint32_t reaso
     for (char* c = m; *c; c++)
         if (*c == '\n' || *c == '\t')
             *c = ' ';
-    printf("failed %s %u %s\n", f->addr, reason, m);
+    printf("failed\t%s\t%u\t%s\n", f->addr, reason, m);
     fflush(stdout);
     free(m);
 }
@@ -82,12 +85,27 @@ static void command(char* line) {
     int   n = 0;
     for (char* s = strtok(line, "\t\n"); s && n < 40; s = strtok(NULL, "\t\n"))
         tok[n++] = s;
-    if (n < 11 || strcmp(tok[0], "fx"))
+    if (n == 2 && !strcmp(tok[0], "release")) {
+        for (struct fx** p = &fxs; *p;) {
+            struct fx* f = *p;
+            if (f->reverse && !strcmp(f->addr, tok[1])) {
+                lickintosh_window_fx_v1_release(f->obj);
+                lickintosh_window_fx_v1_destroy(f->obj);
+                *p = f->next;
+                free(f);
+            } else
+                p = &f->next;
+        }
+        wl_display_flush(dpy);
         return;
+    }
+    if (n < 11 || (strcmp(tok[0], "fx") && strcmp(tok[0], "fxr")))
+        return;
+    int reverse = !strcmp(tok[0], "fxr");
     char* vs = slurp(tok[2]);
     char* fs = slurp(tok[3]);
     if (!vs || !fs) {
-        printf("failed %s 2 shader illisible\n", tok[1]);
+        printf("failed\t%s\t2\tshader illisible\n", tok[1]);
         fflush(stdout);
         free(vs);
         free(fs);
@@ -96,6 +114,7 @@ static void command(char* line) {
     struct fx* f = calloc(1, sizeof *f);
     snprintf(f->addr, sizeof f->addr, "%s", tok[1]);
     f->obj = lickintosh_window_fx_manager_v1_get_window_fx(mgr, tok[1]);
+    f->reverse = reverse;
     f->next = fxs;
     fxs = f;
     lickintosh_window_fx_v1_add_listener(f->obj, &fx_l, f);
@@ -113,7 +132,7 @@ static void command(char* line) {
     wl_array_release(&a);
     lickintosh_window_fx_v1_set_margins(f->obj, wl_fixed_from_double(atof(tok[7])), wl_fixed_from_double(atof(tok[8])), wl_fixed_from_double(atof(tok[9])),
                                         wl_fixed_from_double(atof(tok[10])));
-    lickintosh_window_fx_v1_start(f->obj, atoi(tok[6]), 0);
+    lickintosh_window_fx_v1_start(f->obj, atoi(tok[6]), reverse);
     wl_display_flush(dpy);
 }
 

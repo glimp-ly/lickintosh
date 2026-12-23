@@ -103,7 +103,8 @@ Scope {
         }
         if (!best) return null
         var p = best.mapToItem(null, 0, 0)
-        return { x: p.x, y: p.y + win.screen.height - win.height, w: best.width, h: best.height, output: win.screen.name }
+        var y = Math.min(p.y + win.screen.height - win.height, win.screen.height - best.height)
+        return { x: p.x, y: y, w: best.width, h: best.height, output: win.screen.name }
     }
 
     function dockFallbackRect() {
@@ -271,8 +272,8 @@ Scope {
                 var d    = JSON.parse(_activeWsOut.text)
                 var wsId = d.id
                 for (var i = 0; i < _activeWsQuery.pendingAddresses.length; i++) {
-                    dockRoot.dispatchLua('hl.dsp.window.move({ workspace = ' + wsId + ', window = "address:' +
-                                          _activeWsQuery.pendingAddresses[i] + '", follow = true })')
+                    var address = _activeWsQuery.pendingAddresses[i]
+                    WindowFx.restore(address, dockRoot.restoreKey(address), wsId)
                 }
             } catch (e) {}
         }
@@ -622,8 +623,58 @@ Scope {
     function hideWindows() {
         var wsName = "special:" + dockRoot.hiddenWorkspaceName(dockRoot.menuGroupKey)
         for (var i = 0; i < dockRoot.menuInstances.length; i++)
-            dockRoot.dispatchLua('hl.dsp.window.move({ workspace = "' + wsName + '", window = "address:' +
-                                  dockRoot.menuInstances[i].address + '", follow = false })')
+            WindowFx.minimize(dockRoot.menuInstances[i].address, dockRoot.menuGroupKey, wsName)
+    }
+
+    function minimizeWindow(address, appId) {
+        var key = appId.toLowerCase()
+        WindowFx.minimize(address, key, "special:" + dockRoot.hiddenWorkspaceName(key))
+    }
+
+    function restoreKey(address) {
+        for (var i = 0; i < dockRoot.clientList.length; i++)
+            if (dockRoot.clientList[i].address === address)
+                return dockRoot.resolveAppId(dockRoot.clientList[i]).toLowerCase()
+        return ""
+    }
+
+    function launchNames(cmd, name) {
+        var words = (cmd || "").trim().split(/\s+/)
+        var names = [(name || "").replace(/\s+/g, "-"), words[0].split("/").pop()]
+        if (words[0] === "flatpak" || words[0] === "gtk-launch")
+            names = [names[0], words[words.length - 1]]
+        return names
+    }
+
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            if (event.name === "custom" && event.data === "lickintosh-minimize") {
+                _minimizeActive.running = true
+            } else if (event.name === "minimized") {
+                var parts = event.data.split(",")
+                var address = "0x" + parts[0]
+                var key = parts[1] === "1" ? dockRoot.restoreKey(address) : ""
+                if (key !== "")
+                    dockRoot.minimizeWindow(address, key)
+            }
+        }
+    }
+
+    Process {
+        id: _minimizeActive
+        command: ["sh", "-c", "hyprctl activewindow -j 2>/dev/null"]
+        stdout: StdioCollector { id: _minimizeActiveOut }
+        onExited: {
+            try {
+                var d = JSON.parse(_minimizeActiveOut.text)
+                if (d.address)
+                    dockRoot.minimizeWindow(d.address, dockRoot.resolveAppId({
+                        cls: d.class || "", initialClass: d.initialClass || "",
+                        title: d.title || "", initialTitle: d.initialTitle || "", pid: d.pid
+                    }))
+            } catch (e) {}
+        }
     }
 
     function unhideWindows() {
@@ -857,10 +908,13 @@ Scope {
                                             dockRoot.cycleWindow(_groupKey, _inst)
                                         else if (appCmd === "__launchpad__")
                                             LauncherState.openApplications()
-                                        else if (appCmd === "__settings-app__" || (appCmd === "" && modelData.name === "Settings"))
+                                        else if (appCmd === "__settings-app__" || (appCmd === "" && modelData.name === "Settings")) {
+                                            WindowFx.expectLaunch(_groupKey, ["quickshell"])
                                             dockRoot.launchSettingsApp()
-                                        else
+                                        } else {
+                                            WindowFx.expectLaunch(_groupKey, dockRoot.launchNames(appCmd, modelData.name))
                                             dockRoot.launchDetached(appCmd)
+                                        }
                                     }
                                 }
                             }
@@ -1494,6 +1548,18 @@ Scope {
         signal clicked()
         signal reorderRequested(int fromIndex, int toIndex)
 
+        readonly property bool launching: groupKey !== "" && WindowFx.launches[groupKey] !== undefined
+        property real bounce: 0
+
+        SequentialAnimation {
+            running: iconItem.launching
+            loops: Animation.Infinite
+            onRunningChanged: if (!running) iconItem.bounce = 0
+            NumberAnimation { target: iconItem; property: "bounce"; from: 0; to: -22; duration: 300; easing.type: Easing.OutQuad }
+            NumberAnimation { target: iconItem; property: "bounce"; from: -22; to: 0; duration: 300; easing.type: Easing.InQuad }
+            PauseAnimation { duration: 80 }
+        }
+
         readonly property real iconCenterX: x + dockRoot.baseIconSize / 2
         readonly property real slotWidth:   dockRoot.baseIconSize + dockRoot.iconSpacing
         readonly property real distSlots: {
@@ -1534,6 +1600,7 @@ Scope {
             height:          dockRoot.baseIconSize
             transformOrigin: Item.Bottom
             scale:           iconItem.magFactor
+            transform: Translate { y: iconItem.bounce }
 
             Behavior on anchors.bottomMargin {
                 NumberAnimation { duration: 90; easing.type: Easing.OutQuad }

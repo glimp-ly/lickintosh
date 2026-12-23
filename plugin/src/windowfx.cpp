@@ -44,6 +44,7 @@ struct SFx {
     uint32_t           durationMs = 0;
     bool               reverse    = false;
     bool               programReady = false;
+    bool               sent         = false;
 };
 
 struct SProgram {
@@ -350,8 +351,23 @@ static void tick() {
             damage(*fx);
             continue;
         }
+        if (fx->state == EState::RUN && fx->reverse && fx->sent) {
+            if (now > fx->deadline) {
+                fx->state = EState::DONE;
+                damage(*fx);
+            }
+            continue;
+        }
         if (fx->state == EState::RUN) {
             if (now - fx->t0 >= std::chrono::milliseconds(fx->durationMs)) {
+                if (fx->reverse) {
+                    fx->sent     = true;
+                    fx->deadline = now + std::chrono::milliseconds(HOLD_MS * 4);
+                    damage(*fx);
+                    if (fx->res)
+                        lickintosh_window_fx_v1_send_finished(fx->res);
+                    continue;
+                }
                 fx->state = EState::DONE;
                 damage(*fx);
                 if (fx->res)

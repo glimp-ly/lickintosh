@@ -84,7 +84,12 @@
 
     <request name="release"/>
 
-    <event name="finished"/>
+    <event name="finished">
+      <description summary="effet terminé">
+        En sens inverse, la dernière image reste affichée jusqu'à `release` (600 ms au plus), le temps
+        que le client masque ou déplace la fenêtre.
+      </description>
+    </event>
     <event name="failed">
       <arg name="reason" type="uint"/>
       <arg name="message" type="string"/>
