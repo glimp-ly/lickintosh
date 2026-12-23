@@ -155,7 +155,7 @@ Item {
                 x: fly.wantedX
                 y: root.flyoutY - 8
                 width: 300
-                height: sub.implicitHeight
+                height: sub.item ? sub.item.implicitHeight : 0
 
                 HoverHandler {
                     onHoveredChanged: root.flyoutHovered = hovered
@@ -169,13 +169,16 @@ Item {
                     light: "#20ffffff"
                 }
 
-                TrayMenuList {
+                Loader {
                     id: sub
                     anchors.left: parent.left
                     anchors.right: parent.right
-                    menu: root.openEntry
-                    flyoutLeft: root.flyoutLeft
-                    onCloseRequested: root.closeRequested()
+                    source: "TrayMenuList.qml"
+                    onLoaded: {
+                        item.menu = Qt.binding(function() { return root.openEntry })
+                        item.flyoutLeft = Qt.binding(function() { return root.flyoutLeft })
+                        item.closeRequested.connect(root.closeRequested)
+                    }
                 }
             }
         }
