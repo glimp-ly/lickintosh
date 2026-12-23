@@ -4,6 +4,7 @@ Consignes pour les agents de code (et utile à tout contributeur) travaillant su
 
 ## Git
 - Travaille sur la branche `dev`. Ne pousse jamais sur `main` : seul le mainteneur y fusionne `dev`.
+- Exception : tout ce qui touche à `plugin/` se fait sur `liquidglass-recherche`, jamais sur `dev`.
 - Avant de pousser : `git pull --rebase origin dev`.
 - Les commits sont faits sous l'identité du mainteneur.
 - `ci-status.md` est mis à jour par la CI (commits `[skip ci]`) : ne le modifie pas à la main.

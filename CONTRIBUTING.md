@@ -15,6 +15,8 @@ Ouvre une issue avec : ta distribution, la version de Hyprland et de Quickshell,
 3. Teste sur une vraie session Hyprland : relance complètement Quickshell après tes changements.
 4. Ouvre ta pull request vers `dev`. `main` ne reçoit que des fusions de `dev` faites par le mainteneur.
 
+**Plugin Hyprland** : tout ce qui touche à `plugin/` part de `liquidglass-recherche` et vise `liquidglass-recherche`, jamais `dev`.
+
 ### Conventions
 - **QML** : un composant par fichier, les états partagés dans `services/` (singletons), les composants réutilisables dans `components/`. Les animations passent par `ShellMotion` (pas de durées ni de courbes écrites en dur).
 - **Texte affiché** : écris-le en français, puis ajoute sa traduction dans `src/assets/i18n/en.json` et `src/assets/i18n/es.json` (les clés sont les textes français).
@@ -41,6 +43,8 @@ Open an issue with your distribution, your Hyprland and Quickshell versions, the
 2. Keep each change small and focused, with a clear commit message.
 3. Test in a real Hyprland session: fully restart Quickshell after your changes.
 4. Open your pull request against `dev`. `main` only receives merges from `dev`, done by the maintainer.
+
+**Hyprland plugin**: anything touching `plugin/` must branch from `liquidglass-recherche` and target `liquidglass-recherche`, never `dev`.
 
 ### Conventions
 - **QML**: one component per file, shared state in `services/` (singletons), reusable components in `components/`. Animations go through `ShellMotion` (no hard-coded durations or curves).
