@@ -113,6 +113,67 @@ end
 function shell_log_failed --argument-names text
     string match -qr 'Failed to load configuration|giving up|qs exited with code|Segmentation|terminate called' -- $text
 end
+
+set -g shell_backup_dir ""
+set -g launch_verdict wait
+set -g launch_before 0
+
+function shell_stop
+    set -l b quickshell
+    command -q qs; and set b qs
+    $b -c $qs_name kill >/dev/null 2>&1
+    for n in 1 2 3 4 5 6
+        qs_running; or break
+        sleep 0.5
+    end
+    qs_running; and pkill -u (id -u) -f -- (qs_pattern)
+    pkill -u (id -u) -f -- tools/lickintosh-start >/dev/null 2>&1
+    sleep 0.5
+end
+
+function shell_start_and_wait
+    set -g launch_before (shell_log_size)
+    nohup sh $qs_dst/tools/lickintosh-start >/dev/null 2>&1 &
+    disown
+    set -g launch_verdict wait
+    set -l stable 0
+    for n in (seq 1 24)
+        sleep 1
+        set -l fresh (shell_log_since $launch_before)
+        if shell_log_failed "$fresh"
+            set -g launch_verdict failed
+            break
+        end
+        if qs_running
+            set stable (math $stable + 1)
+        else
+            set stable 0
+        end
+        if test $stable -ge 8
+            set -g launch_verdict ok
+            break
+        end
+    end
+end
+
+function shell_report_failure
+    for l in (shell_log_since $launch_before | grep -E 'ERROR|FATAL|giving up|invalid object|Segmentation' | head -6)
+        msg "         $l" >&2
+    end
+    msg "    journal complet : "(shell_log_path) >&2
+end
+
+function shell_latest_backup
+    ls -dt ~/.local/share/lickintosh/backups/shell-* 2>/dev/null | head -1
+end
+
+function shell_restore_backup --argument-names dir
+    test -d "$dir"; or return 1
+    for e in (ls $dir)
+        rm -rf $qs_dst/$e
+        cp -a $dir/$e $qs_dst/$e
+    end
+end
 set -g fonts_dst ~/.local/share/fonts/SF
 set -g icons_dst ~/.icons
 set -g wallpapers_dst ~/Pictures/wallpapers
@@ -123,7 +184,7 @@ set -g managed shell.qml settings.qml installer.qml components services ui tools
 set -g required_tools 'magick|convert:imagemagick' brightnessctl:brightnessctl playerctl:playerctl wl-copy:wl-clipboard grim:grim slurp:slurp hyprpicker:hyprpicker jq:jq curl:curl xdg-open:xdg-utils xdg-user-dir:xdg-user-dirs pw-dump:pipewire wpctl:wireplumber nmcli:networkmanager bluetoothctl:bluez upower:upower powerprofilesctl:power-profiles-daemon 'wpa_supplicant|iwctl:wpa_supplicant' hyprpolkitagent:hyprpolkitagent dconf:dconf qt6ct:qt6ct hyprpm:hyprpm
 
 set -l orig_argv $argv
-argparse skip-deps no-launch no-hypr reinstall doctor uninstall y/yes deps-plan deps-only gui cli plugin-hyprpm plugin-local -- $argv; or exit 1
+argparse skip-deps no-launch no-hypr reinstall doctor uninstall rollback y/yes deps-plan deps-only gui cli plugin-hyprpm plugin-local -- $argv; or exit 1
 set -q _flag_yes; and set -g assume_yes 1
 
 if test (id -u) -eq 0
@@ -1196,6 +1257,25 @@ if set -q _flag_uninstall
     exit $status
 end
 
+if set -q _flag_rollback
+    set -l prev (shell_latest_backup)
+    if test -z "$prev"
+        msg "aucune sauvegarde du shell dans ~/.local/share/lickintosh/backups" >&2
+        exit 1
+    end
+    msg "restauration de la sauvegarde $prev"
+    shell_stop
+    shell_restore_backup $prev
+    shell_start_and_wait
+    if test $launch_verdict = ok
+        msg "    Quickshell lance et stable (8 s sans erreur ni plantage)"
+        exit 0
+    end
+    msg "    la sauvegarde ne demarre pas non plus : lis "(shell_log_path) >&2
+    shell_report_failure
+    exit 1
+end
+
 if not test -f $src/shell.qml
     msg "src/shell.qml introuvable dans $repo : setup.fish doit rester a la racine du depot, a cote du dossier src." >&2
     exit 1
@@ -1491,6 +1571,7 @@ else if test (count $present) -gt 0
         if set -q _flag_reinstall; or ask "    Remplacer le code du shell ? Une sauvegarde est faite avant."
         set -l backup ~/.local/share/lickintosh/backups/shell-(date +%Y%m%d-%H%M%S)
         mkdir -p $backup
+        set -g shell_backup_dir $backup
         for e in $present
             cp -a $qs_dst/$e $backup/$e
             rm -rf $qs_dst/$e
@@ -1851,37 +1932,28 @@ else
             qs_running; and pkill -u (id -u) -f -- (qs_pattern)
             sleep 0.5
         end
-        set -l log_before (shell_log_size)
-        nohup sh $qs_dst/tools/lickintosh-start >/dev/null 2>&1 &
-        disown
-        set -l verdict wait
-        set -l stable 0
-        for n in (seq 1 24)
-            sleep 1
-            set -l fresh (shell_log_since $log_before)
-            if shell_log_failed "$fresh"
-                set verdict failed
-                break
-            end
-            if qs_running
-                set stable (math $stable + 1)
-            else
-                set stable 0
-            end
-            if test $stable -ge 8
-                set verdict ok
-                break
-            end
-        end
-        if test $verdict = ok
+        shell_start_and_wait
+        if test $launch_verdict = ok
             msg "    Quickshell lance et stable (8 s sans erreur ni plantage)"
-        else if test $verdict = failed
+        else if test $launch_verdict = failed
             msg "    Quickshell n'a pas demarre : la configuration ne se charge pas ou le shell plante" >&2
-            for l in (shell_log_since $log_before | grep -E 'ERROR|FATAL|giving up|invalid object|Segmentation' | head -6)
-                msg "         $l" >&2
+            shell_report_failure
+            if test -n "$shell_backup_dir"; and test -d "$shell_backup_dir"
+                msg "    retour automatique a la version precedente du shell ($shell_backup_dir)" >&2
+                shell_stop
+                shell_restore_backup $shell_backup_dir
+                shell_start_and_wait
+                if test $launch_verdict = ok
+                    msg "    la version precedente tourne : la nouvelle version du shell est a corriger (journal : "(shell_log_path)")"
+                    set -a warnings "la nouvelle version du shell ne demarre pas : version precedente restauree"
+                else
+                    msg "    la version precedente ne demarre pas non plus : lis "(shell_log_path) >&2
+                    set -a warnings "aucune version du shell ne demarre (voir "(shell_log_path)")"
+                end
+            else
+                msg "    pas de sauvegarde a restaurer : pour revenir a une version stable, git -C $repo checkout main puis relance setup.fish --reinstall" >&2
+                set -a warnings "Quickshell n'a pas demarre (voir "(shell_log_path)")"
             end
-            msg "    journal complet : "(shell_log_path) >&2
-            set -a warnings "Quickshell n'a pas demarre (voir "(shell_log_path)")"
         else
             msg "    Quickshell n'est pas stable apres 24 s : le lancement n'est pas confirme, lis "(shell_log_path) >&2
             set -a warnings "lancement de Quickshell non confirme (voir "(shell_log_path)")"

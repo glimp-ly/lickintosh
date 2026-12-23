@@ -272,3 +272,14 @@ F||journal complet : ||full log: ||registro completo: ||END
 F||Quickshell n'est pas stable apres 24 s : le lancement n'est pas confirme, lis ||Quickshell is not stable after 24 s: the launch is not confirmed, read ||Quickshell no es estable tras 24 s: el inicio no esta confirmado, lee ||END
 F||Quickshell n'a pas demarre (voir ||Quickshell did not start (see ||Quickshell no se inicio (mira ||END
 F||lancement de Quickshell non confirme (voir ||Quickshell launch not confirmed (see ||inicio de Quickshell no confirmado (mira ||END
+E||Quickshell tourne deja et ni son code ni le plugin n'ont change||Quickshell is already running and neither its code nor the plugin changed||Quickshell ya esta en ejecucion y ni su codigo ni el plugin han cambiado||END
+F||retour automatique a la version precedente du shell (||automatic return to the previous shell version (||regreso automatico a la version anterior del shell (||END
+F||la version precedente tourne : la nouvelle version du shell est a corriger (journal : ||the previous version is running: the new shell version needs fixing (log: ||la version anterior funciona: hay que corregir la nueva version del shell (registro: ||END
+F||la version precedente ne demarre pas non plus : lis ||the previous version does not start either: read ||la version anterior tampoco arranca: lee ||END
+F||pas de sauvegarde a restaurer : pour revenir a une version stable, git -C ||no backup to restore: to go back to a stable version, run git -C ||no hay copia que restaurar: para volver a una version estable, ejecuta git -C ||END
+F|| checkout main puis relance setup.fish --reinstall|| checkout main then rerun setup.fish --reinstall|| checkout main y vuelve a ejecutar setup.fish --reinstall||END
+E||la nouvelle version du shell ne demarre pas : version precedente restauree||the new shell version does not start: previous version restored||la nueva version del shell no arranca: version anterior restaurada||END
+F||aucune version du shell ne demarre (voir ||no shell version starts (see ||ninguna version del shell arranca (mira ||END
+F||restauration de la sauvegarde ||restoring backup ||restaurando la copia ||END
+E||aucune sauvegarde du shell dans ~/.local/share/lickintosh/backups||no shell backup in ~/.local/share/lickintosh/backups||no hay copias del shell en ~/.local/share/lickintosh/backups||END
+F||la sauvegarde ne demarre pas non plus : lis ||the backup does not start either: read ||la copia tampoco arranca: lee ||END
