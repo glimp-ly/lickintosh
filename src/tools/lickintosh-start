@@ -8,6 +8,11 @@ export PATH
 
 mkdir -p "$STATE" 2>/dev/null
 
+exec 9>"$STATE/start.lock"
+if command -v flock >/dev/null 2>&1; then
+    flock -n 9 || exit 0
+fi
+
 if [ -f "$LOG" ] && [ "$(wc -c < "$LOG" 2>/dev/null | tr -d ' ')" -gt 1048576 ] 2>/dev/null; then
     mv -f "$LOG" "$LOG.old" 2>/dev/null
 fi
@@ -31,7 +36,7 @@ while [ "$i" -lt 100 ]; do
     sleep 0.2
 done
 
-if pgrep -u "$(id -u)" -fx '(.*/)?(qs|quickshell)( (-c|--config) (quickshell|lickintosh))?' >/dev/null 2>&1; then
+if pgrep -u "$(id -u)" -f '(^|/)[^ ]*(qs|quickshell)[^ ]* (-c|--config) (quickshell|lickintosh)( |$)' >/dev/null 2>&1; then
     exit 0
 fi
 
@@ -94,8 +99,23 @@ if command -v dbus-update-activation-environment >/dev/null 2>&1; then
     dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP QT_QPA_PLATFORMTHEME >/dev/null 2>&1
 fi
 
+orig_rhi="${QSG_RHI_BACKEND-}"
+orig_has_rhi="${QSG_RHI_BACKEND+1}"
+orig_loop="${QSG_RENDER_LOOP-}"
+orig_has_loop="${QSG_RENDER_LOOP+1}"
+orig_quick="${QT_QUICK_BACKEND-}"
+orig_has_quick="${QT_QUICK_BACKEND+1}"
+
 applied=""
 soft=0
+
+reset_fallback() {
+    applied=""
+    soft=0
+    if [ -n "$orig_has_rhi" ]; then export QSG_RHI_BACKEND="$orig_rhi"; else unset QSG_RHI_BACKEND; fi
+    if [ -n "$orig_has_loop" ]; then export QSG_RENDER_LOOP="$orig_loop"; else unset QSG_RENDER_LOOP; fi
+    if [ -n "$orig_has_quick" ]; then export QT_QUICK_BACKEND="$orig_quick"; else unset QT_QUICK_BACKEND; fi
+}
 
 rung() {
     [ "$1" -ge 2 ] || return 0
@@ -120,16 +140,19 @@ while :; do
     rung "$fast"
     log "starting qs (attempt $((fast + 1)))${applied:+, fallback settings:$applied}$([ "$soft" = 1 ] && printf ' QT_QUICK_BACKEND=software')"
     start=$(date +%s)
-    qs -c lickintosh >>"$LOG" 2>&1 &
+    qs -c lickintosh >>"$LOG" 2>&1 9>&- &
     pid=$!
     if [ -n "$applied" ] && [ "$soft" = 0 ] && [ ! -s "$AUTO" ]; then
         keep="$applied"
         (
+            exec 9>&-
             sleep 10
             if kill -0 "$pid" 2>/dev/null; then
-                for kv in $keep; do
-                    printf '%s\n' "$kv"
-                done > "$AUTO"
+                auto_tmp=$(mktemp "$STATE/.auto-env.XXXXXX") && {
+                    for kv in $keep; do
+                        printf '%s\n' "$kv"
+                    done > "$auto_tmp" && mv -f "$auto_tmp" "$AUTO" || rm -f "$auto_tmp"
+                }
                 log "remembered:$keep"
             fi
         ) &
@@ -145,6 +168,7 @@ while :; do
         fast=$((fast + 1))
     else
         fast=0
+        reset_fallback
     fi
     if [ "$fast" -ge 6 ]; then
         msg="Lickintosh keeps crashing right after it starts. See $LOG"

@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.components.glass
 
 Singleton {
     id: root
@@ -60,8 +61,8 @@ Singleton {
     }
 
     Timer {
-        interval: 2000
-        running: !GameMode.enabled
+        interval: 4000
+        running: !GameMode.enabled && !GlassTracker.sessionLocked
         repeat: true
         triggeredOnStart: true
         onTriggered: if (!_dump.running) _dump.running = true

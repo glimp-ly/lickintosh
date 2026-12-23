@@ -16,7 +16,8 @@ layout(std140, binding = 0) uniform buf {
 void main()
 {
     vec4 c = texture(source, v_TexCoord);
-    float luma = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
+    vec3 col = clamp(c.rgb, 0.0, 1.0);
+    float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
     float a = mix(bgAlpha, 1.0, smoothstep(lumaLow, lumaHigh, luma));
-    fragColor = vec4(c.rgb * a, a) * qt_Opacity;
+    fragColor = vec4(col * a, a) * qt_Opacity;
 }

@@ -102,6 +102,7 @@ Item {
             Layout.alignment: Qt.AlignVCenter
             visible: root.peek
             text: root._label(root.kind)
+            textFormat: Text.PlainText
             color: "#FFFFFF"
             font.pixelSize: 12
             font.family: "SF Pro Text"
@@ -135,7 +136,7 @@ Item {
                     color: "#FFFFFF"
 
                     SequentialAnimation on height {
-                        running: wave.visible
+                        running: MprisState.isPlaying && wave.visible
                         loops: Animation.Infinite
                         NumberAnimation { to: 14; duration: bar.modelData; easing.type: Easing.InOutSine }
                         NumberAnimation { to: 4; duration: bar.modelData; easing.type: Easing.InOutSine }

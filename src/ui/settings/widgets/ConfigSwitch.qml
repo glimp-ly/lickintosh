@@ -19,7 +19,7 @@ Item {
         anchors.margins: -6
         radius: 8
         color: _mouse.containsMouse ? Theme.fillRow : "transparent"
-        Behavior on color { ColorAnimation { duration: 120 } }
+        Behavior on color { ColorAnimation { duration: ShellMotion.effects(0.6) } }
     }
 
     RowLayout {

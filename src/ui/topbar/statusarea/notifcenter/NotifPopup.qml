@@ -17,7 +17,7 @@ Scope {
     readonly property int topOffset:   52
     readonly property int rightMargin: 10
     readonly property int gap:         8
-    readonly property int animDur:     280
+    readonly property int animDur:     ShellMotion.fade(0.93)
 
     Loader {
         active: NotifService.popupModel.count > 0
@@ -101,8 +101,8 @@ Scope {
                                 target: wrap; property: "x"
                                 to: 0
                                 duration: root.animDur
-                                easing.type: Easing.OutBack
-                                easing.overshoot: 0.65
+                                easing.type: Easing.BezierSpline
+                                easing.bezierCurve: ShellMotion.spatialCurve
                             }
 
                             NumberAnimation {
@@ -110,7 +110,8 @@ Scope {
                                 target: wrap; property: "x"
                                 to: root.popupWidth + root.rightMargin + 20
                                 duration: root.animDur
-                                easing.type: Easing.InCubic
+                                easing.type: Easing.BezierSpline
+                                easing.bezierCurve: ShellMotion.effectsCurve
                                 onFinished: {
                                     NotifService.removePopup(wrap.myNotif)
                                     if (wrap._shouldDismissNotif && wrap.myNotif) {
@@ -183,6 +184,7 @@ Scope {
                                             Layout.fillWidth: true
                                             visible:         wrap.myNotif.summary !== ""
                                             text:            wrap.myNotif.summary
+                                            textFormat:      Text.PlainText
                                             font.pixelSize:  14
                                             font.weight:     Font.Bold
                                             font.family:     "SF Pro Text"
@@ -195,6 +197,7 @@ Scope {
                                             Layout.fillWidth: true
                                             visible:          wrap.myNotif.body !== ""
                                             text:             wrap.myNotif.body
+                                            textFormat:       Text.PlainText
                                             font.pixelSize:   12
                                             font.family:      "SF Pro Text"
                                             color:            Qt.rgba(1, 1, 1, 0.72)

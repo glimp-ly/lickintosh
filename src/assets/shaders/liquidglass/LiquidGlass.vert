@@ -8,6 +8,19 @@ layout(location = 0) out vec2 v_TexCoord;
 layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
     float qt_Opacity;
+    vec2 v_MidPoint;
+    vec2 v_QuadNDC2ScreenNDCScale;
+    float u_powerFactor;
+    float u_a;
+    float u_b;
+    float u_c;
+    float u_d;
+    float u_fPower;
+    float u_noise;
+    float u_glowWeight;
+    float u_glowBias;
+    float u_glowEdge0;
+    float u_glowEdge1;
 };
 
 void main()

@@ -215,6 +215,9 @@ Scope {
                         root._currentWs = ws.name
                         root.wifiOpened = false
                         root.btOpened   = false
+                        root.timerOpened = false
+                        root.alarmOpened = false
+                        root.stopwatchOpened = false
                         root.themeOpened = false
                         root.playerExpanded = false
                         root.closing()
@@ -283,7 +286,7 @@ Scope {
 
     Timer {
         interval: 5000
-        running: true
+        running: root.opened && !GameMode.enabled
         repeat: true
         triggeredOnStart: true
         onTriggered: {
@@ -344,7 +347,7 @@ Scope {
 
     Timer {
         interval: 3000
-        running: true
+        running: root.opened && !GameMode.enabled
         repeat: true
         triggeredOnStart: true
         onTriggered: {
@@ -448,19 +451,18 @@ Scope {
         id: _calcCmd
         command: [
             "sh", "-c",
-            "script=\"$1\"; lang=\"$2\"; " +
             "if pgrep -f 'tools/calculator/calc.py' | grep -vx \"$$\" >/dev/null 2>&1; then exit 0; fi; " +
-            "if command -v python3 >/dev/null 2>&1; then run=\"python3 '$script' --lang '$lang'\"; " +
-            "elif command -v qalc >/dev/null 2>&1; then run=\"qalc -i\"; " +
+            "if command -v python3 >/dev/null 2>&1; then inner='exec python3 \"$LK_CALC_SCRIPT\" --lang \"$LK_CALC_LANG\"'; " +
+            "elif command -v qalc >/dev/null 2>&1; then inner='exec qalc -i'; " +
             "else echo \"python3 introuvable\" >&2; exit 1; fi; " +
-            "if command -v foot >/dev/null 2>&1; then exec foot --title=calculator -e sh -c \"$run\"; " +
-            "elif command -v kitty >/dev/null 2>&1; then exec kitty --title calculator sh -c \"$run\"; " +
-            "elif command -v alacritty >/dev/null 2>&1; then exec alacritty --title calculator -e sh -c \"$run\"; " +
-            "elif command -v ghostty >/dev/null 2>&1; then exec ghostty --title=calculator -e sh -c \"$run\"; " +
-            "elif command -v wezterm >/dev/null 2>&1; then exec wezterm start -- sh -c \"$run\"; " +
-            "elif command -v konsole >/dev/null 2>&1; then exec konsole -e sh -c \"$run\"; " +
-            "elif command -v gnome-terminal >/dev/null 2>&1; then exec gnome-terminal --title=calculator -- sh -c \"$run\"; " +
-            "elif command -v xterm >/dev/null 2>&1; then exec xterm -T calculator -e sh -c \"$run\"; " +
+            "if command -v foot >/dev/null 2>&1; then exec env LK_CALC_SCRIPT=\"$1\" LK_CALC_LANG=\"$2\" foot --title=calculator -e sh -c \"$inner\"; " +
+            "elif command -v kitty >/dev/null 2>&1; then exec env LK_CALC_SCRIPT=\"$1\" LK_CALC_LANG=\"$2\" kitty --title calculator sh -c \"$inner\"; " +
+            "elif command -v alacritty >/dev/null 2>&1; then exec env LK_CALC_SCRIPT=\"$1\" LK_CALC_LANG=\"$2\" alacritty --title calculator -e sh -c \"$inner\"; " +
+            "elif command -v ghostty >/dev/null 2>&1; then exec env LK_CALC_SCRIPT=\"$1\" LK_CALC_LANG=\"$2\" ghostty --title=calculator -e sh -c \"$inner\"; " +
+            "elif command -v wezterm >/dev/null 2>&1; then exec env LK_CALC_SCRIPT=\"$1\" LK_CALC_LANG=\"$2\" wezterm start -- sh -c \"$inner\"; " +
+            "elif command -v konsole >/dev/null 2>&1; then exec env LK_CALC_SCRIPT=\"$1\" LK_CALC_LANG=\"$2\" konsole -e sh -c \"$inner\"; " +
+            "elif command -v gnome-terminal >/dev/null 2>&1; then exec env LK_CALC_SCRIPT=\"$1\" LK_CALC_LANG=\"$2\" gnome-terminal --title=calculator -- sh -c \"$inner\"; " +
+            "elif command -v xterm >/dev/null 2>&1; then exec env LK_CALC_SCRIPT=\"$1\" LK_CALC_LANG=\"$2\" xterm -T calculator -e sh -c \"$inner\"; " +
             "else echo \"aucun terminal trouve\" >&2; exit 1; fi",
             "sh",
             Quickshell.shellDir + "/tools/calculator/calc.py",
@@ -485,6 +487,13 @@ Scope {
             _ccCloseTimer.stop()
             _ccLoaderActive = true
         } else {
+            root.wifiOpened = false
+            root.btOpened = false
+            root.timerOpened = false
+            root.alarmOpened = false
+            root.stopwatchOpened = false
+            root.themeOpened = false
+            root.playerExpanded = false
             ControlCatalog.galleryOpen = false
             _ccCloseTimer.restart()
         }
@@ -536,9 +545,12 @@ Scope {
                 MouseArea {
                     anchors.fill: parent
                     onClicked: {
-                        if (root.wifiOpened || root.btOpened || root.themeOpened || root.playerExpanded) {
+                        if (root.wifiOpened || root.btOpened || root.timerOpened || root.alarmOpened || root.stopwatchOpened || root.themeOpened || root.playerExpanded) {
                             root.wifiOpened = false
                             root.btOpened   = false
+                            root.timerOpened = false
+                            root.alarmOpened = false
+                            root.stopwatchOpened = false
                             root.themeOpened = false
                             root.playerExpanded = false
                         } else if (!ControlCatalog.galleryOpen) {
@@ -957,7 +969,7 @@ Scope {
                                 xPos: root.packedX(wifiWidget.widgetId)
                                 yPos: root.packedY(wifiWidget.widgetId)
                                 width: root.wifiGrowReady ? root.gridImplicitWidth : root.box*2+root.boxMargin
-                                height: root.wifiGrowReady ? _wPanel.implicitHeight : root.box
+                                height: root.wifiGrowReady ? (_wPanelLoader.item ? _wPanelLoader.item.implicitHeight : root.box) : root.box
                                 radius: root.wifiGrowReady ? 12 : 32
                                 hoverFx: !root.wifiOpened
                                 enabled: root.wifiOn
@@ -995,10 +1007,14 @@ Scope {
                                                 onClicked: function(e) { e.accepted = true }
                                             }
 
-                                            CCWifiPanel {
-                                                id: _wPanel
+                                            Loader {
+                                                id: _wPanelLoader
+                                                active: root.wifiOpened
                                                 width: root.gridImplicitWidth
-                                                onCloseRequested: root.wifiOpened = false
+                                                sourceComponent: CCWifiPanel {
+                                                    width: root.gridImplicitWidth
+                                                    onCloseRequested: root.wifiOpened = false
+                                                }
                                             }
                                         }
                                     }
@@ -1090,7 +1106,7 @@ Scope {
                                 xPos: root.packedX(btWidget.widgetId)
                                 yPos: root.packedY(btWidget.widgetId)
                                 width: root.btGrowReady ? root.gridImplicitWidth : root.box
-                                height: root.btGrowReady ? _btPanel.implicitHeight : root.box
+                                height: root.btGrowReady ? (_btPanelLoader.item ? _btPanelLoader.item.implicitHeight : root.box) : root.box
                                 radius: root.btGrowReady ? 12 : 32
                                 hoverFx: !root.btOpened
                                 property bool btOn: Bluetooth.defaultAdapter ? Bluetooth.defaultAdapter.enabled : false
@@ -1135,10 +1151,14 @@ Scope {
                                                 onClicked: function(e) { e.accepted = true }
                                             }
 
-                                            CCBluetoothPanel {
-                                                id: _btPanel
+                                            Loader {
+                                                id: _btPanelLoader
+                                                active: root.btOpened
                                                 width: root.gridImplicitWidth
-                                                onCloseRequested: root.btOpened = false
+                                                sourceComponent: CCBluetoothPanel {
+                                                    width: root.gridImplicitWidth
+                                                    onCloseRequested: root.btOpened = false
+                                                }
                                             }
                                         }
                                     }
@@ -2083,7 +2103,7 @@ Scope {
                                 light: nightShiftWidget.enabled ? "transparent" : root.glassRimColor
                                 rimStrength: nightShiftWidget.enabled ? 0 : root.glassRimStrength
                                 color: nightShiftWidget.enabled ? "#fff" : root.glassColor
-                                opacity: NightShift.available ? 1 : 0.45
+                                opacity: (nightShiftWidget.hideCause || nightShiftWidget.hiddenByUser || !nightShiftWidget.appeared) ? 0 : (NightShift.available ? 1 : 0.45)
                                 CFVI {
                                     anchors.centerIn: parent
                                     size: 26
@@ -2092,6 +2112,7 @@ Scope {
                                 }
                                 MouseArea {
                                     anchors.fill: parent
+                                    enabled: NightShift.available
                                     onClicked: NightShift.toggle()
                                     onPressed: if (!root.subOpened) nightShiftWidget.isPressed = true
                                     onReleased: nightShiftWidget.isPressed = false

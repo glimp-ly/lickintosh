@@ -8,6 +8,15 @@ layout(location = 0) out vec2 v_TexCoord;
 layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
     float qt_Opacity;
+    vec2 size;
+    vec2 screenOrigin;
+    vec2 backgroundSize;
+    float ringRadius;
+    float thickness;
+    float highlightStrength;
+    float highlightWidth;
+    float saturation;
+    float lift;
 };
 
 void main()

@@ -27,12 +27,6 @@ Item {
     implicitWidth:  menuWidth
     implicitHeight: menuCol.implicitHeight + 12
 
-    Process {
-        id: _openSettings
-        command: ["quickshell", "-p", Quickshell.shellDir + "/settings.qml"]
-        running: false
-    }
-
     function openSettingsApp() {
         SettingsLauncher.open("")
     }
@@ -234,7 +228,10 @@ Item {
             label: I18n.tr("Force Quit…")
             icon: "notch/x-circle.svg"
             shortcut: "⇧⌘⌫"
-            onActivated: _kill.running = true
+            onActivated: {
+                _kill.running = true
+                root.closeRequested()
+            }
         }
 
         MenuSep {}
@@ -242,7 +239,10 @@ Item {
         MenuRow {
             label: I18n.tr("Sleep")
             icon: "dropdown/sleep.svg"
-            onActivated: _suspend.running = true
+            onActivated: {
+                _suspend.running = true
+                root.closeRequested()
+            }
         }
         MenuRow {
             label: I18n.tr("Restart…")
@@ -398,6 +398,7 @@ Item {
                         anchors.rightMargin: 14
                         anchors.verticalCenter: parent.verticalCenter
                         text: RecentFiles.nameOf(recentItem.modelData)
+                        textFormat: Text.PlainText
                         elide: Text.ElideMiddle
                         color: recentItem.hovered ? root.hoverTextColor : root.textColor
                         font.pixelSize: 13

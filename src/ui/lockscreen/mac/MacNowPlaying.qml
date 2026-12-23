@@ -94,13 +94,13 @@ Item {
     ShaderEffectSource {
         id: sceneTex
         sourceItem: ls.sceneParent
-        live: !canvasLoader.active
+        live: ls.hasMedia && !canvasLoader.active && !ls.waterOn
         visible: false
         textureSize: Qt.size(Math.max(1, Math.round(ls.width / 2)), Math.max(1, Math.round(ls.height / 2)))
     }
     Timer {
         interval: 83; repeat: true
-        running: canvasLoader.active && ls.shown && !ls.leaving
+        running: ls.hasMedia && canvasLoader.active && !ls.waterOn && ls.shown && !ls.leaving
         onTriggered: sceneTex.scheduleUpdate()
     }
     MultiEffect {
@@ -116,7 +116,7 @@ Item {
     ShaderEffectSource {
         id: glassTex
         sourceItem: sceneBlurFx
-        live: true
+        live: ls.hasMedia && !ls.waterOn
         mipmap: true
         visible: false
     }

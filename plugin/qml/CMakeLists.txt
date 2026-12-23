@@ -29,6 +29,7 @@ qt_add_qml_module(lickintosh_blur_qml
   VERSION 1.0
   SOURCES src/blurscene.h src/blurscene.cpp ${GEN}/lickintosh-blur-v1-protocol.c ${GEN}/lickintosh-blur-v1-client-protocol.h)
 target_include_directories(lickintosh_blur_qml PRIVATE ${GEN} ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_compile_options(lickintosh_blur_qml PRIVATE -Wall -Wextra)
 target_link_libraries(lickintosh_blur_qml PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick PkgConfig::WL PkgConfig::EGL)
 
 # La bibliothèque de support et le greffon vivent côte à côte dans le dossier du module.

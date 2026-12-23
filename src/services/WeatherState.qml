@@ -53,37 +53,113 @@ Singleton {
         return "weather/clouds.svg"
     }
 
-    function _get(url, onDone) {
+    property bool _inFlight: false
+    property int _retryCount: 0
+    property int _retryDelayMs: 30000
+
+    function _get(url, onDone, onError) {
+        var finished = false
         var xhr = new XMLHttpRequest()
+        var timer = _timeoutComp.createObject(root, {
+            onTimedOut: function() {
+                if (finished) return
+                finished = true
+                xhr.abort()
+                if (onError) onError("timeout")
+            }
+        })
         xhr.onreadystatechange = function() {
-            if (xhr.readyState === XMLHttpRequest.DONE && xhr.status === 200) {
+            if (xhr.readyState !== XMLHttpRequest.DONE || finished) return
+            finished = true
+            timer.stop()
+            timer.destroy()
+            if (xhr.status === 200) {
                 onDone(xhr.responseText)
+            } else {
+                if (onError) onError("http " + xhr.status)
             }
         }
         xhr.open("GET", url)
         xhr.send()
+        timer.start()
+    }
+
+    Component {
+        id: _timeoutComp
+        Timer {
+            interval: 10000
+            repeat: false
+            signal timedOut()
+            onTriggered: {
+                timedOut()
+                destroy()
+            }
+        }
+    }
+
+    function _onFetchFailed() {
+        root._inFlight = false
+        root._retryCount = Math.min(root._retryCount + 1, 8)
+        root._retryDelayMs = Math.min(3600000, 30000 * Math.pow(2, root._retryCount - 1))
+        if (!root.available) _retryTimer.restart()
+    }
+
+    function _onFetchSucceeded() {
+        root._inFlight = false
+        root._retryCount = 0
+        root._retryDelayMs = 30000
+    }
+
+    function _validCoords(lat, lon) {
+        var la = Number(lat)
+        var lo = Number(lon)
+        return isFinite(la) && isFinite(lo) && la >= -90 && la <= 90 && lo >= -180 && lo <= 180
+    }
+
+    function _tryFallbackGeo() {
+        root._get("https://ipwho.is/", function(text) {
+            var res
+            try { res = JSON.parse(text) } catch (e) { root._onFetchFailed(); return }
+            if (res.success === false || !root._validCoords(res.latitude, res.longitude)) {
+                root._onFetchFailed()
+                return
+            }
+            root.city = res.city || ""
+            root.loc  = Number(res.latitude) + "," + Number(res.longitude)
+            root._fetchWeather()
+        }, function() {
+            root._onFetchFailed()
+        })
     }
 
     function reload() {
+        if (root._inFlight) return
+        root._inFlight = true
         if (root.loc) {
             _fetchWeather()
         } else {
-            _get("http://ip-api.com/json?fields=status,message,city,lat,lon", function(text) {
+            root._get("https://get.geojs.io/v1/ip/geo.json", function(text) {
                 var res
-                try { res = JSON.parse(text) } catch (e) { return }
-                if (res.status !== "success") return
+                try { res = JSON.parse(text) } catch (e) { root._tryFallbackGeo(); return }
+                if (!root._validCoords(res.latitude, res.longitude)) {
+                    root._tryFallbackGeo()
+                    return
+                }
                 root.city = res.city || ""
-                root.loc  = res.lat + "," + res.lon
+                root.loc  = Number(res.latitude) + "," + Number(res.longitude)
                 root._fetchWeather()
+            }, function() {
+                root._tryFallbackGeo()
             })
         }
     }
 
     function _fetchWeather() {
-        if (!root.loc) return
+        if (!root.loc) { root._onFetchFailed(); return }
         var parts = root.loc.split(",")
         var lat = parts[0], lon = parts[1]
-        var url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon
+        if (!root._validCoords(lat, lon)) { root.loc = ""; root._onFetchFailed(); return }
+        var url = "https://api.open-meteo.com/v1/forecast?latitude=" + encodeURIComponent(lat) + "&longitude=" + encodeURIComponent(lon)
                  + "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,is_day"
                  + "&hourly=temperature_2m,weather_code,is_day"
                  + "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset"
@@ -91,8 +167,8 @@ Singleton {
 
         _get(url, function(text) {
             var json
-            try { json = JSON.parse(text) } catch (e) { return }
-            if (!json.current) return
+            try { json = JSON.parse(text) } catch (e) { root._onFetchFailed(); return }
+            if (!json.current) { root._onFetchFailed(); return }
 
             root.tempC       = json.current.temperature_2m
             root.feelsLikeC  = json.current.apparent_temperature
@@ -135,6 +211,9 @@ Singleton {
                 if (json.daily.sunrise && json.daily.sunrise[0]) root.sunrise = json.daily.sunrise[0].split("T")[1]
                 if (json.daily.sunset  && json.daily.sunset[0])  root.sunset  = json.daily.sunset[0].split("T")[1]
             }
+            root._onFetchSucceeded()
+        }, function() {
+            root._onFetchFailed()
         })
     }
 
@@ -163,9 +242,10 @@ Singleton {
     }
 
     Timer {
-        interval: 30000
-        running: !root.available
-        repeat: true
-        onTriggered: root.reload()
+        id: _retryTimer
+        interval: root._retryDelayMs
+        running: false
+        repeat: false
+        onTriggered: if (!root.available) root.reload()
     }
 }

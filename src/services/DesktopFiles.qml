@@ -52,6 +52,8 @@ Singleton {
     property string renaming: ""
     property var infoTarget: null
 
+    property int _dirRetries: 0
+
     Process {
         id: _dirProc
         running: true
@@ -60,16 +62,21 @@ Singleton {
             onStreamFinished: {
                 var path = text.trim()
                 root.dirOk = path !== ""
-                if (path !== "") root.dir = path
+                if (path !== "") {
+                    root.dir = path
+                    root._dirRetries = 0
+                } else {
+                    root._dirRetries += 1
+                }
             }
         }
     }
 
     Timer {
-        interval: 5000
+        interval: Math.min(300000, 5000 * Math.pow(2, Math.max(0, root._dirRetries - 1)))
         repeat: true
-        running: !root.dirOk
-        onTriggered: _dirProc.running = true
+        running: !root.dirOk && root._dirRetries < 10
+        onTriggered: if (!_dirProc.running) _dirProc.running = true
     }
 
     FolderListModel {
@@ -244,7 +251,7 @@ Singleton {
     }
 
     function compress(path) {
-        root.run('cd "$(dirname "$1")" && tar -czf "$(basename "$1").tar.gz" -- "$(basename "$1")"', [path])
+        root.run('cd "$(dirname -- "$1")" && tar --force-local -czf "$(basename -- "$1").tar.gz" -- "$(basename -- "$1")"', [path])
     }
 
     function trash(path) {
@@ -252,18 +259,34 @@ Singleton {
     }
 
     function copyPath(path) {
-        Quickshell.execDetached(["wl-copy", path])
+        Quickshell.execDetached(["wl-copy", "--", path])
     }
 
     function reveal(path) {
         Quickshell.execDetached(["xdg-open", path.slice(0, path.lastIndexOf("/"))])
     }
 
+    Process {
+        id: _renameProc
+        property string oldName: ""
+        property string newName: ""
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (text.trim() === "ok") {
+                    WidgetState.renameIcon(_renameProc.oldName, _renameProc.newName)
+                }
+            }
+        }
+    }
+
     function rename(path, newName) {
         var name = newName.trim()
-        if (name === "" || name.indexOf("/") >= 0) return
-        root.run('mv -n -- "$1" "$2"', [path, path.slice(0, path.lastIndexOf("/") + 1) + name])
-        WidgetState.renameIcon(path.slice(path.lastIndexOf("/") + 1), name)
+        if (name === "" || name === "." || name === ".." || name.indexOf("/") >= 0 || _renameProc.running) return
+        var dst = path.slice(0, path.lastIndexOf("/") + 1) + name
+        _renameProc.oldName = path.slice(path.lastIndexOf("/") + 1)
+        _renameProc.newName = name
+        _renameProc.command = ["sh", "-c", "[ -e \"$2\" ] && exit 1; mv -n -- \"$1\" \"$2\" && [ ! -e \"$1\" ] && [ -e \"$2\" ] && echo ok", "sh", path, dst]
+        _renameProc.running = true
     }
 
     function cleanUp() {

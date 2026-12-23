@@ -31,6 +31,10 @@ WlSessionLockSurface {
         screenSize: Qt.size(root.width, root.height)
         windowPosition: Qt.point(0, 0)
         blurRadius: 1.0
+        captureWindows: false
+        showDesktopItems: false
+        showDesktopWidgets: false
+        useCompositorScene: false
 
         Component.onCompleted: GlassRegistry.register(root, lockBackdrop)
         Component.onDestruction: GlassRegistry.unregister(lockBackdrop)
@@ -265,7 +269,7 @@ WlSessionLockSurface {
                 clockRow.height
             )
             hideSource: false
-            live: true
+            live: clockBackdropBlur.visible
             visible: false
         }
 

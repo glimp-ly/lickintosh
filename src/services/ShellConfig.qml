@@ -10,9 +10,31 @@ Singleton {
 
     reloadableId: "shellConfig"
 
+    property bool _pendingWrite: false
+
     Process {
+        id: mkdirProc
         running: true
         command: ["mkdir", "-p", Quickshell.env("HOME") + "/.config/lickintosh/core"]
+        onExited: {
+            if (root._pendingWrite) {
+                root._pendingWrite = false
+                _writeDebounce.restart()
+            }
+        }
+    }
+
+    Timer {
+        id: _writeDebounce
+        interval: 250
+        repeat: false
+        onTriggered: {
+            if (mkdirProc.running) {
+                root._pendingWrite = true
+                return
+            }
+            configFileView.writeAdapter()
+        }
     }
 
     readonly property string filePath: Quickshell.env("HOME") + "/.config/lickintosh/shell-config.json"
@@ -25,7 +47,7 @@ Singleton {
         path: root.filePath
         watchChanges: true
         onFileChanged: reload()
-        onAdapterUpdated: writeAdapter()
+        onAdapterUpdated: _writeDebounce.restart()
         onLoaded: {
             root.ready = true
             if (configAdapter.spotlight.indexing.wallpaperDir === "~/Pictures/wallpaper") configAdapter.spotlight.indexing.wallpaperDir = "~/Pictures/wallpapers"
@@ -34,7 +56,10 @@ Singleton {
             root.seedAutoDarken()
         }
         onLoadFailed: function(error) {
-            if (error === FileViewError.FileNotFound) writeAdapter()
+            if (error === FileViewError.FileNotFound) {
+                if (mkdirProc.running) root._pendingWrite = true
+                else _writeDebounce.restart()
+            }
         }
 
         JsonAdapter {

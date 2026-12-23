@@ -10,7 +10,7 @@ Singleton {
 
     reloadableId: "batteryHistoryState"
 
-    readonly property string historyPath: "$HOME/.local/share/quickshell/battery-history.csv"
+    readonly property string historyPath: (Quickshell.env("HOME") || "") + "/.local/share/quickshell/battery-history.csv"
 
     property var rawEntries: []
 
@@ -34,7 +34,7 @@ Singleton {
         }
 
         var result = []
-        var keys = Object.keys(buckets).sort()
+        var keys = Object.keys(buckets).sort(function(a, b) { return Number(a) - Number(b) })
         for (var k = 0; k < keys.length; k++) {
             var hourTs = parseInt(keys[k])
             var b = buckets[hourTs]

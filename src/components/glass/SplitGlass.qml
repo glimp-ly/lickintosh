@@ -24,6 +24,20 @@ Item {
     readonly property color effectiveBase: Theme.plainSurfaces && Theme.themed(root) ? Theme.surfaceFor(root.element) : root.baseColor
     readonly property bool glassOn: backdrop !== null && backdrop.ready && backdrop.captureSettled
     property point screenOrigin: Qt.point(0, 0)
+    readonly property point screenPosition: root.screenOrigin
+    readonly property real effectiveWidth: root.width
+    readonly property real effectiveHeight: root.height
+    property Item _registeredBackdrop: null
+
+    function updateRegistration() {
+        if (root._registeredBackdrop === root.backdrop)
+            return
+        if (root._registeredBackdrop)
+            root._registeredBackdrop.unregisterQuad(root)
+        root._registeredBackdrop = root.backdrop
+        if (root._registeredBackdrop)
+            root._registeredBackdrop.registerQuad(root)
+    }
 
     function syncOrigin() {
         if (!root.backdrop)
@@ -32,16 +46,42 @@ Item {
         var wp = root.backdrop.windowPosition
         var nx = wp.x + p.x
         var ny = wp.y + p.y
-        if (nx !== root.screenOrigin.x || ny !== root.screenOrigin.y)
+        if (nx !== root.screenOrigin.x || ny !== root.screenOrigin.y) {
             root.screenOrigin = Qt.point(nx, ny)
+            root.backdrop.invalidateRegion()
+        }
     }
 
     onXChanged: syncOrigin()
     onYChanged: syncOrigin()
-    onWidthChanged: syncOrigin()
-    onHeightChanged: syncOrigin()
-    onBackdropChanged: syncOrigin()
-    Component.onCompleted: syncOrigin()
+    onWidthChanged: {
+        syncOrigin()
+        if (root.backdrop)
+            root.backdrop.invalidateRegion()
+    }
+    onHeightChanged: {
+        syncOrigin()
+        if (root.backdrop)
+            root.backdrop.invalidateRegion()
+    }
+    onVisibleChanged: {
+        if (root.backdrop)
+            root.backdrop.invalidateRegion()
+    }
+    onBackdropChanged: {
+        updateRegistration()
+        syncOrigin()
+    }
+    Component.onCompleted: {
+        updateRegistration()
+        syncOrigin()
+    }
+    Component.onDestruction: {
+        if (root._registeredBackdrop) {
+            root._registeredBackdrop.unregisterQuad(root)
+            root._registeredBackdrop = null
+        }
+    }
 
     Connections {
         target: root.Window.window
@@ -108,6 +148,7 @@ Item {
     ShaderEffect {
         anchors.fill: parent
         blending: true
+        visible: !root.glassOn
         property vector2d itemSize: Qt.vector2d(root.width, root.height)
         property vector4d bar: Qt.vector4d(root.pad, root.pad, root.bar.width, root.bar.height)
         property real barRadius: root.barRadius

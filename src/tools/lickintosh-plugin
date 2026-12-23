@@ -78,10 +78,29 @@ rebuild() {
         exit 1
     fi
 
+    if [ "$plugin" -eq 1 ] && [ -f "$DATA/hyprpm-managed" ]; then
+        echo "lickintosh-plugin: le plugin est gere par hyprpm ($DATA/hyprpm-managed)." >&2
+        if command -v hyprpm >/dev/null 2>&1; then
+            echo "mise a jour / rechargement via hyprpm (pas de .so local en doublon)..."
+            if ! PATH="$DATA/hyprpm-bin:$PATH" hyprpm reload >/dev/null 2>&1; then
+                echo "lickintosh-plugin: echec de hyprpm reload ; lance 'hyprpm update' ou supprime $DATA/hyprpm-managed pour compiler en local." >&2
+                exit 1
+            fi
+            plugin=0
+            load=0
+        else
+            echo "lickintosh-plugin: hyprpm est introuvable ; supprime $DATA/hyprpm-managed pour compiler en local." >&2
+            exit 1
+        fi
+    fi
+
     missing=""
     for tool in cmake ninja pkg-config; do
         command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
     done
+    if [ "$qml" -eq 1 ]; then
+        command -v wayland-scanner >/dev/null 2>&1 || missing="$missing wayland-scanner"
+    fi
     if ! command -v g++ >/dev/null 2>&1 && ! command -v c++ >/dev/null 2>&1 && ! command -v clang++ >/dev/null 2>&1; then
         missing="$missing g++"
     fi
@@ -144,12 +163,13 @@ rebuild() {
 }
 
 restart_shell() {
-    pgrep -f 'qs -c lickintosh' >/dev/null 2>&1 || pgrep -f '[l]ickintosh-start' >/dev/null 2>&1 || return 0
+    uid="$(id -u)"
+    pgrep -u "$uid" -f 'qs -c lickintosh' >/dev/null 2>&1 || pgrep -u "$uid" -f '[l]ickintosh-start' >/dev/null 2>&1 || return 0
     start="$HOME/.config/quickshell/lickintosh/tools/lickintosh-start"
     [ -f "$start" ] || start="$SELF/lickintosh-start"
     [ -f "$start" ] || return 0
     echo "relance du shell..."
-    pkill -f '[l]ickintosh-start' >/dev/null 2>&1
+    pkill -u "$uid" -f '[l]ickintosh-start' >/dev/null 2>&1
     qs -c lickintosh kill >/dev/null 2>&1
     sleep 1
     setsid sh "$start" >/dev/null 2>&1 &

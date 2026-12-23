@@ -26,10 +26,10 @@ Singleton {
     }
 
     function translate(text) {
-        if (!root.available || !text || text.trim() === "") return
+        if (!root.available || !text || text.trim() === "" || _translateProc.running) return
         root.loading = true
         root.lastError = ""
-        _translateProc.command = ["trans", "-b", ":" + root.targetLang, text]
+        _translateProc.command = ["trans", "-b", ":" + root.targetLang, "--", text]
         _translateProc.running = true
     }
 
@@ -37,7 +37,6 @@ Singleton {
         id: _translateProc
         stdout: StdioCollector {
             onStreamFinished: {
-                root.loading = false
                 root.lastResult = text.trim()
             }
         }
@@ -46,5 +45,6 @@ Singleton {
                 if (text.trim() !== "") root.lastError = text.trim()
             }
         }
+        onExited: root.loading = false
     }
 }

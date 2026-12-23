@@ -51,7 +51,7 @@ Item {
     property real blurDownscale: 0.5
     property real aa: GlassTracker.backdropScale
 
-    readonly property Item blurSource: blurFinal
+    readonly property Item blurSource: root.blurRadius > 0.01 ? blurFinal : fb
     readonly property Item sceneSource: fb
     readonly property Item water: waterLoader.item
     readonly property bool captureSettled: warm && (compositorScene || !captureWindows || (windowsLoader.item !== null && windowsLoader.item.latched))
@@ -82,13 +82,17 @@ Item {
         var any = false
         for (var i = 0; i < root.quads.length; i++) {
             var q = root.quads[i]
-            if (!q.visible || q.width <= 0 || q.height <= 0)
+            if (!q || !q.visible)
+                continue
+            var qw = q.effectiveWidth !== undefined ? q.effectiveWidth : q.width
+            var qh = q.effectiveHeight !== undefined ? q.effectiveHeight : q.height
+            if (qw <= 0 || qh <= 0)
                 continue
             any = true
             x0 = Math.min(x0, q.screenPosition.x)
             y0 = Math.min(y0, q.screenPosition.y)
-            x1 = Math.max(x1, q.screenPosition.x + q.width)
-            y1 = Math.max(y1, q.screenPosition.y + q.height)
+            x1 = Math.max(x1, q.screenPosition.x + qw)
+            y1 = Math.max(y1, q.screenPosition.y + qh)
         }
         var r = any ? Qt.rect(x0, y0, x1 - x0, y1 - y0) : Qt.rect(0, 0, 0, 0)
         if (r.x !== root.glassRegion.x || r.y !== root.glassRegion.y || r.width !== root.glassRegion.width || r.height !== root.glassRegion.height)
@@ -125,7 +129,7 @@ Item {
         Loader {
             id: pluginLoader
             anchors.fill: parent
-            active: root.useCompositorScene && root.monitorName !== ""
+            active: root.ready && root.useCompositorScene && root.monitorName !== "" && !GlassTracker.sessionLocked
             source: "PluginScene.qml"
             onLoaded: {
                 item.output = Qt.binding(function () { return root.monitorName })
@@ -133,24 +137,30 @@ Item {
             }
         }
 
-        WallpaperCrossfade {
-            visible: !root.compositorScene
+        Loader {
+            id: wallpaperLoader
             anchors.fill: parent
-            path: root.wallpaperPath
-            targetSize: Qt.size(scene.width, scene.height)
+            active: root.ready && !root.compositorScene
+            sourceComponent: WallpaperCrossfade {
+                path: root.wallpaperPath
+                targetSize: fb.textureSize
+            }
         }
 
-        DesktopSnapshot {
+        Loader {
+            id: desktopSnapshotLoader
             anchors.fill: parent
-            visible: !root.compositorScene
-            shown: root.showDesktopItems
-            widgetsShown: root.showDesktopWidgets
+            active: root.ready && !root.compositorScene
+            sourceComponent: DesktopSnapshot {
+                shown: root.showDesktopItems
+                widgetsShown: root.showDesktopWidgets
+            }
         }
 
         Loader {
             id: windowsLoader
             anchors.fill: parent
-            active: root.captureWindows && !root.compositorScene
+            active: root.ready && root.captureWindows && !root.compositorScene && !GlassTracker.sessionLocked
             sourceComponent: GlassWindows {
                 monitorName: root.monitorName
                 region: root.captureRegion
@@ -182,14 +192,14 @@ Item {
         live: root.ready
         sourceItem: scene
         hideSource: true
-        textureSize: Qt.size(root.screenSize.width * root.aa, root.screenSize.height * root.aa)
+        textureSize: Qt.size(Math.max(1, Math.round(root.screenSize.width * root.aa)), Math.max(1, Math.round(root.screenSize.height * root.aa)))
     }
 
     ShaderEffect {
         id: blurH
         visible: false
-        width: root.screenSize.width * root.aa * root.blurDownscale
-        height: root.screenSize.height * root.aa * root.blurDownscale
+        width: Math.max(1, Math.round(root.screenSize.width * root.aa * root.blurDownscale))
+        height: Math.max(1, Math.round(root.screenSize.height * root.aa * root.blurDownscale))
         property variant u_in: fb
         property vector2d u_direction: Qt.vector2d(1.0, 0.0)
         property vector2d u_resolution: Qt.vector2d(fb.textureSize.width, fb.textureSize.height)
@@ -201,8 +211,9 @@ Item {
     ShaderEffectSource {
         id: blurIntermediate
         visible: false
+        live: root.ready && root.blurRadius > 0.01
         sourceItem: blurH
-        textureSize: Qt.size(blurH.width, blurH.height)
+        textureSize: Qt.size(Math.max(1, Math.round(blurH.width)), Math.max(1, Math.round(blurH.height)))
     }
 
     ShaderEffect {
@@ -212,7 +223,7 @@ Item {
         height: blurH.height
         property variant u_in: blurIntermediate
         property vector2d u_direction: Qt.vector2d(0.0, 1.0)
-        property vector2d u_resolution: Qt.vector2d(fb.textureSize.width, fb.textureSize.height)
+        property vector2d u_resolution: Qt.vector2d(blurIntermediate.textureSize.width, blurIntermediate.textureSize.height)
         property real u_radius: root.blurRadius
         vertexShader: Qt.resolvedUrl(root.shaderDir + "LiquidGlassBlur.vert.qsb")
         fragmentShader: Qt.resolvedUrl(root.shaderDir + "LiquidGlassBlur.frag.qsb")
@@ -221,7 +232,8 @@ Item {
     ShaderEffectSource {
         id: blurFinal
         visible: false
+        live: root.ready && root.blurRadius > 0.01
         sourceItem: blurV
-        textureSize: Qt.size(blurV.width, blurV.height)
+        textureSize: Qt.size(Math.max(1, Math.round(blurV.width)), Math.max(1, Math.round(blurV.height)))
     }
 }

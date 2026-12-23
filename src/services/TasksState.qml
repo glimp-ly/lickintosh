@@ -27,8 +27,20 @@ Singleton {
         }
     }
 
+    property double _lastSelfWriteMs: 0
+
+    Timer {
+        id: _saveDebounce
+        interval: 200
+        repeat: false
+        onTriggered: {
+            root._lastSelfWriteMs = Date.now()
+            tasksFile.setText(JSON.stringify(root.tasks))
+        }
+    }
+
     function save() {
-        tasksFile.setText(JSON.stringify(root.tasks))
+        _saveDebounce.restart()
     }
 
     function addTask(text) {
@@ -64,7 +76,10 @@ Singleton {
         path: root.filePath
         printErrors: false
         watchChanges: true
-        onFileChanged: reload()
+        onFileChanged: {
+            if (Date.now() - root._lastSelfWriteMs < 800) return
+            reload()
+        }
         onLoaded: root.parse(text())
         onLoadFailed: root.tasks = []
     }

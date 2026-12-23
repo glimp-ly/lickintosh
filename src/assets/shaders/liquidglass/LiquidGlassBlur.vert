@@ -8,6 +8,9 @@ layout(location = 0) out vec2 v_TexCoord;
 layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
     float qt_Opacity;
+    vec2 u_direction;
+    vec2 u_resolution;
+    float u_radius;
 };
 
 void main()

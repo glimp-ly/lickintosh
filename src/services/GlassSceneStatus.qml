@@ -14,7 +14,7 @@ Singleton {
     property string lastReason: ""
 
     function report(key, issue) {
-        var m = root.issues
+        var m = Object.assign({}, root.issues)
         if (issue === "") delete m[key]
         else m[key] = issue
         root.issues = m

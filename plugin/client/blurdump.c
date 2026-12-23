@@ -85,9 +85,30 @@ static void chunk(FILE* f, const char* type, const uint8_t* data, uint32_t len) 
 }
 // rgba : w*h*4, lignes dans l'ordre d'affichage (haut en premier)
 static int write_png(const char* path, const uint8_t* rgba, uint32_t w, uint32_t h) {
-    FILE* f = fopen(path, "wb");
-    if (!f)
+    size_t rowlen = 0, raw = 0, overhead = 0, total_z = 0;
+    if (w == 0 || h == 0 || __builtin_mul_overflow((size_t)w, (size_t)4, &rowlen) || __builtin_add_overflow(rowlen, (size_t)1, &rowlen) ||
+        __builtin_mul_overflow(rowlen, (size_t)h, &raw))
         return -1;
+    overhead = (raw / 65535 + 2) * 5 + 16;
+    if (__builtin_add_overflow(raw, overhead, &total_z))
+        return -1;
+
+    uint8_t* z = malloc(total_z);
+    if (!z)
+        return -1;
+    // flux deflate en blocs « stored » de 65535 octets
+    uint8_t* all = malloc(raw);
+    if (!all) {
+        free(z);
+        return -1;
+    }
+
+    FILE* f = fopen(path, "wb");
+    if (!f) {
+        free(z);
+        free(all);
+        return -1;
+    }
     static const uint8_t sig[8] = {0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a};
     fwrite(sig, 1, 8, f);
     uint8_t ihdr[13];
@@ -95,20 +116,14 @@ static int write_png(const char* path, const uint8_t* rgba, uint32_t w, uint32_t
     ihdr[8] = 8; ihdr[9] = 6; ihdr[10] = ihdr[11] = ihdr[12] = 0;
     chunk(f, "IHDR", ihdr, 13);
 
-    size_t   rowlen = 1 + (size_t)w * 4, raw = rowlen * h;
-    uint8_t* z      = malloc(raw + (raw / 65535 + 2) * 5 + 16);
     size_t   zp     = 0;
     z[zp++] = 0x78; z[zp++] = 0x01;
     uint32_t a = 1, b = 0;
     size_t   done = 0;
-    uint8_t* row  = malloc(rowlen);
-    // flux deflate en blocs « stored » de 65535 octets
-    uint8_t* all = malloc(raw);
     for (uint32_t y = 0; y < h; y++) {
         all[y * rowlen] = 0;
         memcpy(all + y * rowlen + 1, rgba + (size_t)y * w * 4, (size_t)w * 4);
     }
-    free(row);
     while (done < raw) {
         size_t n = raw - done > 65535 ? 65535 : raw - done;
         z[zp++] = (done + n == raw) ? 1 : 0;
@@ -202,8 +217,20 @@ static void on_frame(void* d, struct lickintosh_blur_scene_v1* s, uint32_t index
         return;
     }
     struct buf* b = &g_bufs[index];
-    size_t      n = (size_t)b->w * b->h * 4;
-    uint8_t*    px = malloc(n);
+    size_t n = 0;
+    if (b->w == 0 || b->h == 0 || __builtin_mul_overflow((size_t)b->w, (size_t)4, &n) || __builtin_mul_overflow(n, (size_t)b->h, &n)) {
+        fprintf(stderr, "dimensions de buffer invalides (%ux%u)\n", b->w, b->h);
+        g_exit = 1;
+        lickintosh_blur_scene_v1_release(s, index);
+        return;
+    }
+    uint8_t* px = malloc(n);
+    if (!px) {
+        fprintf(stderr, "allocation mémoire impossible (%zu octets)\n", n);
+        g_exit = 1;
+        lickintosh_blur_scene_v1_release(s, index);
+        return;
+    }
     glBindFramebuffer(GL_FRAMEBUFFER, b->fbo);
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
     glReadPixels(0, 0, b->w, b->h, GL_RGBA, GL_UNSIGNED_BYTE, px);
@@ -218,8 +245,9 @@ static void on_frame(void* d, struct lickintosh_blur_scene_v1* s, uint32_t index
         hash = (hash ^ px[i + 2]) * 1099511628211ULL;
     }
     double   pix = (double)b->w * b->h;
-    printf("frame idx=%u serial=%u t=%u.%09u nonblack=%.4f avg=(%.1f,%.1f,%.1f) hash=%016llx\n", index, serial, sec_lo, nsec, nonzero / pix, sum[0] / pix,
-           sum[1] / pix, sum[2] / pix, (unsigned long long)hash);
+    uint64_t sec = ((uint64_t)sec_hi << 32) | sec_lo;
+    printf("frame idx=%u serial=%u t=%llu.%09u nonblack=%.4f avg=(%.1f,%.1f,%.1f) hash=%016llx\n", index, serial, (unsigned long long)sec, nsec, nonzero / pix,
+           sum[0] / pix, sum[1] / pix, sum[2] / pix, (unsigned long long)hash);
     if (nonzero / pix > 0.001)
         g_nonblack_frames++;
 
@@ -228,6 +256,13 @@ static void on_frame(void* d, struct lickintosh_blur_scene_v1* s, uint32_t index
         if (b->flags & LICKINTOSH_BLUR_SCENE_V1_FLAGS_Y_INVERTED) {
             size_t   rl = (size_t)b->w * 4;
             uint8_t* tmp = malloc(rl);
+            if (!tmp) {
+                fprintf(stderr, "allocation mémoire impossible (%zu octets)\n", rl);
+                free(px);
+                g_exit = 1;
+                lickintosh_blur_scene_v1_release(s, index);
+                return;
+            }
             for (uint32_t y = 0; y < b->h / 2; y++) {
                 memcpy(tmp, px + y * rl, rl);
                 memcpy(px + y * rl, px + (size_t)(b->h - 1 - y) * rl, rl);
@@ -236,17 +271,23 @@ static void on_frame(void* d, struct lickintosh_blur_scene_v1* s, uint32_t index
             free(tmp);
         }
         char path[512];
-        snprintf(path, sizeof(path), "%s-%03d.ppm", g_prefix, g_got);
-        FILE* pf = fopen(path, "wb");
-        if (pf) {
-            fprintf(pf, "P6\n%u %u\n255\n", b->w, b->h);
-            for (size_t i = 0; i < n; i += 4)
-                fwrite(px + i, 1, 3, pf);
-            fclose(pf);
-            printf("ppm %s\n", path);
+        int  pn = snprintf(path, sizeof(path), "%s-%03d.ppm", g_prefix, g_got);
+        if (pn < 0 || (size_t)pn >= sizeof(path)) {
+            fprintf(stderr, "chemin trop long : %s\n", g_prefix);
+        } else {
+            FILE* pf = fopen(path, "wb");
+            if (pf) {
+                fprintf(pf, "P6\n%u %u\n255\n", b->w, b->h);
+                for (size_t i = 0; i < n; i += 4)
+                    fwrite(px + i, 1, 3, pf);
+                fclose(pf);
+                printf("ppm %s\n", path);
+            }
         }
-        snprintf(path, sizeof(path), "%s-%03d.png", g_prefix, g_got);
-        if (write_png(path, px, b->w, b->h) == 0)
+        pn = snprintf(path, sizeof(path), "%s-%03d.png", g_prefix, g_got);
+        if (pn < 0 || (size_t)pn >= sizeof(path)) {
+            fprintf(stderr, "chemin trop long : %s\n", g_prefix);
+        } else if (write_png(path, px, b->w, b->h) == 0)
             printf("png %s\n", path);
         else
             fprintf(stderr, "écriture PNG impossible : %s\n", path);
@@ -299,6 +340,16 @@ static int init_egl(void) {
     return 0;
 }
 
+static int parse_int(const char* s, int* out) {
+    char* end = NULL;
+    errno     = 0;
+    long v    = strtol(s, &end, 10);
+    if (errno || end == s || *end != '\0' || v < 0 || v > INT32_MAX)
+        return -1;
+    *out = (int)v;
+    return 0;
+}
+
 static void usage(void) {
     fprintf(stderr, "usage : blurdump --output NOM [--level bottom|top|overlay] [--frames N] [--out PREFIXE] [--timeout-ms MS]\n");
 }
@@ -315,14 +366,17 @@ int main(int argc, char** argv) {
             else if (!strcmp(l, "top")) level = LICKINTOSH_BLUR_MANAGER_V1_LEVEL_TOP;
             else if (!strcmp(l, "overlay")) level = LICKINTOSH_BLUR_MANAGER_V1_LEVEL_OVERLAY;
             else { usage(); return 1; }
-        } else if (!strcmp(argv[i], "--frames") && i + 1 < argc) g_want = atoi(argv[++i]);
-        else if (!strcmp(argv[i], "--out") && i + 1 < argc) g_prefix = argv[++i];
-        else if (!strcmp(argv[i], "--timeout-ms") && i + 1 < argc) timeout_ms = atoi(argv[++i]);
-        else { usage(); return 1; }
+        } else if (!strcmp(argv[i], "--frames") && i + 1 < argc) {
+            if (parse_int(argv[++i], &g_want) < 0) { usage(); return 1; }
+        } else if (!strcmp(argv[i], "--out") && i + 1 < argc) g_prefix = argv[++i];
+        else if (!strcmp(argv[i], "--timeout-ms") && i + 1 < argc) {
+            if (parse_int(argv[++i], &timeout_ms) < 0) { usage(); return 1; }
+        } else { usage(); return 1; }
     }
     if (!output || g_want < 1) { usage(); return 1; }
     crc_init();
-    g_bufs[0].fd = g_bufs[1].fd = -1;
+    for (int i = 0; i < MAX_BUFS; i++)
+        g_bufs[i].fd = -1;
 
     g_dpy = wl_display_connect(NULL);
     if (!g_dpy) { fprintf(stderr, "connexion Wayland impossible\n"); return 1; }

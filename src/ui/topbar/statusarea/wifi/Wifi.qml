@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.VectorImage
 import Quickshell
-import Quickshell.Io
+import qs.services
 
 Item {
     id: root
@@ -9,48 +9,12 @@ Item {
     property int iconSize: 16
     property string color: "#fff"
 
-    property int networkStrength: 0
-    property bool nmcliExists: true
-
-    Process {
-        id: nmMonitor
-        command: ["nmcli", "monitor"]
-        running: true
-        stdout: SplitParser {
-            onRead: {
-                if (!debounceTimer.running) {
-                    debounceTimer.start();
-                }
-            }
-        }
-    }
-
-    Timer {
-        id: debounceTimer
-        interval: 500 
-        repeat: false
-        onTriggered: fetchSignal.running = true
-    }
-
-    Process {
-        id: fetchSignal
-        command: ["sh", "-c", "nmcli -t -f IN-USE,SIGNAL dev wifi | grep '^\\*' | cut -d':' -f2"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                let strength = parseInt(text.trim());
-                if (!isNaN(strength)) {
-                    root.networkStrength = strength;
-                } else {
-                    root.networkStrength = 0;
-                }
-            }
-        }
-    }
-
-    Component.onCompleted: fetchSignal.running = true
+    readonly property int networkStrength: NetworkManager.wifiEnabled && NetworkManager.active
+        ? NetworkManager.active.strength
+        : 0
 
     property string networkIcon: {
-        if (networkStrength == 0) return "wifi-off-clear.svg";
+        if (!NetworkManager.wifiEnabled || networkStrength === 0) return "wifi-off-clear.svg";
         if (networkStrength > 90) return "nm-signal-100-symbolic.svg";
         if (networkStrength > 66) return "nm-signal-66-symbolic.svg";
         if (networkStrength > 33) return "nm-signal-33-symbolic.svg";
@@ -61,7 +25,7 @@ Item {
     implicitHeight: iconSize
 
     VectorImage {
-        source: "../../../../assets/icons/wifi/" + networkIcon
+        source: Quickshell.shellDir + "/assets/icons/wifi/" + networkIcon
         width: root.iconSize
         height: root.iconSize
         anchors.centerIn: parent

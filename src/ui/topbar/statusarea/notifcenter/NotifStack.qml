@@ -11,7 +11,7 @@ ColumnLayout {
     property string appName: ""
     property var    items:    []
 
-    readonly property int animDur:       260
+    readonly property int animDur:       ShellMotion.fade(0.87)
     readonly property int cascadeOffset:  10
     property int maxVisible: 3
 
@@ -25,8 +25,8 @@ ColumnLayout {
 
     ParallelAnimation {
         id: _arrivalAnim
-        NumberAnimation { target: root; property: "opacity"; to: 1; duration: root.animDur + 60; easing.type: Easing.OutCubic }
-        NumberAnimation { target: root; property: "scale";   to: 1; duration: root.animDur + 60; easing.type: Easing.OutBack; easing.overshoot: 0.4 }
+        NumberAnimation { target: root; property: "opacity"; to: 1; duration: ShellMotion.fade(); easing.type: Easing.BezierSpline; easing.bezierCurve: ShellMotion.effectsCurve }
+        NumberAnimation { target: root; property: "scale";   to: 1; duration: ShellMotion.spatial(0.64); easing.type: Easing.BezierSpline; easing.bezierCurve: ShellMotion.spatialCurve }
     }
 
     Item {
@@ -180,7 +180,8 @@ ColumnLayout {
                     property: "opacity"
                     to: 1
                     duration: root.animDur
-                    easing.type: Easing.OutCubic
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: ShellMotion.effectsCurve
                 }
             }
         }

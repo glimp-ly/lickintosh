@@ -19,9 +19,6 @@ Item {
     property color    baseColor:    "#10000000"
     property vector2d lightDir:     Qt.vector2d(1.0, 1.0)
 
-    layer.enabled: true
-    layer.smooth:  true
-
     ShaderEffect {
         anchors.fill:    parent
         blending:        true

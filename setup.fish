@@ -200,7 +200,9 @@ set -g est_total_snapshot (steps_total)
 
 function on_exit_record --on-event fish_exit
     step_record
-    test "$argv[1]" = 0; and steps_commit
+    if not set -q skip_step_commit; and test "$argv[1]" = 0
+        steps_commit
+    end
 end
 
 function hpm_prepare
@@ -213,10 +215,10 @@ function hpm_prepare
     set -l grp (id -gn)
     set -l store /var/cache/hyprpm/$me
     msg "    hyprpm : preparation du dossier d'etat $store"
-    as_root sh -c 'mkdir -p -m 755 /var/cache/hyprpm "$1" "$1/headersRoot" && chown -R "$2" "$1" && chmod -R u+rwX,go+rX "$1"' sh $store $me:$grp
+    as_root sh -c 'mkdir -p -m 755 /var/cache/hyprpm "$1" "$1/headersRoot" && chown -hR "$2" "$1" && chmod -R u+rwX,go+rX "$1"' sh $store $me:$grp
     mkdir -p ~/.local/share/hyprpm ~/.cache/hyprpm 2>/dev/null
     for d in ~/.local/share/hyprpm ~/.cache/hyprpm ~/.local/state/hyprpm
-        test -e $d; and test (stat -c %U $d) != $me; and as_root chown -R $me:$grp $d
+        test -e $d; and test (stat -c %U $d) != $me; and as_root chown -hR $me:$grp $d
     end
     set -g hpm_path $shim_dir":"(string join : $PATH)
 end
@@ -225,29 +227,32 @@ function hpm
     env PATH=$hpm_path hyprpm $argv
 end
 
-function run_logged_lines
-    tr '\r' '\n' <$argv[1] 2>/dev/null | sed 's/\x1b\[[0-9;?]*[A-Za-z]//g' | string match -v -r '^\s*$'
+function run_logged_chunk --argument-names file offset size
+    set -l delta (math "$size - $offset")
+    test "$delta" -gt 0; or return 0
+    tail -c +(math "$offset + 1") -- $file 2>/dev/null | head -c $delta | tr '\r' '\n' | sed 's/\x1b\[[0-9;?]*[A-Za-z]//g' | string match -v -r '^\s*$'
 end
 
 function run_logged
     set -l label $argv[1]
     set -l cmd $argv[2..-1]
     set -l log (mktemp)
+    set -l st_file (mktemp)
     set -l t0 (date +%s)
-    set -l shown 0
+    set -l offset 0
     set -l quiet_since $t0
     set -l hb_gap 15
     msg "    $label : demarrage"
-    sh -c '"$@" >"$0" 2>&1; echo $? >"$0.st"' $log $cmd &
+    sh -c 'log="$1"; stf="$2"; shift 2; "$@" >"$log" 2>&1; echo $? >"$stf"' sh $log $st_file $cmd &
     set -l pid $last_pid
     while kill -0 $pid 2>/dev/null
         sleep 1
-        set -l lines (run_logged_lines $log)
-        if test (count $lines) -gt $shown
-            for line in $lines[(math $shown + 1)..-1]
-                msg "    $line"
+        set -l sz (stat -c %s $log 2>/dev/null; or echo 0)
+        if test "$sz" -gt "$offset"
+            for line in (run_logged_chunk $log $offset $sz)
+                printf '    %s\n' "$line"
             end
-            set shown (count $lines)
+            set offset $sz
             set quiet_since (date +%s)
         else if test (math (date +%s) - $quiet_since) -ge $hb_gap
             msg "    $label : toujours en cours, "(elapsed_fmt (math (date +%s) - $t0))" ecoulees, aucune sortie depuis "(math (date +%s) - $quiet_since)" s"
@@ -256,18 +261,18 @@ function run_logged
         end
     end
     wait $pid
-    set -l st (cat $log.st 2>/dev/null | string trim)
+    set -l st (cat $st_file 2>/dev/null | string trim)
     test -n "$st"; or set st 1
-    set -l lines (run_logged_lines $log)
-    if test (count $lines) -gt $shown
-        for line in $lines[(math $shown + 1)..-1]
-            msg "    $line"
+    set -l sz (stat -c %s $log 2>/dev/null; or echo 0)
+    if test "$sz" -gt "$offset"
+        for line in (run_logged_chunk $log $offset $sz)
+            printf '    %s\n' "$line"
         end
     end
     mkdir -p ~/.local/state/lickintosh
     set -l keep ~/.local/state/lickintosh/(string replace -a -r '[^a-z0-9]+' - -- (string lower -- $label)).log
     cp $log $keep 2>/dev/null
-    rm -f $log $log.st
+    rm -f $log $st_file
     msg "    $label : termine en "(elapsed_fmt (math (date +%s) - $t0))" (code $st)"
     if test $st -ne 0
         msg "    journal complet : $keep"
@@ -349,8 +354,9 @@ function version_ge --argument-names have want
 end
 
 function as_root
-    if set -q LICKINTOSH_ROOT_CMD
-        $LICKINTOSH_ROOT_CMD $argv
+    if test -n "$LICKINTOSH_ROOT_CMD"
+        set -l root_cmd (string split -n ' ' -- $LICKINTOSH_ROOT_CMD)
+        $root_cmd $argv
     else if command -q sudo
         sudo $argv
     else if command -q doas
@@ -564,7 +570,7 @@ function install_quickshell --argument-names family os_id os_like
                 as_root apt-get install -y quickshell
             else if contains -- ubuntu $os_id (string split ' ' -- $os_like)
                 msg "    quickshell n'est pas dans les depots de cette version. Le guide officiel indique le PPA ppa:avengemedia/danklinux."
-                ask_strict "    Ajouter ce PPA (depot tiers) puis installer quickshell ?"; or return 1
+                ask "    Ajouter ce PPA (depot tiers) puis installer quickshell ?"; or return 1
                 as_root apt-get install -y software-properties-common; or return 1
                 as_root add-apt-repository -y ppa:avengemedia/danklinux; or return 1
                 as_root apt-get update; or return 1
@@ -578,7 +584,7 @@ function install_quickshell --argument-names family os_id os_like
                 as_root dnf install -y quickshell
             else
                 msg "    quickshell n'est pas dans les depots actifs. Le guide officiel indique le COPR errornointernet/quickshell."
-                ask_strict "    Activer ce COPR (depot tiers) puis installer quickshell ?"; or return 1
+                ask "    Activer ce COPR (depot tiers) puis installer quickshell ?"; or return 1
                 as_root dnf copr enable -y errornointernet/quickshell; or return 1
                 as_root dnf install -y quickshell
             end
@@ -677,15 +683,39 @@ function ini_get --argument-names file section key
 end
 
 function ini_set --argument-names file section key value
-    set -l tmp (mktemp)
+    set -l dir (dirname $file)
+    mkdir -p $dir; or return 1
+    set -l tmp
+    if test -L $file
+        set tmp (mktemp); or return 1
+    else
+        set tmp (mktemp "$dir/.ini.XXXXXX"); or return 1
+    end
     if test -f $file
         awk -v s="[$section]" -v k="$key" -v v="$value" 'BEGIN{FS="="} { if ($0==s) {insec=1; print; next} if ($0 ~ /^\[/) { if (insec && !done) {print k"="v; done=1}; insec=0 } if (insec && $1==k) { if (!done) {print k"="v; done=1}; next } print } END { if (insec && !done) print k"="v; else if (!done) {print ""; print s; print k"="v} }' $file > $tmp
+        or begin
+            rm -f $tmp
+            return 1
+        end
     else
         printf '[%s]\n%s=%s\n' $section $key $value > $tmp
+        or begin
+            rm -f $tmp
+            return 1
+        end
     end
-    mkdir -p (dirname $file)
-    cat $tmp > $file
-    rm -f $tmp
+    if test -L $file
+        cat $tmp > $file
+        set -l rc $status
+        rm -f $tmp
+        return $rc
+    end
+    test -f $file; and chmod --reference=$file $tmp 2>/dev/null
+    mv -f $tmp $file
+    or begin
+        rm -f $tmp
+        return 1
+    end
 end
 
 function d_ok
@@ -821,7 +851,11 @@ function run_doctor
         set -l changed
         for e in $managed
             test -e $src/$e; or continue
-            diff -rq $src/$e $qs_dst/$e >/dev/null 2>&1; or set -a changed $e
+            if test $e = tools
+                diff -rq --exclude=research --exclude=test-shell --exclude='fidelity*.py' --exclude=build-shaders.sh --exclude=setup-i18n.txt --exclude=__pycache__ $src/$e $qs_dst/$e >/dev/null 2>&1; or set -a changed $e
+            else
+                diff -rq $src/$e $qs_dst/$e >/dev/null 2>&1; or set -a changed $e
+            end
         end
         if test (count $changed) -eq 0
             d_ok "l'installation est identique au depot"
@@ -849,7 +883,8 @@ function run_doctor
                 d_bad "theme d'icones MacTahoe-dark absent de $xdg_doc : KDE ne le trouve pas, relance setup.fish"
             end
         end
-        if test (ini_get ~/.config/gtk-3.0/settings.ini Settings gtk-icon-theme-name) = MacTahoe-dark
+        set -l gtk3_icons (ini_get ~/.config/gtk-3.0/settings.ini Settings gtk-icon-theme-name)
+        if string match -q -- MacTahoe-dark "$gtk3_icons"
             d_ok "icones GTK (settings.ini) : MacTahoe-dark"
         else
             d_bad "icones GTK (settings.ini) non reglees sur MacTahoe-dark : relance setup.fish"
@@ -864,14 +899,16 @@ function run_doctor
         else
             d_bad "dconf est absent : les applications GTK4 et libadwaita gardent leurs icones par defaut"
         end
-        if test (ini_get ~/.config/kdeglobals Icons Theme) = MacTahoe-dark
+        set -l kde_icons (ini_get ~/.config/kdeglobals Icons Theme)
+        if string match -q -- MacTahoe-dark "$kde_icons"
             d_ok "icones KDE (kdeglobals) : MacTahoe-dark"
         else
             d_bad "icones KDE (kdeglobals) non reglees sur MacTahoe-dark : relance setup.fish"
         end
+        set -l qt_icons (ini_get ~/.config/qt6ct/qt6ct.conf Appearance icon_theme)
         if not command -q qt6ct
             d_bad "qt6ct est absent : les applications Qt hors KDE gardent leurs icones par defaut"
-        else if test (ini_get ~/.config/qt6ct/qt6ct.conf Appearance icon_theme) != MacTahoe-dark
+        else if not string match -q -- MacTahoe-dark "$qt_icons"
             d_bad "icones Qt (qt6ct.conf) non reglees sur MacTahoe-dark : relance setup.fish"
         else if test "$QT_QPA_PLATFORMTHEME" != qt6ct
             d_bad "QT_QPA_PLATFORMTHEME n'est pas qt6ct dans cette session : ferme et rouvre ta session Hyprland apres l'installation de la configuration"
@@ -930,10 +967,30 @@ end
 
 function ini_unset --argument-names file section key
     test -f $file; or return 0
-    set -l tmp (mktemp)
+    set -l dir (dirname $file)
+    set -l tmp
+    if test -L $file
+        set tmp (mktemp); or return 1
+    else
+        set tmp (mktemp "$dir/.ini.XXXXXX"); or return 1
+    end
     awk -F= -v s="[$section]" -v k="$key" '$0==s{f=1;print;next} /^\[/{f=0} f&&$1==k{next} {print}' $file > $tmp
-    cat $tmp > $file
-    rm -f $tmp
+    or begin
+        rm -f $tmp
+        return 1
+    end
+    if test -L $file
+        cat $tmp > $file
+        set -l rc $status
+        rm -f $tmp
+        return $rc
+    end
+    chmod --reference=$file $tmp 2>/dev/null
+    mv -f $tmp $file
+    or begin
+        rm -f $tmp
+        return 1
+    end
 end
 
 function baks_of --argument-names file
@@ -943,7 +1000,7 @@ end
 function restore_or_remove --argument-names file
     set -l baks (baks_of $file)
     if test (count $baks) -gt 0
-        cp -f $baks[-1] $file; and rm -f $baks
+        cp -f $baks[1] $file; and rm -f $baks
         msg "    restaure : $file"
     else if test -e $file
         rm -f $file
@@ -952,6 +1009,7 @@ function restore_or_remove --argument-names file
 end
 
 function run_uninstall
+    set -g skip_step_commit 1
     say "Desinstallation de Lickintosh"
     if test -e $qs_dst; and test (realpath $src) = (realpath $qs_dst)
         msg "    le depot est le dossier du shell ($qs_dst) : desinstallation refusee pour ne pas supprimer le depot." >&2
@@ -961,7 +1019,9 @@ function run_uninstall
     set -l data
     set -a data $qs_dst ~/.config/lickintosh ~/.local/state/lickintosh ~/.cache/lickintosh ~/.local/share/lickintosh ~/.local/lib/lickintosh ~/.config/macos-shell ~/.local/share/quickshell/battery-history.csv ~/.cache/quickshell/wallpaper_thumbs
     set -a data (find ~/.cache/quickshell -maxdepth 1 \( -name 'spotlight_*' -o -name 'clip_*.lock' \) 2>/dev/null)
-    set -a data (find /tmp $XDG_RUNTIME_DIR -maxdepth 1 \( -name 'lens.png' -o -name 'qs-ai-stt-*' -o -name 'shell-gemini*' -o -name 'lickintosh-startup-lock*' \) 2>/dev/null)
+    set -l tmp_dirs /tmp
+    test -n "$XDG_RUNTIME_DIR"; and set -a tmp_dirs $XDG_RUNTIME_DIR
+    set -a data (find $tmp_dirs -maxdepth 1 -user $uid \( -name 'lens.png' -o -name 'qs-ai-stt-*' -o -name 'shell-gemini*' -o -name 'lickintosh-startup-lock*' \) 2>/dev/null)
     set -l themes (basename -a (find $src/assets/icons_desktop -mindepth 1 -maxdepth 1 -type d 2>/dev/null) MacOS-Tahoe-Cursor)
     set -l present
     for p in $data $fonts_dst
@@ -994,9 +1054,18 @@ function run_uninstall
         rm -f $wallpapers_dst/(basename $f)
     end
     rmdir $wallpapers_dst 2>/dev/null
-    pkill -f lickintosh-start >/dev/null 2>&1
+    pkill -u $uid -f lickintosh-start >/dev/null 2>&1
     command -q qs; and qs -c $qs_name kill >/dev/null 2>&1
-    pkill -f spotlight_clip_watch >/dev/null 2>&1
+    pkill -u $uid -f spotlight_clip_watch >/dev/null 2>&1
+    if command -q hyprpm
+        set -l shim ~/.local/share/lickintosh/hyprpm-bin
+        if test -f ~/.local/share/lickintosh/hyprpm-managed; or test -d $shim
+            hpm_prepare
+            yes | hpm remove lickintosh >/dev/null 2>&1
+        else
+            yes | hyprpm remove lickintosh >/dev/null 2>&1
+        end
+    end
     for p in $present
         rm -rf $p
     end
@@ -1005,10 +1074,6 @@ function run_uninstall
         test -L $xdg_rm/$t; and rm -f $xdg_rm/$t
     end
     rmdir $qs_root 2>/dev/null
-    if command -q hyprpm
-        hpm_prepare
-        yes | hpm remove lickintosh >/dev/null 2>&1
-    end
     msg "    fichiers du shell retires"
     command -q fc-cache; and fc-cache -f
     for f in $hypr_rel
@@ -1022,9 +1087,11 @@ function run_uninstall
         set -l dk icon-theme color-scheme font-name document-font-name cursor-theme cursor-size
         set -l dv "'MacTahoe-dark'" "'prefer-dark'" "'SF Pro Text 10'" "'SF Pro Text 10'" "'MacOS-Tahoe-Cursor'" 24
         for i in (seq (count $dk))
-            string match -q -- $dv[$i] (dconf read /org/gnome/desktop/interface/$dk[$i]); and dconf reset /org/gnome/desktop/interface/$dk[$i]
+            set -l cur (dconf read /org/gnome/desktop/interface/$dk[$i] 2>/dev/null)
+            string match -q -- $dv[$i] "$cur"; and dconf reset /org/gnome/desktop/interface/$dk[$i]
         end
-        string match -q -- "'close,minimize,maximize:'" (dconf read /org/gnome/desktop/wm/preferences/button-layout); and dconf reset /org/gnome/desktop/wm/preferences/button-layout
+        set -l cur_btn (dconf read /org/gnome/desktop/wm/preferences/button-layout 2>/dev/null)
+        string match -q -- "'close,minimize,maximize:'" "$cur_btn"; and dconf reset /org/gnome/desktop/wm/preferences/button-layout
         msg "    reglages GTK (dconf) reinitialises"
     end
     for f in ~/.config/qt6ct/qt6ct.conf ~/.config/kdeglobals
@@ -1032,10 +1099,34 @@ function run_uninstall
         if test (count $baks) -gt 0
             restore_or_remove $f
         else
-            string match -q MacTahoe-dark -- (ini_get $f Appearance icon_theme); and ini_unset $f Appearance icon_theme
-            string match -q MacTahoe-dark -- (ini_get $f Icons Theme); and ini_unset $f Icons Theme
-            string match -q '*SF Pro Text*' -- (ini_get $f Fonts general); and ini_unset $f Fonts general
+            set -l cur (ini_get $f Appearance icon_theme)
+            string match -q -- MacTahoe-dark "$cur"; and ini_unset $f Appearance icon_theme
+            set cur (ini_get $f Icons Theme)
+            string match -q -- MacTahoe-dark "$cur"; and ini_unset $f Icons Theme
+            set cur (ini_get $f Fonts general)
+            string match -q -- '*SF Pro Text*' "$cur"; and ini_unset $f Fonts general
         end
+    end
+    for f in ~/.config/gtk-3.0/settings.ini ~/.config/gtk-4.0/settings.ini
+        set -l baks (baks_of $f)
+        if test (count $baks) -gt 0
+            restore_or_remove $f
+        else if test -f $f
+            set -l cur (ini_get $f Settings gtk-icon-theme-name)
+            string match -q -- MacTahoe-dark "$cur"; and ini_unset $f Settings gtk-icon-theme-name
+            set cur (ini_get $f Settings gtk-cursor-theme-name)
+            string match -q -- MacOS-Tahoe-Cursor "$cur"; and ini_unset $f Settings gtk-cursor-theme-name
+            set cur (ini_get $f Settings gtk-cursor-theme-size)
+            string match -q -- 24 "$cur"; and ini_unset $f Settings gtk-cursor-theme-size
+            set cur (ini_get $f Settings gtk-application-prefer-dark-theme)
+            string match -q -- 1 "$cur"; and ini_unset $f Settings gtk-application-prefer-dark-theme
+        end
+    end
+    set -l cursor_index ~/.icons/default/index.theme
+    if test -f $cursor_index; and grep -q '^Inherits=MacOS-Tahoe-Cursor$' $cursor_index 2>/dev/null
+        rm -f $cursor_index
+        rmdir ~/.icons/default 2>/dev/null
+        msg "    supprime : $cursor_index"
     end
     set -l fcf ~/.config/fontconfig/fonts.conf
     set -l fcbaks (baks_of $fcf)
@@ -1099,6 +1190,16 @@ if set -q _flag_deps_plan
     exit 0
 end
 
+if set -q _flag_doctor
+    run_doctor
+    exit $status
+end
+
+if set -q _flag_uninstall
+    run_uninstall
+    exit $status
+end
+
 mkdir -p ~/.local/share/lickintosh
 set -g repo_home ~/.config/lickintosh/repo
 set -l repo_real (realpath $repo)
@@ -1149,16 +1250,6 @@ if test $want_gui -eq 1
         exec qs -p $src/installer.qml >/dev/null 2>&1
     end
     msg "Installateur graphique indisponible (qs, installer.qml ou session Wayland manquant) : installation en terminal."
-end
-
-if set -q _flag_doctor
-    run_doctor
-    exit $status
-end
-
-if set -q _flag_uninstall
-    run_uninstall
-    exit $status
 end
 
 if not test -f $src/shell.qml
@@ -1470,7 +1561,15 @@ end
 if test $do_shell -eq 1
     mkdir -p $qs_dst
     for e in $managed
-        test -e $src/$e; and cp -r $src/$e $qs_dst/$e
+        if test $e = tools
+            test -e $src/tools; or continue
+            cp -r $src/tools $qs_dst/tools
+            rm -rf $qs_dst/tools/liquid-glass/research $qs_dst/tools/liquid-glass/test-shell $qs_dst/tools/liquid-glass/build-shaders.sh $qs_dst/tools/setup-i18n.txt
+            test -d $qs_dst/tools/liquid-glass; and find $qs_dst/tools/liquid-glass -maxdepth 1 -type f -name 'fidelity*.py' -delete 2>/dev/null
+            find $qs_dst/tools -type d -name '__pycache__' -exec rm -rf {} + 2>/dev/null
+        else
+            test -e $src/$e; and cp -r $src/$e $qs_dst/$e
+        end
     end
     mkdir -p $qs_dst/assets
     for d in $src/assets/*
@@ -1550,11 +1649,13 @@ if test "$family" = unknown
     set family (detect_family (os_field /etc/os-release ID) (os_field /etc/os-release ID_LIKE))
 end
 set -l plug_missing (plugin_missing)
-if test (count $plug_missing) -gt 0; and test -f $repo/plugin/CMakeLists.txt; and contains -- $family arch debian fedora
+if not set -q _flag_skip_deps; and test (count $plug_missing) -gt 0; and test -f $repo/plugin/CMakeLists.txt; and contains -- $family arch debian fedora
     msg "    prerequis de compilation manquants : $plug_missing"
-    refresh_index $family
-    install_items $family plugin_build
-    set plug_missing (plugin_missing)
+    if ask "    Les installer ?"
+        refresh_index $family
+        install_items $family plugin_build
+        set plug_missing (plugin_missing)
+    end
 end
 if not test -f $repo/plugin/CMakeLists.txt; or not test -f $repo/plugin/qml/CMakeLists.txt
     msg "    $repo/plugin est absent, etape ignoree"
@@ -1597,8 +1698,17 @@ else
         else
             msg "    hyprpm absent : installation"
         end
-        if contains -- $family arch debian fedora
-            install_items $family hyprpm_build
+        if not set -q _flag_skip_deps; and contains -- $family arch debian fedora
+            set -l hpm_needed
+            for p in (pkg_for $family hyprpm_build)
+                pkg_installed $family $p; or set -a hpm_needed $p
+            end
+            if test (count $hpm_needed) -gt 0
+                msg "    prerequis de compilation manquants : $hpm_needed"
+                if ask "    Les installer ?"
+                    install_items $family hyprpm_build
+                end
+            end
         end
         if command -q hyprpm
             hpm_prepare

@@ -107,10 +107,16 @@ float causticNet(vec2 sp, float t)
     for (int n = 0; n < 4; n++) {
         float tt = t * 0.45 * (1.0 - 3.5 / float(n + 1));
         i = p + vec2(cos(tt - i.x) + sin(tt + i.y), sin(tt - i.y) + cos(tt + i.x));
-        c += 1.0 / length(vec2(p.x / (sin(i.x + tt) + 0.0001), p.y / (cos(i.y + tt) + 0.0001)));
+        float sx = sin(i.x + tt);
+        sx = sx >= 0.0 ? max(sx, 0.005) : min(sx, -0.005);
+        float cy = cos(i.y + tt);
+        cy = cy >= 0.0 ? max(cy, 0.005) : min(cy, -0.005);
+        c += 1.0 / max(length(vec2(p.x / sx, p.y / cy)), 0.005);
     }
-    c = 1.17 - pow(c * 0.25, 1.4);
-    return pow(clamp(abs(c), 0.0, 1.0), 8.0);
+    float cb = max(c * 0.25, 0.0);
+    c = 1.17 - (cb > 0.0 ? pow(cb, 1.4) : 0.0);
+    float ca = clamp(abs(c), 0.0, 1.0);
+    return ca > 0.0 ? pow(ca, 8.0) : 0.0;
 }
 
 float sdRoundBox(vec2 p, vec2 halfSize, float r)
@@ -148,6 +154,8 @@ float splitField(vec2 p)
 vec3 sceneAt(vec2 u)
 {
     vec2 c = clamp(u, 0.0, 1.0);
+    if (sharpness <= 0.001) return texture(blurTex, c).rgb;
+    if (sharpness >= 0.999) return texture(sceneTex, c).rgb;
     return mix(texture(blurTex, c).rgb, texture(sceneTex, c).rgb, sharpness);
 }
 
@@ -160,7 +168,8 @@ void main()
 {
     vec2 halfSize = blurSize * 0.5;
     vec2 pos = (v_TexCoord - 0.5) * blurSize;
-    vec2 uv = (screenOrigin + v_TexCoord * blurSize) / backgroundSize;
+    vec2 safeBg = max(backgroundSize, vec2(1.0));
+    vec2 uv = (screenOrigin + v_TexCoord * blurSize) / safeBg;
 
     float d;
     vec2 outN;
@@ -175,12 +184,12 @@ void main()
         outN = rrNormal(pos, halfSize, cornerRadius);
     }
     float mask = rrCoverage(d);
-    if (mask <= 0.0)
+    if (!(mask > 0.0))
         discard;
 
-    float aspect = backgroundSize.x / backgroundSize.y;
-    vec2 px = 1.0 / backgroundSize;
-    vec2 sp = uv * backgroundSize;
+    float aspect = safeBg.x / safeBg.y;
+    vec2 px = 1.0 / safeBg;
+    vec2 sp = uv * safeBg;
 
     float h = texture(heightTex, uv).r;
     float hl = texture(heightTex, uv - vec2(simTexel.x, 0.0)).r;
@@ -240,7 +249,7 @@ void main()
         float r = length(cp);
         float rn = r / R;
         float fade = smoothstep(1.0, 0.7, rn);
-        float rate = dir * spin * 1.3 / (0.12 + pow(rn, 1.4));
+        float rate = dir * spin * 1.3 / (0.12 + (rn > 0.0 ? pow(rn, 1.4) : 0.0));
         float period = 5.0;
         float ph0 = fract(time / period);
         float ph1 = fract(time / period + 0.5);
@@ -253,8 +262,8 @@ void main()
         vec3 c1 = dispersed(uv + d1 * px, off);
         refracted = mix(c1, c0, w0);
 
-        float th0 = atan(q0.y, q0.x);
-        float th1 = atan(q1.y, q1.x);
+        float th0 = r > 1e-4 ? atan(q0.y, q0.x) : 0.0;
+        float th1 = r > 1e-4 ? atan(q1.y, q1.x) : 0.0;
         float lr = log(rn + 0.04);
         float a0 = 0.5 + 0.5 * sin(5.0 * th0 + 4.0 * sin(3.0 * th0 + lr * 3.0) + lr * 5.0);
         float a1 = 0.5 + 0.5 * sin(5.0 * th1 + 4.0 * sin(3.0 * th1 + lr * 3.0) + lr * 5.0);
@@ -262,13 +271,17 @@ void main()
         float f1 = 0.5 + 0.5 * sin(13.0 * th1 + lr * 9.0 + 2.0 * sin(7.0 * th1));
         float aa = mix(a1, a0, w0);
         float ff = mix(f1, f0, w0);
-        arms = fade * (pow(aa, 3.0) * 0.8 + pow(ff, 8.0) * 0.5) * smoothstep(0.08, 0.3, rn);
-        funnel = exp(-pow(rn / 0.42, 2.0));
-        eyeRim = exp(-pow((rn - 0.17) / 0.05, 2.0)) * fade;
+        float ap = aa > 0.0 ? pow(aa, 3.0) : 0.0;
+        float fp = ff > 0.0 ? pow(ff, 8.0) : 0.0;
+        arms = fade * (ap * 0.8 + fp * 0.5) * smoothstep(0.08, 0.3, rn);
+        float rf = rn / 0.42;
+        funnel = exp(-(rf * rf));
+        float re = (rn - 0.17) / 0.05;
+        eyeRim = exp(-(re * re)) * fade;
         vec2 radial = r > 0.5 ? cp / r : vec2(0.0);
-        gg += radial * (rn * exp(-pow(rn / 0.6, 2.0))) * 0.9 * fade;
+        float r6 = rn / 0.6;
+        gg += radial * (rn * exp(-(r6 * r6))) * 0.9 * fade;
         gg += vec2(-radial.y, radial.x) * dir * 0.12 * fade * (aa - 0.5);
-        off = -gg * 0.5 * vec2(1.0 / aspect, 1.0) + bevelOff;
     } else {
         refracted = dispersed(uv, off);
     }
@@ -283,15 +296,18 @@ void main()
     vec3 L = normalize(vec3(0.35, -0.5, 0.8));
     vec3 Rf = reflect(vec3(0.0, 0.0, -1.0), N);
     vec3 sky = mix(vec3(0.82, 0.86, 0.9), vec3(0.97, 0.98, 1.0), 0.5 + 0.5 * Rf.y);
-    float F = 0.03 + 0.97 * pow(1.0 - N.z, 3.0);
-    float spec = pow(max(dot(Rf, L), 0.0), 90.0) * 1.3 + pow(max(dot(Rf, L), 0.0), 14.0) * 0.12;
+    float fres = max(1.0 - N.z, 0.0);
+    float F = 0.03 + 0.97 * fres * fres * fres;
+    float rdl = max(dot(Rf, L), 0.0);
+    float spec = (rdl > 0.0 ? pow(rdl, 90.0) : 0.0) * 1.3 + (rdl > 0.0 ? pow(rdl, 14.0) : 0.0) * 0.12;
     col = mix(col, sky, clamp(F * 4.0, 0.0, 0.3));
     col += vec3(1.0, 0.98, 0.94) * spec;
 
     float slope = clamp(dot(g, vec2(-0.55, -0.83)) * 18.0 * waveGain, -1.0, 1.0);
     col = col * (1.0 + 0.3 * slope) + vec3(0.16) * max(slope, 0.0);
 
-    float rings = pow(clamp(-lap * 45.0, 0.0, 1.0), 1.6);
+    float lapC = clamp(-lap * 45.0, 0.0, 1.0);
+    float rings = lapC > 0.0 ? pow(lapC, 1.6) : 0.0;
     col += vec3(1.0) * rings * 0.3 * causticGain * sizeK;
     float crest = smoothstep(0.3, 0.7, abs(h) * 3.0) * min(causticGain, 1.0) * sizeK;
     col = mix(col, vec3(0.96, 0.98, 1.0), crest * 0.28);
@@ -319,5 +335,6 @@ void main()
     float darkK = clamp((luma - darkThreshold) / max(1.0 - darkThreshold, 0.01), 0.0, 1.0);
     col *= 1.0 - darkK * darkStrength;
 
+    col = clamp(col, 0.0, 1.0);
     fragColor = vec4(col, 1.0) * (mask * qt_Opacity * materialOpacity);
 }

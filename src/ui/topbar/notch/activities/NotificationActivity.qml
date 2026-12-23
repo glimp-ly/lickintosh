@@ -32,6 +32,7 @@ Item {
             Text {
                 Layout.fillWidth: true
                 text: root._entry ? root._entry.title : ""
+                textFormat: Text.PlainText
                 color: "#FFFFFF"
                 font.pixelSize: 13
                 font.bold: true
@@ -41,6 +42,7 @@ Item {
             Text {
                 Layout.fillWidth: true
                 text: root._entry ? root._entry.subtitle : ""
+                textFormat: Text.PlainText
                 color: "#B0B0B0"
                 font.pixelSize: 12
                 font.family: "SF Pro Text"

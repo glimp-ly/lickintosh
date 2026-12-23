@@ -28,6 +28,18 @@ Item {
         font.weight: m.weight
     }
 
+    Text {
+        anchors.fill: parent
+        anchors.leftMargin: m.startPad
+        visible: !m.overflow
+        text: m.text
+        color: m.color
+        verticalAlignment: Text.AlignVCenter
+        font.family: m.fam
+        font.pixelSize: m.pixelSize
+        font.weight: m.weight
+    }
+
     Item {
         id: strip
         anchors.fill: parent
@@ -62,7 +74,7 @@ Item {
         id: edgeMask
         anchors.fill: parent
         visible: false
-        layer.enabled: true
+        layer.enabled: m.overflow
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop { position: 0.0; color: "transparent" }
@@ -73,14 +85,20 @@ Item {
     }
     MultiEffect {
         anchors.fill: parent
-        source: strip
+        visible: m.overflow
+        source: m.overflow ? strip : null
         maskEnabled: m.overflow
-        maskSource: edgeMask
+        maskSource: m.overflow ? edgeMask : null
     }
 
-    onTextChanged: scrollX = 0
+    onTextChanged: {
+        scrollX = 0
+        if (m.overflow && m.animate && m.visible && m.opacity > 0)
+            scrollAnim.restart()
+    }
     SequentialAnimation {
-        running: m.overflow && m.animate && m.visible
+        id: scrollAnim
+        running: m.overflow && m.animate && m.visible && m.opacity > 0
         loops: Animation.Infinite
         onRunningChanged: if (!running) m.scrollX = 0
         PauseAnimation { duration: 2400 }

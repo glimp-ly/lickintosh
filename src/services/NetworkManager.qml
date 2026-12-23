@@ -46,7 +46,10 @@ Singleton {
         "exec nmcli --wait 25 device wifi connect \"$LK_SSID\""
 
     readonly property string _freshScript:
-        _deleteScript + "; exec nmcli --wait 25 device wifi connect \"$LK_SSID\" password \"$LK_PW\""
+        _deleteScript + "; umask 077; pf=$(mktemp \"${XDG_RUNTIME_DIR:-/tmp}/lk-nm-XXXXXX\") || exit 1; " +
+        "trap 'rm -f \"$pf\"' EXIT INT TERM; " +
+        "printf '802-11-wireless-security.psk:%s\\n' \"$LK_PW\" > \"$pf\"; " +
+        "nmcli --wait 25 device wifi connect \"$LK_SSID\" passwd-file \"$pf\""
 
     function failureMessage(ssid) {
         return ssid ? (root.failures[ssid] || "") : ""
@@ -75,7 +78,7 @@ Singleton {
         root.detailsLoading = true
         _connDetails.command = ["nmcli", "-g",
             "IP4.ADDRESS,IP4.GATEWAY,IP4.ROUTE,ipv4.method,IP6.ADDRESS,ipv6.method",
-            "connection", "show", ssid]
+            "connection", "show", "id", ssid]
         _connDetails.running = true
     }
 
@@ -92,7 +95,7 @@ Singleton {
     function renewDhcpLease(ssid) {
         if (!ssid) return
         _dhcpRenew.command = ["sh", "-c",
-            "nmcli conn down '" + ssid.replace(/'/g, "'\\''") + "' && nmcli conn up '" + ssid.replace(/'/g, "'\\''") + "'"]
+            "nmcli connection down id \"$1\" && nmcli connection up id \"$1\"", "sh", ssid]
         _dhcpRenew.running = true
     }
 
@@ -179,6 +182,26 @@ Singleton {
                  message: line ? I18n.tr("Échec de la connexion : ") + line : I18n.tr("Échec de la connexion (cause inconnue)") }
     }
 
+    property bool   _attemptExited:   false
+    property bool   _attemptErrDone:  false
+    property int    _attemptExitCode: 0
+    property string _attemptErrText:  ""
+
+    function _resetAttempt() {
+        root._attemptExited   = false
+        root._attemptErrDone  = false
+        root._attemptExitCode = 0
+        root._attemptErrText  = ""
+    }
+
+    function _maybeFinishAttempt() {
+        if (!root._attemptExited || !root._attemptErrDone) return
+        var code = root._attemptExitCode
+        var err  = root._attemptErrText
+        root._resetAttempt()
+        root._finishAttempt(code, err)
+    }
+
     function _finishAttempt(exitCode, errText) {
         var ssid = root._pendingSSID
         _connectTimeoutTimer.stop()
@@ -211,6 +234,7 @@ Singleton {
         if (!ssid || _connect.running || _connectFresh.running) return
         root._pendingSSID = ssid
         root._timedOut    = false
+        root._resetAttempt()
         root._setFailure(ssid, "")
         _connectTimeoutTimer.restart()
 
@@ -229,7 +253,7 @@ Singleton {
 
     function disconnectFromNetwork() {
         if (root.active) {
-            _disconnect.command = ["nmcli", "connection", "down", root.active.ssid]
+            _disconnect.command = ["nmcli", "connection", "down", "id", root.active.ssid]
             _disconnect.running = true
         }
     }
@@ -270,14 +294,21 @@ Singleton {
         running: true
         command: ["nmcli", "monitor"]
         stdout: SplitParser {
-            onRead: {
-                _getNetworks.running  = true
-                _getKnown.running     = true
-                _wifiStatus.running   = true
-                _getEthernet.running  = true
-            }
+            onRead: _monitorDebounce.restart()
         }
         onExited: _monitorRestartTimer.start()
+    }
+
+    Timer {
+        id: _monitorDebounce
+        interval: 400
+        repeat: false
+        onTriggered: {
+            _getNetworks.running = true
+            _getKnown.running    = true
+            _wifiStatus.running  = true
+            _getEthernet.running = true
+        }
     }
 
     Timer {
@@ -346,14 +377,34 @@ Singleton {
 
     Process {
         id: _connect
-        stderr: StdioCollector { id: _connectErr }
-        onExited: (exitCode, exitStatus) => root._finishAttempt(exitCode, _connectErr.text)
+        stderr: StdioCollector {
+            onStreamFinished: {
+                root._attemptErrDone = true
+                root._attemptErrText = text
+                root._maybeFinishAttempt()
+            }
+        }
+        onExited: (exitCode, exitStatus) => {
+            root._attemptExited   = true
+            root._attemptExitCode = exitCode
+            root._maybeFinishAttempt()
+        }
     }
 
     Process {
         id: _connectFresh
-        stderr: StdioCollector { id: _connectFreshErr }
-        onExited: (exitCode, exitStatus) => root._finishAttempt(exitCode, _connectFreshErr.text)
+        stderr: StdioCollector {
+            onStreamFinished: {
+                root._attemptErrDone = true
+                root._attemptErrText = text
+                root._maybeFinishAttempt()
+            }
+        }
+        onExited: (exitCode, exitStatus) => {
+            root._attemptExited   = true
+            root._attemptExitCode = exitCode
+            root._maybeFinishAttempt()
+        }
     }
 
     Process {
@@ -419,6 +470,7 @@ Singleton {
                 var next    = Object.values(map)
                 var current = root.networks
 
+                var knownList = root.networksKnown
                 for (var k = current.length - 1; k >= 0; k--) {
                     var found = false
                     for (var m = 0; m < next.length; m++) {
@@ -426,6 +478,9 @@ Singleton {
                     }
                     if (!found) {
                         var removedObj = current[k]
+                        for (var ki = knownList.length - 1; ki >= 0; ki--) {
+                            if (knownList[ki] === removedObj) knownList.splice(ki, 1)
+                        }
                         current.splice(k, 1)
                         removedObj.destroy()
                     }

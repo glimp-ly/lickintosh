@@ -58,7 +58,7 @@ Singleton {
         repeat: false
         onTriggered: {
             if (!root._discoveringStarted) return
-            root.adapter.discovering = false
+            if (root.adapter) root.adapter.discovering = false
             root.isScanning = false
         }
     }
@@ -88,18 +88,25 @@ Singleton {
         pending[dev.address] = Date.now()
         root._pendingPair = pending
         root._ensureAgent()
-        dev.trusted = true
         dev.pair()
         _pairWatch.restart()
     }
 
     function _ensureAgent() {
+        _agentStopTimer.stop()
         if (!_agentProc.running) _agentProc.running = true
+    }
+
+    Timer {
+        id: _agentStopTimer
+        interval: 2000
+        repeat: false
+        onTriggered: _agentProc.running = false
     }
 
     Process {
         id: _agentProc
-        command: ["sh", "-c", "command -v bluetoothctl >/dev/null 2>&1 || exit 0; sleep 120 | bluetoothctl --agent NoInputNoOutput >/dev/null 2>&1"]
+        command: ["sh", "-c", "command -v bluetoothctl >/dev/null 2>&1 || exit 0; sleep 60 | bluetoothctl --agent NoInputNoOutput >/dev/null 2>&1"]
     }
 
     Timer {
@@ -116,6 +123,7 @@ Singleton {
                 var dev = null
                 for (var i = 0; i < list.length; i++) if (list[i].address === addr) { dev = list[i]; break }
                 if (dev && dev.paired) {
+                    dev.trusted = true
                     dev.connected = true
                 } else if (dev && now - started < 45000) {
                     pending[addr] = started
@@ -123,7 +131,10 @@ Singleton {
                 }
             }
             root._pendingPair = pending
-            if (left === 0) _pairWatch.stop()
+            if (left === 0) {
+                _pairWatch.stop()
+                _agentStopTimer.restart()
+            }
         }
     }
 

@@ -127,6 +127,7 @@ Scope {
     }
 
     function _trigger() {
+        _unloadTimer.stop()
         _hideTimer.restart()
         _panelLoader.active = true
         _visible = true
@@ -138,8 +139,10 @@ Scope {
         stdout: StdioCollector {
             onStreamFinished: {
                 var dev = text.trim()
-                if (dev !== "") root._brtPath = "/sys/class/backlight/" + dev + "/brightness"
-                _brtPoll.running = true
+                if (dev !== "") {
+                    root._brtPath = "/sys/class/backlight/" + dev + "/brightness"
+                    _brtRead.running = true
+                }
             }
         }
     }
@@ -164,13 +167,12 @@ Scope {
         }
     }
 
-    Timer {
-        id: _brtPoll
-        interval: 300
-        repeat:   true
-        running:  false
-        triggeredOnStart: true
-        onTriggered: {
+    FileView {
+        id: _brtFile
+        path: root._brtPath
+        watchChanges: true
+        onFileChanged: {
+            reload()
             if (root._brtPath !== "") _brtRead.running = true
         }
     }
@@ -185,7 +187,7 @@ Scope {
                     root._kbdPath    = "/sys/class/leds/" + name + "/brightness"
                     root._kbdMaxPath = "/sys/class/leds/" + name + "/max_brightness"
                     root._kbdFound   = true
-                    _kbdPoll.running = true
+                    _kbdRead.running = true
                 }
             }
         }
@@ -194,7 +196,10 @@ Scope {
     Process {
         id: _kbdRead
         command: ["sh", "-c",
-            "cat " + root._kbdPath + " 2>/dev/null && cat " + root._kbdMaxPath + " 2>/dev/null"
+            "cat \"$1\" 2>/dev/null && cat \"$2\" 2>/dev/null",
+            "sh",
+            root._kbdPath,
+            root._kbdMaxPath
         ]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -220,13 +225,12 @@ Scope {
         }
     }
 
-    Timer {
-        id: _kbdPoll
-        interval: 300
-        repeat:   true
-        running:  false
-        triggeredOnStart: true
-        onTriggered: {
+    FileView {
+        id: _kbdFile
+        path: root._kbdPath
+        watchChanges: true
+        onFileChanged: {
+            reload()
             if (root._kbdFound) _kbdRead.running = true
         }
     }
@@ -245,7 +249,7 @@ Scope {
 
     Timer {
         id: _unloadTimer
-        interval: 250
+        interval: ShellMotion.fade()
         repeat:   false
         onTriggered: _panelLoader.active = false
     }
@@ -301,15 +305,16 @@ Scope {
 
                     Behavior on opacity {
                         NumberAnimation {
-                            duration:    200
-                            easing.type: Easing.OutCubic
+                            duration:    ShellMotion.effects()
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: ShellMotion.effectsCurve
                         }
                     }
                     Behavior on scale {
                         NumberAnimation {
-                            duration:    220
-                            easing.type: Easing.OutBack
-                            easing.overshoot: 0.25
+                            duration:    ShellMotion.spatial(0.44)
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: ShellMotion.spatialCurve
                         }
                     }
 
@@ -447,7 +452,7 @@ Scope {
 
                                         Behavior on color {
                                             enabled: pill.armed
-                                            ColorAnimation { duration: 80 }
+                                            ColorAnimation { duration: ShellMotion.effects(0.4) }
                                         }
                                     }
                                 }

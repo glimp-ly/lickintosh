@@ -31,11 +31,12 @@ Scope {
     }
 
     function track() {
+        var live = ToplevelManager.toplevels.values
         var t = ToplevelManager.activeToplevel
-        if (!t) return
-        var list = [t]
+        var list = t ? [t] : []
         for (var i = 0; i < root.mru.length && list.length < 80; i++) {
-            if (root.mru[i] !== t) list.push(root.mru[i])
+            var item = root.mru[i]
+            if (item && item !== t && live.indexOf(item) >= 0) list.push(item)
         }
         root.mru = list
     }
@@ -84,7 +85,6 @@ Scope {
                 count: 1
             })
         }
-        console.log("[switcher] windows=" + all.length + " apps=" + out.length)
         return out
     }
 
@@ -210,8 +210,8 @@ Scope {
                     scale = 1
                 }
 
-                Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                Behavior on opacity { NumberAnimation { duration: ShellMotion.effects(0.6); easing.type: Easing.BezierSpline; easing.bezierCurve: ShellMotion.effectsCurve } }
+                Behavior on scale { NumberAnimation { duration: ShellMotion.effects(0.7); easing.type: Easing.BezierSpline; easing.bezierCurve: ShellMotion.effectsCurve } }
 
                 Keys.onPressed: function(event) {
                     if (event.key === Qt.Key_Tab) root.step(1)

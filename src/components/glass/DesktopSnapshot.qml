@@ -22,6 +22,7 @@ Item {
                 required property var modelData
                 readonly property var spec: WidgetState.entryOf("desktop", wl.modelData.id) || wl.modelData
 
+                active: root.widgetsShown
                 x: wl.spec.x
                 y: wl.spec.y
                 Component.onCompleted: wl.setSource(Qt.resolvedUrl("../../ui/widgets/WidgetSnapshot.qml"), { widgetData: wl.spec })

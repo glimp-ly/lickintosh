@@ -30,7 +30,9 @@ float coverage(vec2 uv)
 
 void main()
 {
-    vec2 texel = 1.0 / size;
+    vec2 safeSize = max(size, vec2(1.0));
+    vec2 safeBg = max(backgroundSize, vec2(1.0));
+    vec2 texel = 1.0 / safeSize;
     float a = coverage(v_TexCoord);
     if (a <= 0.003) {
         fragColor = vec4(0.0);
@@ -59,8 +61,8 @@ void main()
     vec2 n = len > 0.0001 ? -inward / len : vec2(0.0, -1.0);
     float edgeQ = (1.0 - depth01) * (1.0 - depth01);
 
-    vec2 uv = (screenOrigin + v_TexCoord * size) / backgroundSize;
-    vec2 lensUV = clamp(uv - n * thickness * edgeQ / backgroundSize, 0.0, 1.0);
+    vec2 uv = (screenOrigin + v_TexCoord * safeSize) / safeBg;
+    vec2 lensUV = clamp(uv - n * thickness * edgeQ / safeBg, 0.0, 1.0);
     vec3 col = texture(backTex, lensUV).rgb;
 
     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
@@ -69,6 +71,7 @@ void main()
     float rim = exp(-inside * (2.0 / max(highlightWidth, 0.5)));
     float angular = 0.65 + 0.55 * clamp(-n.y * 0.5 + 0.5, 0.0, 1.0);
     col = mix(col, vec3(0.87, 0.93, 1.0), clamp(rim * highlightStrength * angular, 0.0, 0.95));
+    col = clamp(col, 0.0, 1.0);
 
     fragColor = vec4(col * a, a) * qt_Opacity;
 }

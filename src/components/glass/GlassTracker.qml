@@ -162,7 +162,7 @@ Singleton {
 
     Timer {
         interval: root.fast ? root.captureFastInterval : root.captureIdleInterval
-        running: root.captureUsers > 0
+        running: root.captureUsers > 0 && !root.sessionLocked
         repeat: true
         onTriggered: {
             var sig = root.signature()

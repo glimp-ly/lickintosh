@@ -86,6 +86,7 @@ ContentPage {
 
             property bool menuTransformOpen: false
             property bool menuCmOpen: false
+            property bool menuMirrorOpen: false
 
             ConfigSwitch {
                 Layout.fillWidth: true
@@ -488,8 +489,6 @@ ContentPage {
                         }
                     }
                 }
-
-                property bool menuMirrorOpen: false
 
                 RowLayout {
                     Layout.fillWidth: true

@@ -29,7 +29,10 @@ layout(std140, binding = 0) uniform buf {
 float lgCornerLength(vec2 q)
 {
     float circle = length(q);
-    float squircle = pow(dot(q * q, q * q), 0.25);
+    if (cornerSquircle <= 0.0001) return circle;
+    vec2 q2 = q * q;
+    float d4 = dot(q2, q2);
+    float squircle = d4 > 0.0 ? pow(d4, 0.25) : 0.0;
     return mix(circle, squircle, cornerSquircle);
 }
 
@@ -60,19 +63,6 @@ vec2 lgRoundedRectNormal(vec2 p, vec2 halfSize, vec4 cornerRadius)
         ? qc / ql
         : (q.x > q.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
     return n * sign(p + 0.0001);
-}
-
-vec3 lgGaussianBlur(sampler2D texUnit, vec2 texel, vec2 uvCenter)
-{
-    vec3 total = vec3(0.0);
-    for (int y = -1; y <= 1; ++y) {
-        for (int x = -1; x <= 1; ++x) {
-            float weight = (x == 0 ? 6.0 : 5.0) * (y == 0 ? 6.0 : 5.0);
-            vec2 coord = uvCenter + vec2(float(x), float(y)) * texel * 1.2;
-            total += texture(texUnit, clamp(coord, 0.0, 1.0)).rgb * weight;
-        }
-    }
-    return total / 256.0;
 }
 
 vec2 lgDockLensUV(vec2 uv, vec2 outwardNormal, vec2 surfacePosition, vec2 surfaceSize,
@@ -122,11 +112,12 @@ void main()
 {
     vec2 halfSize = blurSize * 0.5;
     vec2 pos = (v_TexCoord - 0.5) * blurSize;
-    vec2 uv = (screenOrigin + v_TexCoord * blurSize) / backgroundSize;
+    vec2 safeBg = max(backgroundSize, vec2(1.0));
+    vec2 uv = (screenOrigin + v_TexCoord * blurSize) / safeBg;
 
     float d = lgRoundedRectDistance(pos, halfSize, cornerRadius);
     float mask = lgRoundedRectCoverage(d);
-    if (mask <= 0.0) {
+    if (!(mask > 0.0)) {
         discard;
     }
 
@@ -139,12 +130,11 @@ void main()
 
     vec2 lensUV = uv;
     if (magnifyGlassStrength > 0.0) {
-        lensUV = lgDockLensUV(uv, outNorm, pos, blurSize, backgroundSize, magnifyGlassStrength, edgeQ);
+        lensUV = lgDockLensUV(uv, outNorm, pos, blurSize, safeBg, magnifyGlassStrength, edgeQ);
     }
-    vec2 texel = halfpixel * 2.0;
-    vec3 col = lgGaussianBlur(texUnit, texel, lensUV);
-    if (rgbDriftStrength > 0.0) {
-        col = lgApplyRgbDrift(texUnit, col, lensUV, outNorm, backgroundSize, rgbDriftStrength, edgeQ);
+    vec3 col = texture(texUnit, clamp(lensUV, 0.0, 1.0)).rgb;
+    if (rgbDriftStrength > 0.0 && edgeQ > 0.001) {
+        col = lgApplyRgbDrift(texUnit, col, lensUV, outNorm, safeBg, rgbDriftStrength, edgeQ);
     }
     if (highlightStrength > 0.0) {
         col = lgApplyHighlight(col, inside, outNorm, highlightWidth, highlightStrength);
@@ -154,6 +144,7 @@ void main()
     float luma = dot(surface.rgb, vec3(0.2126, 0.7152, 0.0722));
     float darkK = clamp((luma - darkThreshold) / max(1.0 - darkThreshold, 0.01), 0.0, 1.0);
     surface.rgb *= 1.0 - darkK * darkStrength;
+    surface.rgb = clamp(surface.rgb, 0.0, 1.0);
     float coverage = materialOpacity * mix(centerOpacity, 1.0, edgeQ);
     fragColor = surface * (mask * qt_Opacity * coverage);
 }

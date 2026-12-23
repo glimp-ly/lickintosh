@@ -137,10 +137,42 @@ Item {
         return [action]
     }
 
+    function _normalizePath(p) {
+        var s = String(p || "").trim()
+        var home = Quickshell.env("HOME") || ""
+        if (s === "~" && home !== "") s = home
+        else if (s.indexOf("~/") === 0 && home !== "") s = home + s.slice(1)
+        s = s.replace(/\/+/g, "/")
+        var isAbs = s.indexOf("/") === 0
+        var parts = s.split("/")
+        var stack = []
+        for (var i = 0; i < parts.length; i++) {
+            var part = parts[i]
+            if (part === "" || part === ".") continue
+            if (part === "..") {
+                if (stack.length > 0 && stack[stack.length - 1] !== "..") stack.pop()
+                else if (!isAbs) stack.push("..")
+            } else {
+                stack.push(part)
+            }
+        }
+        var res = (isAbs ? "/" : "") + stack.join("/")
+        return res === "" ? (isAbs ? "/" : ".") : res
+    }
+
     function _dangerousPath(path) {
+        var norm = root._normalizePath(path)
+        var home = Quickshell.env("HOME") || ""
         var blocked = ["/etc/passwd", "/etc/shadow", "/etc/sudoers", "/boot"]
+        var homeRel = ["/.ssh", "/.bashrc", "/.zshrc", "/.profile", "/.config/hypr", "/.config/autostart", "/.config/lickintosh/ai.json"]
+        if (home !== "") {
+            var nhome = root._normalizePath(home)
+            for (var h = 0; h < homeRel.length; h++) blocked.push(nhome + homeRel[h])
+        } else {
+            for (var h2 = 0; h2 < homeRel.length; h2++) blocked.push("~" + homeRel[h2])
+        }
         for (var i = 0; i < blocked.length; i++) {
-            if (path === blocked[i] || path.indexOf(blocked[i] + "/") === 0)
+            if (norm === blocked[i] || norm.indexOf(blocked[i] + "/") === 0)
                 return root.trf("écriture dans un fichier/dossier système protégé (%1)", blocked[i])
         }
         return ""
@@ -190,29 +222,57 @@ Item {
     Process {
         id: proc
         command: []
-        property string pendingErr: ""
+        property string rawOut: ""
+        property string rawErr: ""
+        property int exitCode: 0
+        property bool outDone: false
+        property bool errDone: false
+        property bool exitDone: false
+
+        onRunningChanged: {
+            if (running) {
+                rawOut = ""
+                rawErr = ""
+                exitCode = 0
+                outDone = false
+                errDone = false
+                exitDone = false
+            }
+        }
 
         stdout: StdioCollector {
             id: outCollector
-            onStreamFinished: proc._handleDone(text)
+            onStreamFinished: {
+                proc.rawOut = text
+                proc.outDone = true
+                proc._maybeFinish()
+            }
         }
         stderr: StdioCollector {
             id: errCollector
-            onStreamFinished: proc.pendingErr = text
+            onStreamFinished: {
+                proc.rawErr = text
+                proc.errDone = true
+                proc._maybeFinish()
+            }
+        }
+        onExited: function(code) {
+            proc.exitCode = code
+            proc.exitDone = true
+            proc._maybeFinish()
         }
 
-        function _handleDone(outText) {
+        function _maybeFinish() {
+            if (!proc.outDone || !proc.errDone || !proc.exitDone) return
             root.busy = false
-            var result = outText.trim()
-            var err = proc.pendingErr.trim()
-            proc.pendingErr = ""
-            if (err !== "") result += (result !== "" ? "\n" : "") + "stderr: " + err
-            if (result === "") result = I18n.tr("(aucune sortie)")
-
             if (root._editPath !== "") {
-                _applyEditFromRead(result)
+                _applyEditFromRead(proc.rawOut, proc.rawErr, proc.exitCode)
                 return
             }
+            var result = proc.rawOut.trim()
+            var err = proc.rawErr.trim()
+            if (err !== "") result += (result !== "" ? "\n" : "") + "stderr: " + err
+            if (result === "") result = I18n.tr("(aucune sortie)")
             dequeue()
             root._emit(result)
         }
@@ -241,7 +301,9 @@ Item {
         } else if (item.type === "edit") {
             root._editPath = item.path
             root._editList = item.edits
-            _run("cat -- " + _shellQuote(item.path) + " 2>&1")
+            root.busy = true
+            proc.command = ["cat", "--", item.path]
+            proc.running = true
         }
     }
 
@@ -290,24 +352,25 @@ Item {
 
     function _doWrite(path, content) {
         var b64 = root._toBase64(content)
-        var cmd = "mkdir -p -- \"$(dirname " + _shellQuote(path) + ")\" && printf '%s' " + _shellQuote(b64) +
-        " | base64 -d > " + _shellQuote(path) + " && echo '" + root.trf("Fichier écrit : %1", path) + "'"
+        var cmd = "mkdir -p -- \"$(dirname -- " + _shellQuote(path) + ")\" && printf '%s' " + _shellQuote(b64) +
+        " | base64 -d > " + _shellQuote(path) + " && echo " + _shellQuote(root.trf("Fichier écrit : %1", path))
         _run(cmd)
     }
 
-    function _applyEditFromRead(readResult) {
+    function _applyEditFromRead(rawOut, rawErr, exitCode) {
         var path  = root._editPath
         var edits = root._editList
         root._editPath = ""
         root._editList = []
 
-        if (readResult.indexOf("stderr:") === 0 || readResult.indexOf("No such file") !== -1) {
+        if (exitCode !== 0) {
+            var detail = rawErr.trim()
             dequeue()
-            root._emit(root.trf("Échec de lecture de %1 avant édition :", path) + "\n" + readResult)
+            root._emit(root.trf("Échec de lecture de %1 avant édition :", path) + (detail !== "" ? "\n" + detail : ""))
             return
         }
 
-        var content = readResult
+        var content = rawOut
         var applied = 0
         var failedIdx = []
         for (var i = 0; i < edits.length; i++) {
@@ -329,7 +392,9 @@ Item {
 
         root.busy = true
         var writeCmd = "printf '%s' " + _shellQuote(b64) + " | base64 -d > " + _shellQuote(path) + " && echo " + _shellQuote(msg)
-        proc.command = ["sh", "-c", writeCmd]
-        proc.running = true
+        Qt.callLater(function() {
+            proc.command = ["sh", "-c", writeCmd]
+            proc.running = true
+        })
     }
 }

@@ -8,9 +8,17 @@ layout(location = 0) out vec2 qt_TexCoord0;
 layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
     float qt_Opacity;
+    vec2 iResolution;
+    vec2 boxSize;
+    vec4 cornerRadii;
+    vec4 glowColor;
+    float glowEdgeBand;
+    vec4 baseColor;
+    vec2 lightDir;
 };
 
-void main() {
+void main()
+{
     qt_TexCoord0 = qt_MultiTexCoord0;
     gl_Position = qt_Matrix * qt_Vertex;
 }

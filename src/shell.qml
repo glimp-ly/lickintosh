@@ -3,7 +3,6 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
-import Quickshell.Services.Notifications
 import qs.services
 import qs.ui.topbar.statusarea
 import qs.ui.topbar.statusarea.ai
@@ -79,7 +78,7 @@ ShellRoot {
             id: topBarWindow
             required property var modelData
             property bool _revealed: true
-            readonly property int barHeight: 32
+            readonly property int barHeight: ShellConfig.options.topbar.barHeight
             screen: modelData
             anchors { top: true; left: true; right: true }
             implicitHeight: 420
@@ -156,11 +155,11 @@ ShellRoot {
             TopBar {
                 id: _topBarItem
                 hostWindow:       topBarWindow
-                notifServer:      _globalNotifServer
+                notifServer:      NotifService.server
                 anchors.topMargin: (ShellConfig.options.menuBar.autoHide && !topBarWindow._revealed) ? -topBarWindow.barHeight : 0
                 Behavior on anchors.topMargin {
                     enabled: ShellConfig.options.menuBar.autoHide
-                    NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+                    NumberAnimation { duration: ShellMotion.effects(); easing.type: Easing.BezierSpline; easing.bezierCurve: ShellMotion.effectsCurve }
                 }
 
                 HoverHandler {
@@ -240,11 +239,11 @@ ShellRoot {
     }
     NotifCenter {
         opened:      appRoot.notifCenterOpened
-        notifServer: _globalNotifServer
+        notifServer: NotifService.server
         onClosing:   appRoot.notifCenterOpened = false
     }
     NotifPopup {
-        notifServer: _globalNotifServer
+        notifServer: NotifService.server
     }
 
     OSD {
@@ -262,21 +261,13 @@ ShellRoot {
         id: _batteryOSD
     }
 
-    NotificationServer {
-        id: _globalNotifServer
-        keepOnReload:        true
-        bodyMarkupSupported: true
-        actionsSupported:    true
-        imageSupported:      true
-    }
-
     LockScreen {
         id: lockScreen
     }
 
     Process {
         id: startupLockCheck
-        command: ["sh", "-c", "m=\"${XDG_RUNTIME_DIR:-/tmp}/lickintosh-startup-lock\"; if [ -e \"$m\" ]; then echo skip; else : > \"$m\"; echo lock; fi"]
+        command: ["sh", "-c", "d=\"${XDG_RUNTIME_DIR:-$HOME/.cache/quickshell}\"; mkdir -p -m 700 \"$d\"; m=\"$d/lickintosh-startup-lock\"; if (set -C; : > \"$m\") 2>/dev/null; then echo lock; else echo skip; fi"]
         stdout: StdioCollector {
             onStreamFinished: {
                 if (text.trim() === "lock") lockScreen.lock()
@@ -312,7 +303,10 @@ ShellRoot {
         }
     }
 
-    Component.onCompleted: appRoot.decideStartup()
+    Component.onCompleted: {
+        void BatteryHistoryState.rawEntries
+        appRoot.decideStartup()
+    }
 
     StatusSubMenuWindow {
         opened: appRoot.wifiOpened

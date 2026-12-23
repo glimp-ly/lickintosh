@@ -10,26 +10,20 @@ Singleton {
     property var chats: []
     property bool loaded: false
 
-    property string _home: ""
+    property string _home: Quickshell.env("HOME") || ""
     property string _dir: _home !== "" ? _home + "/.config/lickintosh/ai-chats" : ""
     property string _indexPath: _dir !== "" ? _dir + "/index.json" : ""
 
-    Process {
-        id: _getHome
-        command: ["sh", "-c", "echo $HOME"]
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: {
-                root._home = text.trim()
-                _loadIndex.running = true
-            }
-        }
+    Component.onCompleted: {
+        if (root._dir !== "") _loadIndex.running = true
+        else root.loaded = true
     }
 
     Process {
         id: _loadIndex
         command: ["sh", "-c",
-            "mkdir -p '" + root._dir + "' && cat '" + root._indexPath + "' 2>/dev/null || echo '[]'"]
+            "umask 077 && mkdir -p -m 700 -- \"$1\" && cat -- \"$2\" 2>/dev/null || echo '[]'",
+            "--", root._dir, root._indexPath]
         running: false
         stdout: StdioCollector {
             onStreamFinished: {
@@ -45,7 +39,8 @@ Singleton {
     function _saveIndex() {
         if (root._indexPath === "") return
         var b64 = root._toBase64(JSON.stringify(root.chats))
-        _saveIndexProc.command = ["sh", "-c", "printf '%s' '" + b64 + "' | base64 -d > '" + root._indexPath + "'"]
+        _saveIndexProc.environment = { LK_PAYLOAD: b64 }
+        _saveIndexProc.command = ["sh", "-c", "umask 077 && mkdir -p -m 700 -- \"$(dirname -- \"$1\")\" && printf '%s' \"$LK_PAYLOAD\" | base64 -d > \"$1\" && chmod 600 -- \"$1\"", "--", root._indexPath]
         _saveIndexProc.running = true
     }
 
@@ -56,6 +51,7 @@ Singleton {
     }
 
     function _chatPath(id) {
+        if (root._dir === "" || typeof id !== "string" || !/^[a-zA-Z0-9_-]+$/.test(id)) return ""
         return root._dir + "/" + id + ".json"
     }
 
@@ -115,6 +111,8 @@ Singleton {
     function saveChat(messages, model, existingId) {
         if (!messages || messages.length === 0) return ""
         var id = existingId || root._newId()
+        var path = root._chatPath(id)
+        if (path === "") return ""
         var now = Date.now()
 
         var existing = root.chats.find(function(c) { return c.id === id })
@@ -128,7 +126,7 @@ Singleton {
 
         var body = { messages: messages, model: model || "", savedAt: now }
         var b64 = root._toBase64(JSON.stringify(body))
-        var proc = _writeChatComponent.createObject(root, { _path: root._chatPath(id), _b64: b64 })
+        var proc = _writeChatComponent.createObject(root, { _path: path, _env: { LK_PAYLOAD: b64 } })
         proc.running = true
         return id
     }
@@ -151,8 +149,9 @@ Singleton {
         Process {
             id: writeProc
             property string _path: ""
-            property string _b64: ""
-            command: ["sh", "-c", "printf '%s' '" + _b64 + "' | base64 -d > '" + _path + "'"]
+            property var _env: ({})
+            environment: _env
+            command: ["sh", "-c", "umask 077 && mkdir -p -m 700 -- \"$(dirname -- \"$1\")\" && printf '%s' \"$LK_PAYLOAD\" | base64 -d > \"$1\" && chmod 600 -- \"$1\"", "--", _path]
             onExited: function() { writeProc.destroy() }
         }
     }
@@ -160,16 +159,22 @@ Singleton {
     function deleteChat(id) {
         root.chats = root.chats.filter(function(c) { return c.id !== id })
         root._saveIndex()
-        var proc = _deleteChatComponent.createObject(root, { _path: root._chatPath(id) })
+        var path = root._chatPath(id)
+        if (path === "") return
+        var proc = _deleteChatComponent.createObject(root, { _cmd: ["rm", "-f", "--", path] })
         proc.running = true
     }
 
     function clearAllChats() {
-        var ids = root.chats.map(function(c) { return c.id })
+        var paths = []
+        for (var i = 0; i < root.chats.length; i++) {
+            var p = root._chatPath(root.chats[i].id)
+            if (p !== "") paths.push(p)
+        }
         root.chats = []
         root._saveIndex()
-        for (var i = 0; i < ids.length; i++) {
-            var proc = _deleteChatComponent.createObject(root, { _path: root._chatPath(ids[i]) })
+        if (paths.length > 0) {
+            var proc = _deleteChatComponent.createObject(root, { _cmd: ["rm", "-f", "--"].concat(paths) })
             proc.running = true
         }
     }
@@ -177,14 +182,19 @@ Singleton {
     property Component _deleteChatComponent: Component {
         Process {
             id: delProc
-            property string _path: ""
-            command: ["sh", "-c", "rm -f '" + _path + "'"]
+            property var _cmd: []
+            command: _cmd
             onExited: function() { delProc.destroy() }
         }
     }
 
     function loadChat(id, callback) {
-        var proc = _readChatComponent.createObject(root, { _path: root._chatPath(id), _callback: callback })
+        var path = root._chatPath(id)
+        if (path === "") {
+            if (callback) callback(null)
+            return
+        }
+        var proc = _readChatComponent.createObject(root, { _path: path, _callback: callback })
         proc.running = true
     }
 
@@ -193,7 +203,7 @@ Singleton {
             id: readProc
             property string _path: ""
             property var _callback: null
-            command: ["sh", "-c", "cat '" + _path + "' 2>/dev/null || echo '{}'"]
+            command: ["sh", "-c", "cat -- \"$1\" 2>/dev/null || echo '{}'", "--", _path]
             stdout: StdioCollector {
                 onStreamFinished: {
                     var result = null

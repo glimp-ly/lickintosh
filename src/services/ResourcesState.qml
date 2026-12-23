@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.components.glass
 
 Singleton {
     id: root
@@ -65,9 +66,19 @@ Singleton {
     property var _prevNet: null
 
     Process {
-        id: _cpuProc
-        command: ["sh", "-c", "head -n1 /proc/stat"]
-        stdout: StdioCollector { onStreamFinished: root._parseCpu(text) }
+        id: _sampleProc
+        command: ["sh", "-c",
+            "head -n1 /proc/stat; echo '---'; " +
+            "awk '/^MemTotal:/{t=$2} /^MemAvailable:/{a=$2} END{print t, a}' /proc/meminfo; echo '---'; " +
+            "awk 'NR>2 && $1 !~ /lo:/ { gsub(\":\",\"\",$1); rx+=$2; tx+=$10 } END { print rx, tx }' /proc/net/dev"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var sections = text.split("---")
+                if (sections.length >= 1) root._parseCpu(sections[0])
+                if (sections.length >= 2) root._parseMem(sections[1])
+                if (sections.length >= 3) root._parseNet(sections[2])
+            }
+        }
     }
 
     function _parseCpu(line) {
@@ -114,12 +125,6 @@ Singleton {
         }
     }
 
-    Process {
-        id: _memProc
-        command: ["sh", "-c", "awk '/^MemTotal:/{t=$2} /^MemAvailable:/{a=$2} END{print t, a}' /proc/meminfo"]
-        stdout: StdioCollector { onStreamFinished: root._parseMem(text) }
-    }
-
     function _parseMem(line) {
         var parts = line.trim().split(/\s+/).map(Number)
         if (parts.length < 2 || parts[0] <= 0) return
@@ -154,13 +159,6 @@ Singleton {
         if (m) root.storageDevice = m[1].replace(/[0-9]+$/, "")
     }
 
-    Process {
-        id: _netProc
-        command: ["sh", "-c",
-            "awk 'NR>2 && $1 !~ /lo:/ { gsub(\":\",\"\",$1); rx+=$2; tx+=$10 } END { print rx, tx }' /proc/net/dev"]
-        stdout: StdioCollector { onStreamFinished: root._parseNet(text) }
-    }
-
     function _parseNet(line) {
         var parts = line.trim().split(/\s+/).map(Number)
         if (parts.length < 2) return
@@ -184,14 +182,12 @@ Singleton {
     property real _sessionStartTx: 0
 
     Timer {
-        interval: 2000
-        running: !GameMode.enabled
+        interval: 3000
+        running: !GameMode.enabled && !GlassTracker.sessionLocked
         repeat: true
         triggeredOnStart: true
         onTriggered: {
-            if (!_cpuProc.running)  _cpuProc.running = true
-            if (!_memProc.running)  _memProc.running = true
-            if (!_netProc.running)  _netProc.running = true
+            if (!_sampleProc.running) _sampleProc.running = true
             root.batteryHistory = root._pushHistory(root.batteryHistory, NotchState.batteryPercent)
             if (root.topMemoryWatchers > 0 && !_topProc.running) _topProc.running = true
         }
@@ -199,7 +195,7 @@ Singleton {
 
     Timer {
         interval: 60000
-        running: !GameMode.enabled
+        running: !GameMode.enabled && !GlassTracker.sessionLocked
         repeat: true
         triggeredOnStart: true
         onTriggered: {

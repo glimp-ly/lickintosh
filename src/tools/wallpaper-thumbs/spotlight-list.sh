@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
+set -euo pipefail
+
 dir="$1"
 cache="$2"
-mode="$3"
+mode="${3:-}"
 
 case "$dir" in
-    "~"*) dir="$HOME${dir#\~}" ;;
+    "~") dir="$HOME" ;;
+    "~/"*) dir="$HOME/${dir#\~/}" ;;
 esac
 
 mkdir -p "$cache"
 
 list() {
-    find "$dir" -maxdepth 2 -type f \( -iname '*.jpg' -o -iname '*.png' -o -iname '*.jpeg' -o -iname '*.webp' -o -iname '*.mp4' -o -iname '*.webm' -o -iname '*.mkv' -o -iname '*.mov' \) 2>/dev/null | sort | head -60
+    find "$dir" -maxdepth 2 -type f \( -iname '*.jpg' -o -iname '*.png' -o -iname '*.jpeg' -o -iname '*.webp' -o -iname '*.mp4' -o -iname '*.webm' -o -iname '*.mkv' -o -iname '*.mov' \) 2>/dev/null | sort | head -60 || true
 }
 
 thumb_of() {
@@ -23,13 +26,18 @@ if [ "$mode" = "--generate" ]; then
     else exit 42
     fi
     list | while IFS= read -r p; do
-        case "$p" in
-            *.mp4|*.MP4|*.webm|*.mkv|*.mov) continue ;;
+        case "${p,,}" in
+            *.mp4|*.webm|*.mkv|*.mov) continue ;;
         esac
         t=$(thumb_of "$p")
         if [ -f "$t" ] && [ ! "$p" -nt "$t" ]; then continue; fi
-        tmp="$t.tmp.$$"
-        if "$conv" "${p}[0]" -thumbnail 224x224^ -gravity center -extent 224x224 -quality 82 "$tmp" 2>/dev/null; then
+        tmp=$(mktemp "$cache/.thumb.XXXXXX")
+        src_path="$p"
+        case "$src_path" in
+            /*) ;;
+            *) src_path="./$src_path" ;;
+        esac
+        if "$conv" "${src_path}[0]" -thumbnail 224x224^ -gravity center -extent 224x224 -quality 82 "jpg:$tmp" 2>/dev/null; then
             mv -f "$tmp" "$t"
         else
             rm -f "$tmp"

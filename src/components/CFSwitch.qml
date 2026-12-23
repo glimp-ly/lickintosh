@@ -1,7 +1,6 @@
 import Quickshell
 import QtQuick
 import QtQuick.Controls
-import qs.components.glass
 import qs.services
 
 Switch {
@@ -24,44 +23,42 @@ Switch {
         color: Theme.themed(control) ? (control.checked ? Theme.accent : Theme.controlTrack) : (control.checked ? "#1C7AFF" : "#20000000")
         Behavior on color {
             ColorAnimation {
-                duration: 320
-                easing.type: Easing.OutCubic
+                duration: ShellMotion.effects()
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: ShellMotion.effectsCurve
             }
         }
 
-        BoxGlass {
+        Rectangle {
             id: handle
-            backdrop: FlatBackdrop {
-                color: control.down ? "#e6e6e6" : "#ffffff"
-            }
             anchors.verticalCenter: parent.verticalCenter
             x: control.checked ? bg.width - width - control.knobInset : control.knobInset
             width: control.knobW0 + (control.down ? control.switchHeight * 0.14 : 0)
             height: control.knobH0 + (control.down ? control.switchHeight * 0.07 : 0)
             radius: 999
-            color: control.down ? "#20ffffff" : "#ffffff"
-            light: control.down ? "#fff" : "transparent"
-            rimStrength: control.down ? 1 : 0.8
+            color: control.down ? "#e6e6e6" : "#ffffff"
+            border.width: 1
+            border.color: control.down ? Qt.rgba(1, 1, 1, 0.9) : Qt.rgba(0, 0, 0, 0.08)
 
             Behavior on x {
                 NumberAnimation {
-                    duration: 300
-                    easing.type: Easing.OutBack
-                    easing.overshoot: 1.2
+                    duration: ShellMotion.spatial(0.6)
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: ShellMotion.spatialCurve
                 }
             }
             Behavior on width {
                 NumberAnimation {
-                    duration: 320
-                    easing.type: Easing.OutBack
-                    easing.overshoot: 2.4
+                    duration: ShellMotion.spatial(0.6)
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: ShellMotion.spatialCurve
                 }
             }
             Behavior on height {
                 NumberAnimation {
-                    duration: 320
-                    easing.type: Easing.OutBack
-                    easing.overshoot: 2.4
+                    duration: ShellMotion.spatial(0.6)
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: ShellMotion.spatialCurve
                 }
             }
         }

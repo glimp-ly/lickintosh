@@ -70,19 +70,11 @@ Singleton {
         _saveTimer.restart()
     }
 
-    property string _home: ""
+    property string _home: Quickshell.env("HOME") || ""
     property string _path: _home !== "" ? _home + "/.config/lickintosh/ai.json" : ""
 
-    Process {
-        id: _getHome
-        command: ["sh", "-c", "echo $HOME"]
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: {
-                root._home = text.trim()
-                _checkKeyring.running = true
-            }
-        }
+    Component.onCompleted: {
+        _checkKeyring.running = true
     }
 
     Process {
@@ -92,7 +84,8 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 root.keyringAvailable = text.trim() === "yes"
-                _load.running = true
+                if (root._path !== "") _load.running = true
+                else root.keysLoaded = true
             }
         }
     }
@@ -100,7 +93,8 @@ Singleton {
     Process {
         id: _load
         command: ["sh", "-c",
-            "mkdir -p \"$(dirname '" + root._path + "')\" && cat '" + root._path + "' 2>/dev/null || echo '{}'"]
+            "mkdir -p -- \"$(dirname -- \"$1\")\" && cat -- \"$1\" 2>/dev/null || echo '{}'",
+            "--", root._path]
         running: false
         stdout: StdioCollector {
             onStreamFinished: {
@@ -180,26 +174,28 @@ Singleton {
     }
 
     function _storeKeyInKeyring(pid, val) {
-        var safeVal = val.replace(/'/g, "'\\''")
-        var safePid = pid.replace(/'/g, "'\\''")
-        var safeLabel = root.keyringLabel.replace(/'/g, "'\\''")
-        var cmd = "printf '%s' '" + safeVal + "' | secret-tool store --label='" + safeLabel + "' " + root.keyringSchemeAttr + " '" + safePid + "'"
-        var proc = _keyStoreComponent.createObject(root, { _cmd: cmd })
+        var proc = _keyStoreComponent.createObject(root, {
+            _env: { LK_SECRET: val },
+            _cmd: ["sh", "-c", "printf '%s' \"$LK_SECRET\" | secret-tool store --label=\"$1\" \"$2\" \"$3\"", "--", root.keyringLabel, root.keyringSchemeAttr, pid]
+        })
         proc.running = true
     }
 
     function _removeKeyFromKeyring(pid) {
-        var safePid = pid.replace(/'/g, "'\\''")
-        var cmd = "secret-tool clear " + root.keyringSchemeAttr + " '" + safePid + "'"
-        var proc = _keyStoreComponent.createObject(root, { _cmd: cmd })
+        var proc = _keyStoreComponent.createObject(root, {
+            _env: ({}),
+            _cmd: ["secret-tool", "clear", root.keyringSchemeAttr, pid]
+        })
         proc.running = true
     }
 
     property Component _keyStoreComponent: Component {
         Process {
             id: storeProc
-            property string _cmd: ""
-            command: ["sh", "-c", _cmd]
+            property var _env: ({})
+            property var _cmd: []
+            environment: _env
+            command: _cmd
             running: false
             onExited: function() { storeProc.destroy() }
         }
@@ -272,7 +268,8 @@ Singleton {
             }
             if (!root.keyringAvailable) o.keys = root.keys
             var b64 = root._toBase64(JSON.stringify(o))
-            _save.command = ["sh", "-c", "printf '%s' '" + b64 + "' | base64 -d > '" + root._path + "'"]
+            _save.environment = { LK_PAYLOAD: b64 }
+            _save.command = ["sh", "-c", "umask 077 && mkdir -p -- \"$(dirname -- \"$1\")\" && printf '%s' \"$LK_PAYLOAD\" | base64 -d > \"$1\" && chmod 600 -- \"$1\"", "--", root._path]
             _save.running = true
         }
     }
@@ -298,5 +295,5 @@ Singleton {
     }
 
     Timer { interval: 500; running: true; repeat: false; onTriggered: root.refreshOllamaModels() }
-    Timer { interval: 30000; running: true; repeat: true; onTriggered: root.refreshOllamaModels() }
+    Timer { interval: 30000; running: root.provider === "ollama"; repeat: true; onTriggered: root.refreshOllamaModels() }
 }

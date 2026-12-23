@@ -252,10 +252,12 @@ Scope {
 
         var textScript =
             "#!/usr/bin/env bash\n" +
+            "if wl-paste --list-types 2>/dev/null | grep -qx 'x-kde-passwordManagerHint'; then exit 0; fi\n" +
             "content=$(cat)\n" +
             "[ -z \"$content\" ] && exit 0\n" +
+            "umask 077\n" +
             "dir=\"$HOME/.cache/quickshell/spotlight_clip\"\n" +
-            "mkdir -p \"$dir\"\n" +
+            "mkdir -p -m 700 \"$dir\" && chmod 700 \"$dir\"\n" +
             "h=$(printf '%s' \"$content\" | sha1sum | cut -d' ' -f1)\n" +
             "f=\"$dir/$h.txt\"\n" +
             "if [ -f \"$f\" ]; then touch \"$f\"; else printf '%s' \"$content\" > \"$dir/.$h.$$.tmp\" && mv -f \"$dir/.$h.$$.tmp\" \"$f\"; fi\n" +
@@ -263,8 +265,10 @@ Scope {
 
         var imageScript =
             "#!/usr/bin/env bash\n" +
+            "if wl-paste --list-types 2>/dev/null | grep -qx 'x-kde-passwordManagerHint'; then exit 0; fi\n" +
+            "umask 077\n" +
             "dir=\"$HOME/.cache/quickshell/spotlight_clip\"\n" +
-            "mkdir -p \"$dir\"\n" +
+            "mkdir -p -m 700 \"$dir\" && chmod 700 \"$dir\"\n" +
             "tmp=\"$dir/.$$.tmp\"\n" +
             "cat > \"$tmp\"\n" +
             "[ -s \"$tmp\" ] || { rm -f \"$tmp\"; exit 0; }\n" +
@@ -277,24 +281,42 @@ Scope {
             "#!/usr/bin/env bash\n" +
             "exec > \"$HOME/.cache/quickshell/spotlight_lens_debug.log\" 2>&1\n" +
             "echo \"=== $(date) ===\"\n" +
+            "base=\"${XDG_RUNTIME_DIR:-$HOME/.cache/quickshell}\"\n" +
+            "mkdir -p -m 700 \"$base\"\n" +
+            "tmp=$(mktemp \"$base/lens-XXXXXX.png\")\n" +
+            "trap 'rm -f \"$tmp\"' EXIT\n" +
             "sleep 0.5\n" +
             "echo \"lancement de slurp...\"\n" +
             "geom=$(slurp)\n" +
             "echo \"resultat slurp: [$geom]\"\n" +
             "if [ -z \"$geom\" ]; then echo \"slurp annule ou echoue\"; exit 1; fi\n" +
-            "grim -g \"$geom\" /tmp/lens.png\n" +
+            "grim -g \"$geom\" \"$tmp\"\n" +
             "echo \"code retour grim: $?\"\n" +
-            "if [ ! -s /tmp/lens.png ]; then echo \"capture manquante ou vide\"; exit 1; fi\n" +
+            "if [ ! -s \"$tmp\" ]; then echo \"capture manquante ou vide\"; exit 1; fi\n" +
             "echo \"upload vers uguu.se...\"\n" +
-            "response=$(curl -sS --max-time 20 -F \"files[]=@/tmp/lens.png\" https://uguu.se/upload)\n" +
+            "response=$(curl -sS --max-time 20 -F \"files[]=@$tmp\" https://uguu.se/upload)\n" +
             "echo \"code retour curl: $?\"\n" +
             "echo \"reponse upload: $response\"\n" +
             "imageLink=$(echo \"$response\" | grep -o '\"url\"[[:space:]]*:[[:space:]]*\"[^\"]*\"' | head -1 | sed -e 's/.*\"url\"[[:space:]]*:[[:space:]]*\"//' -e 's/\"$//' -e 's#\\\\/#/#g')\n" +
             "echo \"lien extrait: $imageLink\"\n" +
-            "if [ -z \"$imageLink\" ] || [ \"$imageLink\" = \"null\" ]; then echo \"upload echoue, abandon\"; exit 1; fi\n" +
-            "xdg-open \"https://lens.google.com/uploadbyurl?url=${imageLink}\"\n" +
+            "case \"$imageLink\" in\n" +
+            "  https://*) ;;\n" +
+            "  *) echo \"lien invalide ou non-https, abandon\"; exit 1 ;;\n" +
+            "esac\n" +
+            "urlencode() {\n" +
+            "  local s=\"$1\" i c out=\"\" LC_ALL=C\n" +
+            "  for ((i=0; i<${#s}; i++)); do\n" +
+            "    c=\"${s:i:1}\"\n" +
+            "    case \"$c\" in\n" +
+            "      [a-zA-Z0-9._~-]) out+=\"$c\" ;;\n" +
+            "      *) printf -v c '%%%02X' \"'$c\"; out+=\"$c\" ;;\n" +
+            "    esac\n" +
+            "  done\n" +
+            "  printf '%s' \"$out\"\n" +
+            "}\n" +
+            "encodedLink=$(urlencode \"$imageLink\")\n" +
+            "xdg-open \"https://lens.google.com/uploadbyurl?url=${encodedLink}\"\n" +
             "echo \"code retour xdg-open: $?\"\n" +
-            "rm -f /tmp/lens.png\n" +
             "echo \"termine\"\n"
 
         var textB64  = root.toBase64(textScript)
@@ -373,7 +395,7 @@ Scope {
         { title: "Screenshot fenêtre",   description: "Prefix: > | Capture fenêtre active",   cmd: "sleep 0.5 && geom=$(hyprctl activewindow -j | jq -r '\"\\(.at[0]),\\(.at[1]) \\(.size[0])x\\(.size[1])\"'); grim -g \"$geom\" ~/Pictures/Screenshots/$(date +%Y%m%d_%H%M%S).png", icon: "screenshot/monitor.svg", keywords: ["screenshot", "capture", "fenetre", "window", "active"], instantClose: true },
         { title: "Sélecteur de couleur", description: "Prefix: > | Copier une couleur (hex)", cmd: "sleep 0.5 && hyprpicker -a", icon: "color-picker", keywords: ["color", "couleur", "picker", "hex", "pipette"], instantClose: true },
         { title: "Google Lens",          description: "Prefix: > | Recherche visuelle",       cmd: "~/.cache/quickshell/spotlight_lens.sh", icon: "search.svg", keywords: ["lens", "image", "visuelle"], instantClose: true },
-        { title: "Lock",                 description: "Prefix: > | Verrouiller",              cmd: "hyprlock", icon: "lock.svg", keywords: ["lock", "verrouiller", "verrou"] },
+        { title: "Lock",                 description: "Prefix: > | Verrouiller",              cmd: "qs -c lickintosh ipc call lock lock || hyprlock", icon: "lock.svg", keywords: ["lock", "verrouiller", "verrou"] },
         { title: "Sleep",                description: "Prefix: > | Veille",                   cmd: "systemctl suspend", icon: "indicator.svg", keywords: ["sleep", "veille", "suspend"] },
         { title: "Hibernate",            description: "Prefix: > | Veille prolongée",         cmd: "systemctl hibernate", icon: "system-suspend-hibernate", keywords: ["hibernate", "hiberner", "veille prolongee"] },
         { title: "Reboot",               description: "Prefix: > | Redémarrer (fermeture propre des apps)", cmd: "hyprshutdown -t 'Redémarrage...' --post-cmd 'systemctl reboot'", icon: "arrow-counterclockwise.svg", keywords: ["reboot", "redemarrer", "restart"], powerAction: "reboot" },
@@ -393,13 +415,15 @@ Scope {
         command: ["bash", "-c", "dir=~/.config/lickintosh/spotlight/actions; mkdir -p \"$dir\"; find \"$dir\" -maxdepth 1 -type f -executable -printf '%f\\n' 2>/dev/null | sort"]
         stdout: StdioCollector { id: userActionsOut }
         onExited: {
+            var home = Quickshell.env("HOME") || ""
+            var dir = home + "/.config/lickintosh/spotlight/actions/"
             var lines = userActionsOut.text.trim().split("\n")
             var out = []
             for (var i = 0; i < lines.length; i++) {
                 var fname = lines[i]
                 if (!fname) continue
                 var name = fname.replace(/\.[^.]+$/, "")
-                out.push({ title: name, description: "Action perso: >" + name.toLowerCase(), icon: "system-run", cmd: "~/.config/quickshell/spotlight/actions/" + fname, keywords: [name.toLowerCase()] })
+                out.push({ title: name, description: "Action perso: >" + name.toLowerCase(), icon: "system-run", execPath: dir + fname, keywords: [name.toLowerCase()] })
             }
             root.userActions = out
         }
@@ -748,7 +772,7 @@ Scope {
                 source: "../../../../components/VideoWallpaper.qml"
                 onLoaded: {
                     item.source = Qt.binding(function() { return ShellConfig.options.wallpaper.videoPath })
-                    item.paused = Qt.binding(function() { return GameMode.enabled })
+                    item.paused = Qt.binding(function() { return GameMode.enabled || GlassTracker.sessionLocked })
                 }
             }
 
@@ -801,7 +825,15 @@ Scope {
                                          bgWin.height * (bgWin.screen?.devicePixelRatio ?? 1))
                     opacity: 0
 
-                    onStatusChanged: if (status === Image.Ready) { fadeAnim.start(); if (bgWin.currentImg === img) GlassWallpaper.settle(path) }
+                    onStatusChanged: {
+                        if (status === Image.Ready) {
+                            fadeAnim.start()
+                            if (bgWin.currentImg === img) GlassWallpaper.settle(path)
+                        } else if (status === Image.Error) {
+                            if (bgWin.currentImg === img) bgWin.currentImg = null
+                            img.destroy()
+                        }
+                    }
 
                     NumberAnimation on opacity {
                         id: fadeAnim
@@ -1100,6 +1132,7 @@ Scope {
                     if (a.isTodoItem) return a.todoDone ? I18n.tr("Supprimer") : I18n.tr("Marquer fait")
                     if (a.randomWallpaper) return I18n.tr("Changer")
                     if (a.reindex) return I18n.tr("Actualiser")
+                    if (a.execPath) return I18n.tr("Exécuter")
                     if (a.cmd) return I18n.tr("Exécuter")
                     if (a.path) return I18n.tr("Ouvrir")
                     return ""
@@ -1286,7 +1319,7 @@ Scope {
                     width: (win.gridMode || win.showingShellOutput) ? 680 : (win.actionsShown ? 340 : 540)
                     Behavior on width { NumberAnimation { duration: ShellMotion.split(1.5); easing.type: Easing.InOutCubic } }
                     implicitHeight: panelCol.implicitHeight + 8
-                    radius: 30; transparent: true; highlightEnabled: false; layer.enabled: true
+                    radius: 30; transparent: true; highlightEnabled: false; backdrop: null; layer.enabled: false
 
                     MouseArea {
                         anchors.fill: parent

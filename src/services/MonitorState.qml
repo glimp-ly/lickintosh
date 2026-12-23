@@ -42,7 +42,17 @@ Singleton {
     }
 
     function _quoteLua(str) {
-        return "\"" + String(str).replace(/\\/g, "\\\\").replace(/"/g, "\\\"") + "\""
+        return "\"" + String(str)
+            .replace(/\\/g, "\\\\")
+            .replace(/"/g, "\\\"")
+            .replace(/\n/g, "\\n")
+            .replace(/\r/g, "\\r")
+            .replace(/\0/g, "\\000") + "\""
+    }
+
+    function _finiteNum(v, fallback) {
+        var n = Number(v)
+        return isFinite(n) ? n : fallback
     }
 
     function _monitorSpecToLua(m) {
@@ -56,22 +66,25 @@ Singleton {
 
         fields.push("mode = " + root._quoteLua(m.mode))
         fields.push("position = " + root._quoteLua(m.position))
-        fields.push("scale = " + (m.scale === "auto" ? root._quoteLua("auto") : m.scale))
+        fields.push("scale = " + (m.scale === "auto" ? root._quoteLua("auto") : root._finiteNum(m.scale, 1)))
 
         fields.push("vrr = " + (m.vrr ? 1 : 0))
         fields.push("bitdepth = " + (m.bitdepth === 10 ? 10 : 8))
 
-        if (m.transform !== undefined && m.transform !== 0) {
-            fields.push("transform = " + m.transform)
+        var transform = root._finiteNum(m.transform, 0)
+        if (m.transform !== undefined && transform !== 0) {
+            fields.push("transform = " + transform)
         }
         if (m.cm && m.cm !== "auto") {
             fields.push("cm = " + root._quoteLua(m.cm))
         }
-        if (m.sdrbrightness !== undefined && m.sdrbrightness !== 1) {
-            fields.push("sdrbrightness = " + m.sdrbrightness)
+        var sdrb = root._finiteNum(m.sdrbrightness, 1)
+        if (m.sdrbrightness !== undefined && sdrb !== 1) {
+            fields.push("sdrbrightness = " + sdrb)
         }
-        if (m.sdrsaturation !== undefined && m.sdrsaturation !== 1) {
-            fields.push("sdrsaturation = " + m.sdrsaturation)
+        var sdrs = root._finiteNum(m.sdrsaturation, 1)
+        if (m.sdrsaturation !== undefined && sdrs !== 1) {
+            fields.push("sdrsaturation = " + sdrs)
         }
         if (m.mirror) {
             fields.push("mirror = " + root._quoteLua(m.mirror))
@@ -80,7 +93,13 @@ Singleton {
         return "hl.monitor({ " + fields.join(", ") + " })"
     }
 
+    property var _queuedSpec: null
+
     function _applyLiveEval(m) {
+        if (_applyProc.running) {
+            root._queuedSpec = m
+            return
+        }
         var luaCall = root._monitorSpecToLua(m)
         _applyProc.command = ["hyprctl", "eval", luaCall]
         _applyProc.running = true
@@ -89,7 +108,13 @@ Singleton {
     Process {
         id: _applyProc
         onExited: function(code) {
-            if (code === 0) root.refresh()
+            if (root._queuedSpec !== null) {
+                var next = root._queuedSpec
+                root._queuedSpec = null
+                root._applyLiveEval(next)
+            } else if (code === 0) {
+                root.refresh()
+            }
         }
     }
 
@@ -118,12 +143,12 @@ Singleton {
             var m = root.monitors[i]
             var spec = {
                 output: m.name || m.output,
-                mode: m.width && m.height ? (m.width + "x" + m.height + "@" + (m.refreshRate ? m.refreshRate.toFixed(2) : "60")) : "preferred",
-                position: (m.x !== undefined && m.y !== undefined) ? (m.x + "x" + m.y) : "auto",
+                mode: m.mode ? m.mode : (m.width && m.height ? (m.width + "x" + m.height + "@" + (m.refreshRate ? m.refreshRate.toFixed(2) : "60")) : "preferred"),
+                position: m.position ? m.position : ((m.x !== undefined && m.y !== undefined) ? (m.x + "x" + m.y) : "auto"),
                 scale: m.scale || 1,
                 transform: m.transform || 0,
                 vrr: m.vrr ? 1 : 0,
-                bitdepth: m.bitdepth === 10 ? 10 : 8,
+                bitdepth: (m.bitdepth === 10 || (m.currentFormat && String(m.currentFormat).indexOf("2101010") !== -1)) ? 10 : 8,
                 cm: m.cm || m.colorManagementPreset,
                 sdrbrightness: m.sdrbrightness !== undefined ? m.sdrbrightness : m.sdrBrightness,
                 sdrsaturation: m.sdrsaturation !== undefined ? m.sdrsaturation : m.sdrSaturation,

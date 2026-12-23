@@ -8,7 +8,7 @@ Item {
     property string source: ""
     property bool paused: false
 
-    readonly property bool run: !root.paused
+    readonly property bool run: !root.paused && !GlassTracker.sessionLocked
     readonly property bool ready: output.visible && player.position > 0
 
     onRunChanged: {
@@ -28,11 +28,14 @@ Item {
     }
 
     function grabFrame() {
-        if (!output.visible || output.width <= 0) return
+        if (!output.visible || output.width <= 0 || output.height <= 0) return
+        var scale = Math.min(1, 1920 / output.width, 1080 / output.height)
+        var gw = Math.max(1, Math.round(output.width * scale))
+        var gh = Math.max(1, Math.round(output.height * scale))
         output.grabToImage(function(result) {
             GlassWallpaper.videoGrab = result
             GlassWallpaper.videoUrl = result.url.toString()
-        }, Qt.size(Math.min(1920, output.width), Math.min(1080, output.height)))
+        }, Qt.size(gw, gh))
     }
 
     onSourceChanged: {
@@ -52,7 +55,10 @@ Item {
         function onPlaybackStateChanged() { if (player.playbackState === MediaPlayer.PlayingState) grabTimer.restart() }
     }
 
-    Component.onDestruction: GlassWallpaper.videoUrl = ""
+    Component.onDestruction: {
+        GlassWallpaper.videoUrl = ""
+        GlassWallpaper.videoGrab = null
+    }
 
     VideoOutput {
         id: output

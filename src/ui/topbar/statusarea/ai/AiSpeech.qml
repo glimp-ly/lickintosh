@@ -17,22 +17,31 @@ Item {
     property bool recording: false
     property bool transcribing: false
 
-    property string _tmpWav: "/tmp/qs-ai-stt-" + Date.now() + ".wav"
+    readonly property string _sttDir: {
+        var rt = Quickshell.env("XDG_RUNTIME_DIR") || ""
+        var base = rt !== "" ? rt : ((Quickshell.env("HOME") || "") + "/.cache/quickshell")
+        return base + "/ai-stt"
+    }
+    property string _tmpWav: ""
     property string _binCache: ""
     property string _modelPath: ""
     property string _pendingBin: ""
 
+    function _isValidModelName(name) {
+        return /^[a-zA-Z0-9._-]+$/.test(String(name || ""))
+    }
+
     function start() {
         if (root.recording || root.transcribing) return
-        root._tmpWav = "/tmp/qs-ai-stt-" + Date.now() + ".wav"
-        recProc.command = ["pw-record", "--rate", "16000", "--channels", "1", "--format", "s16", root._tmpWav]
-        recProc._stderrText = ""
-        recProc.running = true
+        root._tmpWav = root._sttDir + "/qs-ai-stt-" + Date.now() + ".wav"
         root.recording = true
+        prepDirProc.command = ["mkdir", "-p", "-m", "700", "--", root._sttDir]
+        prepDirProc.running = true
     }
 
     function stop() {
         if (!root.recording) return
+        prepDirProc.running = false
         recProc.running = false
         root.recording = false
     }
@@ -41,9 +50,26 @@ Item {
         root.recording = false
         root.transcribing = false
         globalTimer.stop()
+        prepDirProc.running = false
         recProc.running = false
         whisperProc.running = false
         if (root.errorCallback) root.errorCallback(msg)
+    }
+
+    Process {
+        id: prepDirProc
+        command: []
+        running: false
+        onExited: function(exitCode) {
+            if (!root.recording) return
+            if (exitCode !== 0) {
+                root._fail(I18n.tr("Impossible de créer le dossier temporaire pour la dictée."))
+                return
+            }
+            recProc.command = ["pw-record", "--rate", "16000", "--channels", "1", "--format", "s16", root._tmpWav]
+            recProc._stderrText = ""
+            recProc.running = true
+        }
     }
 
     Timer {
@@ -70,7 +96,7 @@ Item {
                 root._fail(root.trf("pw-record a échoué (code %1)", exitCode) + (detail !== "" ? " : " + detail.substring(0, 200) : " — " + I18n.tr("vérifie que PipeWire tourne et que pw-record est installé")) + ".")
                 return
             }
-            checkWavProc.command = ["sh", "-c", "test -s '" + root._tmpWav + "' && echo ok || echo empty"]
+            checkWavProc.command = ["sh", "-c", "test -s \"$1\" && echo ok || echo empty", "--", root._tmpWav]
             checkWavProc.running = true
         }
     }
@@ -117,19 +143,19 @@ Item {
         }
     }
 
-    function _findModel() {
-        var name = AiConfig.whisperModel
-        return "for p in " +
-            "\"$HOME/.cache/whisper/ggml-" + name + ".bin\" " +
-            "\"$HOME/.cache/whisper.cpp/ggml-" + name + ".bin\" " +
-            "\"$XDG_DATA_HOME/whisper.cpp/ggml-" + name + ".bin\" " +
-            "\"$HOME/.local/share/whisper.cpp/ggml-" + name + ".bin\" " +
-            "\"$HOME/.local/share/whisper/ggml-" + name + ".bin\" " +
-            "/run/current-system/sw/share/whisper.cpp/ggml-" + name + ".bin " +
-            "/run/current-system/sw/share/whisper-cpp/ggml-" + name + ".bin " +
-            "$(find /nix/store -maxdepth 2 -iname 'whisper*' -type d 2>/dev/null | head -5 | while read d; do find \"$d\" -iname 'ggml-" + name + "*.bin' 2>/dev/null; done) " +
-            "$(find /nix/store -maxdepth 3 -iname 'ggml-" + name + "*.bin' 2>/dev/null | head -1) " +
-            "; do [ -f \"$p\" ] && echo \"$p\" && exit 0; done; echo ''"
+    function _findModelScript() {
+        return "name=\"$1\"; " +
+            "for p in " +
+            "\"$HOME/.cache/whisper/ggml-$name.bin\" " +
+            "\"$HOME/.cache/whisper.cpp/ggml-$name.bin\" " +
+            "\"$XDG_DATA_HOME/whisper.cpp/ggml-$name.bin\" " +
+            "\"$HOME/.local/share/whisper.cpp/ggml-$name.bin\" " +
+            "\"$HOME/.local/share/whisper/ggml-$name.bin\" " +
+            "/run/current-system/sw/share/whisper.cpp/ggml-$name.bin " +
+            "/run/current-system/sw/share/whisper-cpp/ggml-$name.bin " +
+            "$(find /nix/store -maxdepth 2 -iname 'whisper*' -type d 2>/dev/null | head -5 | while IFS= read -r d; do find \"$d\" -iname \"ggml-$name*.bin\" 2>/dev/null; done) " +
+            "$(find /nix/store -maxdepth 3 -iname \"ggml-$name*.bin\" 2>/dev/null | head -1) " +
+            "; do [ -f \"$p\" ] && printf '%s\\n' \"$p\" && exit 0; done; echo ''"
     }
 
     Process {
@@ -154,8 +180,13 @@ Item {
             _runWhisperWithModel(bin, root._modelPath)
             return
         }
+        var name = String(AiConfig.whisperModel || "")
+        if (!root._isValidModelName(name)) {
+            root._fail(root.trf("Nom de modèle whisper invalide : %1", name))
+            return
+        }
         root._pendingBin = bin
-        findModelProc.command = ["sh", "-c", _findModel()]
+        findModelProc.command = ["sh", "-c", _findModelScript(), "--", name]
         findModelProc.running = true
     }
 
@@ -189,7 +220,7 @@ Item {
                 root._fail(root.trf("whisper-cli a échoué (code %1)", exitCode) + (detail !== "" ? " : " + detail.substring(0, 200) : "") + ".")
                 return
             }
-            readTxtProc.command = ["sh", "-c", "cat '" + root._tmpWav.replace(".wav", "") + ".txt' 2>/dev/null"]
+            readTxtProc.command = ["sh", "-c", "cat -- \"$1\" 2>/dev/null || true", "--", root._tmpWav.replace(/\.wav$/, ".txt")]
             readTxtProc.running = true
         }
     }
@@ -203,7 +234,7 @@ Item {
                 globalTimer.stop()
                 root.transcribing = false
                 var txt = text.trim()
-                cleanupProc.command = ["sh", "-c", "rm -f '" + root._tmpWav + "' '" + root._tmpWav.replace(".wav", ".txt") + "'"]
+                cleanupProc.command = ["rm", "-f", "--", root._tmpWav, root._tmpWav.replace(/\.wav$/, ".txt")]
                 cleanupProc.running = true
                 var meaningful = txt.replace(/[.\u2026\s]/g, "")
                 if (txt === "" || meaningful === "") {

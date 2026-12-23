@@ -194,7 +194,7 @@ Singleton {
             "command -v flatpak >/dev/null 2>&1 && echo \"flatpak:$(flatpak list 2>/dev/null | wc -l)\"; " +
             "command -v snap >/dev/null 2>&1 && echo \"snap:$(snap list 2>/dev/null | tail -n +2 | wc -l)\"; " +
             "command -v nix-store >/dev/null 2>&1 && echo \"nix-system:$(find /run/current-system/sw/bin -maxdepth 1 -type l 2>/dev/null | xargs -r -n1 readlink | sed -E 's|[^-]+-([^/]+)/.*|\\1|g' | sort -u | wc -l)\"; " +
-            "command -v nix-store >/dev/null 2>&1 && echo \"nix-user:$({ find \\\"$HOME/.nix-profile/bin\\\" -maxdepth 1 -type l 2>/dev/null; find \\\"/etc/profiles/per-user/$USER/bin\\\" -maxdepth 1 -type l 2>/dev/null; } | xargs -r -n1 readlink | sed -E 's|[^-]+-([^/]+)/.*|\\1|g' | sort -u | wc -l)\""]
+            "command -v nix-store >/dev/null 2>&1 && echo \"nix-user:$({ find \"$HOME/.nix-profile/bin\" -maxdepth 1 -type l 2>/dev/null; find \"/etc/profiles/per-user/$USER/bin\" -maxdepth 1 -type l 2>/dev/null; } | xargs -r -n1 readlink | sed -E 's|[^-]+-([^/]+)/.*|\\1|g' | sort -u | wc -l)\""]
         stdout: StdioCollector {
             onStreamFinished: {
                 var lines = text.trim().split("\n")
@@ -302,20 +302,8 @@ Singleton {
         onExited: root.refreshDateTime()
     }
 
-    property string localeName: ""
-    property string languageCode: ""
-
-    Process {
-        id: _localeProc
-        running: true
-        command: ["sh", "-c", "echo \"${LANG:-C}\""]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                root.localeName = text.trim()
-                root.languageCode = text.trim().split(".")[0].split("_")[0]
-            }
-        }
-    }
+    property string localeName: Quickshell.env("LANG") || "C"
+    property string languageCode: (Quickshell.env("LANG") || "C").split(".")[0].split("_")[0]
 
     property string packageManager: ""
     property int updateCount: -1
@@ -332,7 +320,10 @@ Singleton {
             "elif command -v zypper >/dev/null 2>&1; then echo zypper; " +
             "else echo unknown; fi"]
         stdout: StdioCollector {
-            onStreamFinished: { root.packageManager = text.trim() }
+            onStreamFinished: {
+                root.packageManager = text.trim()
+                root.checkForUpdates()
+            }
         }
     }
 
@@ -380,6 +371,8 @@ Singleton {
     property var autostartEntries: []
 
     function refreshAutostart() {
+        if (_autostartProc.running || _autostartReadProc.running) return
+        root._autostartAccum = []
         _autostartProc.running = true
     }
 
@@ -393,6 +386,7 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 var paths = text.trim().split("\n").filter(function(p) { return p.length > 0 })
+                root._autostartAccum = []
                 root._pendingAutostartPaths = paths
                 root._readNextAutostartEntry()
             }
@@ -438,10 +432,19 @@ Singleton {
     }
 
     function setAutostartEnabled(path, enabled) {
-        _toggleAutostartProc.command = ["sh", "-c",
-            "grep -q '^Hidden=' '" + path.replace(/'/g, "'\\''") + "' && " +
-            "sed -i 's/^Hidden=.*/Hidden=" + (enabled ? "false" : "true") + "/' '" + path.replace(/'/g, "'\\''") + "' || " +
-            "echo 'Hidden=" + (enabled ? "false" : "true") + "' >> '" + path.replace(/'/g, "'\\''") + "'"]
+        var val = enabled ? "false" : "true"
+        var script =
+            "src=\"$1\"; val=\"$2\"; " +
+            "userdir=\"${XDG_CONFIG_HOME:-$HOME/.config}/autostart\"; " +
+            "case \"$src\" in /etc/xdg/autostart/*) " +
+            "mkdir -p \"$userdir\" || exit 1; " +
+            "dst=\"$userdir/$(basename -- \"$src\")\"; " +
+            "[ -f \"$dst\" ] || cp -- \"$src\" \"$dst\" || exit 1; " +
+            "src=\"$dst\" ;; esac; " +
+            "[ -L \"$src\" ] && exit 1; " +
+            "if grep -q '^Hidden=' \"$src\"; then sed -i \"s/^Hidden=.*/Hidden=$val/\" \"$src\"; " +
+            "else printf '\\nHidden=%s\\n' \"$val\" >> \"$src\"; fi"
+        _toggleAutostartProc.command = ["sh", "-c", script, "sh", path, val]
         _toggleAutostartProc.running = true
     }
 

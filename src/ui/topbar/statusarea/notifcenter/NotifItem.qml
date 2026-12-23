@@ -13,7 +13,7 @@ BoxGlass {
     property bool isStack: false
     property var  stackItems: []
 
-    readonly property int animDur: 240
+    readonly property int animDur: ShellMotion.fade(0.8)
 
     property bool   expanded: false
     property bool   _remindMode: false
@@ -45,7 +45,7 @@ BoxGlass {
         : _headerZone.height
 
     Behavior on height {
-        NumberAnimation { duration: root.animDur; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: root.animDur; easing.type: Easing.BezierSpline; easing.bezierCurve: ShellMotion.effectsCurve }
     }
 
     Layout.preferredHeight: height
@@ -124,6 +124,7 @@ BoxGlass {
                         Layout.fillWidth: true
                         visible:         root.notification !== null && root.notification.summary !== ""
                         text:            root.notification ? root.notification.summary : ""
+                        textFormat:      Text.PlainText
                         font.pixelSize:  14
                         font.weight:     Font.Bold
                         font.family:     "SF Pro Text"
@@ -177,6 +178,7 @@ BoxGlass {
                                 id: _atxt
                                 anchors.centerIn: parent
                                 text:            modelData.text
+                                textFormat:      Text.PlainText
                                 font.pixelSize:  11
                                 font.weight:     Font.DemiBold
                                 font.family:     "SF Pro Text"

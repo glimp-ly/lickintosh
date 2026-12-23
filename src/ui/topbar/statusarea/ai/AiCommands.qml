@@ -295,8 +295,8 @@ Singleton {
             if (!rest[0]) return { ok: false, error: I18n.tr("Syntaxe : /add <id> <endpoint> <format> <modèle>") }
             if (root.builtinProviders.indexOf(rest[0].toLowerCase()) !== -1)
                 return { ok: false, error: root.trf("\"%1\" est déjà un provider intégré, choisis un autre identifiant", rest[0]) }
-            if (!rest[1] || !/^https?:\/\//.test(rest[1]))
-                return { ok: false, error: I18n.tr("L'endpoint doit être une URL complète (http:// ou https://)") }
+            if (!rest[1] || !(/^https:\/\/\S+/i.test(rest[1]) || /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:[0-9]+)?(\/|$)/i.test(rest[1])))
+                return { ok: false, error: I18n.tr("L'endpoint doit utiliser https:// (http:// autorisé uniquement pour localhost, 127.0.0.1 ou [::1])") }
             if (!rest[2] || root.formats.indexOf(rest[2]) === -1)
                 return { ok: false, error: root.trf("Format inconnu : \"%1\". Choisis parmi : %2", rest[2] || "", root.formats.join(", ")) }
             if (!rest[3]) return { ok: false, error: I18n.tr("Il manque le nom du modèle") }

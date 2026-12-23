@@ -21,6 +21,7 @@ Item {
         anchors.fill: root
         color: "#ffff0000"
         border.color: "#ff00ff00"
+        border.width: 0
         layer.enabled: true
         visible: false
     }
@@ -40,15 +41,15 @@ Item {
         id: shader
         anchors.fill: root
         fragmentShader: Qt.resolvedUrl(Quickshell.shellDir + "/assets/shaders/cliprect.frag.qsb")
-        vertexShader: Qt.resolvedUrl(Quickshell.shellDir + "/assets/shaders/grxframe.vert.qsb")
+        vertexShader: Qt.resolvedUrl(Quickshell.shellDir + "/assets/shaders/cliprect.vert.qsb")
         property Rectangle rect: rectangle
         property color backgroundColor: "transparent"
 
         property ShaderEffectSource content: ShaderEffectSource {
-            samples: 16
+            samples: 0
             hideSource: true
             sourceItem: contentItemContainer
-            smooth: false
+            smooth: true
             mipmap: false
         }
     }

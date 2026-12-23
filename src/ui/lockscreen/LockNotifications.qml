@@ -61,10 +61,11 @@ Item {
     }
 
     function plain(s) {
-        return (s || "").replace(/<[^>]*>/g, "")
+        return (s || "")
             .replace(/&lt;/g, "<").replace(/&gt;/g, ">")
             .replace(/&quot;/g, "\"").replace(/&#39;/g, "'")
             .replace(/&amp;/g, "&")
+            .replace(/<[^>]*>/g, "")
     }
 
     visible: root.cfg.showNotifications && root.shown.length > 0
@@ -168,6 +169,7 @@ Item {
                             anchors.right: timeText.left
                             anchors.rightMargin: 8
                             text: card.title
+                            textFormat: Text.PlainText
                             color: "#f2ffffff"
                             font.family: "SF Pro Display"
                             font.pixelSize: 13
@@ -192,6 +194,7 @@ Item {
                         width: parent.width
                         visible: text.length > 0
                         text: card.body
+                        textFormat: Text.PlainText
                         color: "#ccffffff"
                         font.family: "SF Pro Display"
                         font.pixelSize: 12

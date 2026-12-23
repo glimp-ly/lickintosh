@@ -10,9 +10,13 @@ if ! command -v "$qsb_bin" >/dev/null 2>&1; then
 fi
 
 build() {
-    local dir="$root/assets/shaders/$1"
+    local sub="$1"
     local name="$2"
     local glsl="$3"
+    local dir="$root/assets/shaders"
+    if [ -n "$sub" ]; then
+        dir="$dir/$sub"
+    fi
     local stage
     for stage in vert frag; do
         "$qsb_bin" --qt6 \
@@ -33,4 +37,5 @@ build watergl WaterSim "100 es,120,150,300 es,320 es,440"
 build liquidglass WindowAlpha "100 es,120,150,300 es,320 es,440"
 build liquidglass GlyphGlass "100 es,120,150,300 es,320 es,440"
 build liquidglass SplitLiquidGlass "100 es,120,150,300 es,320 es,440"
-
+build "" grxframe "100 es,120,150,300 es,320 es,440"
+build "" cliprect "100 es,120,150,300 es,320 es,440"

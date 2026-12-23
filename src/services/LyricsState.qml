@@ -129,22 +129,49 @@ Singleton {
     Process {
         id: proc
 
+        property string _buf: ""
+        property bool _stdoutDone: false
+        property bool _exited: false
+        property int _exitCode: 0
+
+        function _maybeFinish() {
+            if (!proc._stdoutDone || !proc._exited) return
+            var raw = proc._buf
+            var code = proc._exitCode
+            proc._buf = ""
+            proc._stdoutDone = false
+            proc._exited = false
+            if (root.reqKey !== root.trackKey) {
+                root.status = "idle"
+                Qt.callLater(root.fetch)
+                return
+            }
+            if (code !== 0 || raw.trim() === "") {
+                root.lines = []
+                root.synced = false
+                root.status = "error"
+                return
+            }
+            root.apply(raw)
+        }
+
         command: ["sh", "-c",
             "UA='lickintosh (quickshell)'; "
             + "curl -fsS --max-time 8 -A \"$UA\" -G https://lrclib.net/api/get --data-urlencode \"track_name=$1\" --data-urlencode \"artist_name=$2\" --data-urlencode \"album_name=$3\" -d \"duration=$4\" 2>/dev/null "
-            + "|| curl -fsS --max-time 8 -A \"$UA\" -G https://lrclib.net/api/search --data-urlencode \"q=$2 $1\" 2>/dev/null "
-            + "|| printf '{}'",
+            + "|| curl -fsS --max-time 8 -A \"$UA\" -G https://lrclib.net/api/search --data-urlencode \"q=$2 $1\" 2>/dev/null",
             "sh", root.qTitle, root.qArtist, root.qAlbum, root.qDuration]
 
         stdout: StdioCollector {
             onStreamFinished: {
-                if (root.reqKey !== root.trackKey) {
-                    root.status = "idle"
-                    Qt.callLater(root.fetch)
-                    return
-                }
-                root.apply(text)
+                proc._buf = text
+                proc._stdoutDone = true
+                proc._maybeFinish()
             }
+        }
+        onExited: (code, status) => {
+            proc._exitCode = code
+            proc._exited = true
+            proc._maybeFinish()
         }
     }
 }

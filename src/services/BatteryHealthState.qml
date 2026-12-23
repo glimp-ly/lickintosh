@@ -75,7 +75,7 @@ Singleton {
         running: true
         command: ["sh", "-c",
             "for f in /sys/class/power_supply/BAT*/charge_control_end_threshold; do " +
-            "if [ -w \"$f\" ]; then echo \"$f\"; break; fi; done"]
+            "if [ -r \"$f\" ]; then echo \"$f\"; break; fi; done"]
         stdout: StdioCollector {
             onStreamFinished: {
                 var path = text.trim()
@@ -99,17 +99,38 @@ Singleton {
         }
     }
 
+    property int _pendingChargeLimit: -1
+
     function setChargeLimit(percent) {
         if (!root.chargeLimitSupported) return
         var v = Math.max(1, Math.min(100, Math.round(percent)))
         root.chargeLimitValue = v
-        _writeChargeLimit.command = ["sh", "-c",
-            "echo " + v + " | pkexec tee '" + root.chargeLimitPath.replace(/'/g, "'\\''") + "' >/dev/null"]
-        _writeChargeLimit.running = true
+        root._pendingChargeLimit = v
+        _chargeLimitDebounce.restart()
+    }
+
+    Timer {
+        id: _chargeLimitDebounce
+        interval: 400
+        repeat: false
+        onTriggered: {
+            if (_writeChargeLimit.running || root._pendingChargeLimit < 0) return
+            var v = root._pendingChargeLimit
+            root._pendingChargeLimit = -1
+            _writeChargeLimit.command = ["sh", "-c",
+                "f=\"$1\"; v=\"$2\"; " +
+                "if [ -w \"$f\" ]; then printf '%s\\n' \"$v\" > \"$f\"; " +
+                "else printf '%s\\n' \"$v\" | pkexec tee \"$f\" >/dev/null; fi",
+                "sh", root.chargeLimitPath, String(v)]
+            _writeChargeLimit.running = true
+        }
     }
 
     Process {
         id: _writeChargeLimit
+        onExited: {
+            if (root._pendingChargeLimit >= 0) _chargeLimitDebounce.restart()
+        }
     }
 
     property string lowPowerRule: "never"
@@ -130,10 +151,10 @@ Singleton {
     }
 
     Timer {
-        interval: 5000
+        interval: 30000
         running: root.batteryDevicePath !== ""
         repeat: true
-        onTriggered: _acStateProc.running = true
+        onTriggered: if (!_acStateProc.running) _acStateProc.running = true
     }
 
     function setLowPowerRule(rule) {
@@ -142,12 +163,13 @@ Singleton {
     }
 
     function _applyLowPowerRule() {
+        if (root.lowPowerRule === "never") return
         var wantPowerSaver = false
         switch (root.lowPowerRule) {
             case "always":       wantPowerSaver = true; break
             case "only-battery": wantPowerSaver = root.onBattery; break
             case "only-ac":      wantPowerSaver = !root.onBattery; break
-            default:              wantPowerSaver = false
+            default:             return
         }
         _setProfileProc.command = ["powerprofilesctl", "set", wantPowerSaver ? "power-saver" : "balanced"]
         _setProfileProc.running = true

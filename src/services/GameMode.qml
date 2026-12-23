@@ -7,6 +7,8 @@ import Quickshell.Io
 Singleton {
     id: root
 
+    property bool applyToCompositor: true
+    property bool _syncingFromConfig: false
     property bool enabled: false
 
     function toggle() {
@@ -68,7 +70,10 @@ Singleton {
     }
 
     function _restore() {
-        if (ShellConfig.ready) root.enabled = ShellConfig.options.session.gameMode
+        if (!ShellConfig.ready) return
+        root._syncingFromConfig = true
+        root.enabled = ShellConfig.options.session.gameMode
+        root._syncingFromConfig = false
     }
 
     Component.onCompleted: root._restore()
@@ -78,8 +83,15 @@ Singleton {
         function onReadyChanged() { root._restore() }
     }
 
+    Connections {
+        target: ShellConfig.options.session
+        function onGameModeChanged() { root._restore() }
+    }
+
     onEnabledChanged: {
-        if (ShellConfig.ready) ShellConfig.options.session.gameMode = enabled
+        if (!root._syncingFromConfig && ShellConfig.ready)
+            ShellConfig.options.session.gameMode = enabled
+        if (!root.applyToCompositor) return
         if (enabled) {
             _onCmd.running = true
             _onPowerCmd.running = true

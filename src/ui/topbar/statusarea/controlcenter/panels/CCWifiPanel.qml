@@ -39,8 +39,8 @@ Item {
     }
 
     Timer {
-        interval: 1000
-        running:  true
+        interval: 5000
+        running:  !root.needsKeyboard
         repeat:   true
         onTriggered: {
             if (!NetworkManager.busy) {

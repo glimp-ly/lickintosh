@@ -366,7 +366,7 @@ FloatingWindow {
                                             visible: _matchesSearch
                                             radius: 8
                                             color: _row._selected ? Theme.accent : (_mouse.containsMouse ? Theme.fillHover : "transparent")
-                                            Behavior on color { ColorAnimation { duration: 100 } }
+                                            Behavior on color { ColorAnimation { duration: ShellMotion.fade() } }
 
                                             RowLayout {
                                                 anchors.fill: parent

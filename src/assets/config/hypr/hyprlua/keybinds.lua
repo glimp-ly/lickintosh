@@ -43,9 +43,9 @@ end
 
 hl.bind(
     mainMod .. " + PRINT",
-    hl.dsp.exec_cmd([[mkdir -p ~/Pictures/Screenshots && grim -g "$(slurp)" - | tee ~/Pictures/Screenshots/$(date +%F_%T).png | wl-copy]])
+    hl.dsp.exec_cmd([[geom=$(slurp) || exit 0; [ -n "$geom" ] || exit 0; dir="$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")/Screenshots"; mkdir -p "$dir" && grim -g "$geom" - | tee "$dir/$(date +%Y%m%d_%H%M%S).png" | wl-copy]])
 )
-hl.bind(mainMod .. " + SHIFT + PRINT", hl.dsp.exec_cmd([[grim -g "$(slurp)" - | wl-copy]]))
+hl.bind(mainMod .. " + SHIFT + PRINT", hl.dsp.exec_cmd([[geom=$(slurp) || exit 0; [ -n "$geom" ] || exit 0; grim -g "$geom" - | wl-copy]]))
 
 for i = 1, 10 do
     local key = i % 10

@@ -12,6 +12,8 @@ Singleton {
     readonly property int minTemperature: 2500
     readonly property int maxTemperature: 6000
 
+    property bool applyToCompositor: true
+    property bool _syncingFromConfig: false
     property bool enabled: false
     property int temperature: 4000
     property bool available: true
@@ -27,17 +29,21 @@ Singleton {
 
     function _restore() {
         if (!ShellConfig.ready) return
+        root._syncingFromConfig = true
         root.temperature = ShellConfig.options.session.nightTemperature
         root.enabled = ShellConfig.options.session.nightShift
+        root._syncingFromConfig = false
     }
 
     onEnabledChanged: {
-        if (ShellConfig.ready) ShellConfig.options.session.nightShift = root.enabled
+        if (!root._syncingFromConfig && ShellConfig.ready)
+            ShellConfig.options.session.nightShift = root.enabled
     }
 
     onTemperatureChanged: {
-        if (ShellConfig.ready) ShellConfig.options.session.nightTemperature = root.temperature
-        if (root.enabled) {
+        if (!root._syncingFromConfig && ShellConfig.ready)
+            ShellConfig.options.session.nightTemperature = root.temperature
+        if (root.applyToCompositor && root.enabled) {
             root.restarting = true
             restartTimer.restart()
         }
@@ -50,6 +56,12 @@ Singleton {
         function onReadyChanged() { root._restore() }
     }
 
+    Connections {
+        target: ShellConfig.options.session
+        function onNightShiftChanged() { root._restore() }
+        function onNightTemperatureChanged() { root._restore() }
+    }
+
     Timer {
         id: restartTimer
         interval: 350
@@ -59,12 +71,12 @@ Singleton {
     Process {
         id: probe
         command: ["sh", "-c", "command -v hyprsunset >/dev/null 2>&1"]
-        running: true
+        running: root.applyToCompositor
         onExited: function(code) { root.available = code === 0 }
     }
 
     Loader {
-        active: root.enabled && root.available && !root.restarting
+        active: root.applyToCompositor && root.enabled && root.available && !root.restarting
 
         sourceComponent: Process {
             command: ["hyprsunset", "-t", String(root.temperature)]

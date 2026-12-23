@@ -28,6 +28,9 @@ FloatingWindow {
     Component.onCompleted: {
         Quickshell.watchFiles = false
         Theme.applyToCompositor = false
+        NightShift.applyToCompositor = false
+        GameMode.applyToCompositor = false
+        KeepAwake.applyToCompositor = false
         var wanted = Quickshell.env("LICKINTOSH_PAGE")
         if (wanted) {
             for (var i = 0; i < root.flatItems.length; i++) {
@@ -97,7 +100,7 @@ FloatingWindow {
     function goToControlCenterPage() {
         for (var i = 0; i < root.flatItems.length; i++) {
             if (root.flatItems[i].component === "ControlCenterPage") {
-                root.currentIndex = i
+                root.navigateTo(i)
                 return
             }
         }
@@ -379,7 +382,7 @@ FloatingWindow {
                                             visible: _matchesSearch
                                             radius: 8
                                             color: _row._selected ? Theme.accent : (_mouse.containsMouse ? Theme.fillHover : "transparent")
-                                            Behavior on color { ColorAnimation { duration: 100 } }
+                                            Behavior on color { ColorAnimation { duration: ShellMotion.effects(0.5); easing.type: Easing.BezierSpline; easing.bezierCurve: ShellMotion.effectsCurve } }
 
                                             RowLayout {
                                                 anchors.fill: parent
@@ -513,7 +516,7 @@ FloatingWindow {
                         }
 
                         CFText {
-                            text: root.currentItem ? root.currentItem.name : ""
+                            text: root.currentItem ? I18n.tr(root.currentItem.name) : ""
                             font.pixelSize: 22
                             font.weight: Font.Bold
                             color: Theme.textPrimary

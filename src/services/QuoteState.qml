@@ -42,6 +42,7 @@ Singleton {
     }
 
     function _dayOfYear() {
+        root.dateKey
         var now = new Date()
         var start = new Date(now.getFullYear(), 0, 0)
         return Math.floor((now - start) / 86400000)
@@ -49,7 +50,10 @@ Singleton {
 
     readonly property bool apiLanguage: I18n.lang === "en"
     readonly property bool fresh: root.apiLanguage && quoteAdapter.date === root.dateKey && quoteAdapter.text !== ""
-    readonly property string today: root.fresh ? quoteAdapter.text : root._quotes[root._dayOfYear() % root._quotes.length]
+    readonly property string today: {
+        root.dateKey
+        return root.fresh ? quoteAdapter.text : root._quotes[root._dayOfYear() % root._quotes.length]
+    }
     readonly property string author: root.fresh ? quoteAdapter.author : ""
     readonly property bool fromApi: root.fresh
 

@@ -16,14 +16,29 @@ Singleton {
     property string firingAlarmId: ""
     property int _lastCheckedMinute: -1
 
+    property double _lastSelfWriteMs: 0
+
+    Timer {
+        id: _writeDebounce
+        interval: 200
+        repeat: false
+        onTriggered: {
+            root._lastSelfWriteMs = Date.now()
+            alarmFileView.writeAdapter()
+        }
+    }
+
     FileView {
         id: alarmFileView
         path: root.filePath
         watchChanges: true
-        onFileChanged: reload()
-        onAdapterUpdated: writeAdapter()
+        onFileChanged: {
+            if (Date.now() - root._lastSelfWriteMs < 800) return
+            reload()
+        }
+        onAdapterUpdated: _writeDebounce.restart()
         onLoadFailed: function(error) {
-            if (error === FileViewError.FileNotFound) writeAdapter()
+            if (error === FileViewError.FileNotFound) _writeDebounce.restart()
         }
 
         JsonAdapter {
@@ -98,7 +113,7 @@ Singleton {
 
     Timer {
         interval: 5000
-        running: true
+        running: root.alarms.some(function(a) { return a.enabled })
         repeat: true
         onTriggered: root._checkAlarms()
     }

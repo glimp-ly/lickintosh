@@ -54,7 +54,12 @@ done
 
 as_root() {
     if [ -n "${LICKINTOSH_ROOT_CMD:-}" ]; then
-        $LICKINTOSH_ROOT_CMD "$@"
+        set -f
+        rc=0
+        # shellcheck disable=SC2086
+        $LICKINTOSH_ROOT_CMD "$@" || rc=$?
+        set +f
+        return "$rc"
     elif command -v sudo >/dev/null 2>&1; then
         sudo "$@"
     elif command -v doas >/dev/null 2>&1; then
@@ -79,7 +84,7 @@ elif command -v dnf >/dev/null 2>&1; then
 elif command -v zypper >/dev/null 2>&1; then
     install_cmd="zypper --non-interactive install fish"
 elif command -v xbps-install >/dev/null 2>&1; then
-    install_cmd="xbps-install -y fish-shell"
+    install_cmd="xbps-install -Sy fish-shell"
 elif command -v apk >/dev/null 2>&1; then
     install_cmd="apk add fish"
 elif command -v emerge >/dev/null 2>&1; then

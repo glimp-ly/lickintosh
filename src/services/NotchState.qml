@@ -65,7 +65,7 @@ Singleton {
         }
     }
 
-    Timer { interval: 500; running: true; repeat: true; onTriggered: root._pruneUrgent() }
+    Timer { interval: 500; running: root._urgent.length > 0; repeat: true; onTriggered: root._pruneUrgent() }
 
     readonly property var topUrgent: root._urgent.length > 0 ? root._urgent[root._urgent.length - 1] : null
 
@@ -75,6 +75,7 @@ Singleton {
     onAlarmFiringChanged: if (root.alarmFiring && root.visualState === "idle") root.visualState = "peek"
     onTimerFiringChanged: if (root.timerFiring && root.visualState === "idle") root.visualState = "peek"
 
+    property bool _btSeeded: false
     property var _btKnownConnected: ({})
 
     function _checkBluetoothTransitions() {
@@ -84,6 +85,11 @@ Singleton {
             const d   = devices[i]
             const key = d.bluetoothAddress || d.address || d.name
             if (d.connected) nowConnected[key] = true
+        }
+        if (!root._btSeeded) {
+            root._btKnownConnected = nowConnected
+            root._btSeeded = true
+            return
         }
         for (const key in nowConnected) {
             if (!root._btKnownConnected[key]) {

@@ -179,7 +179,7 @@ Singleton {
     }
 
     function sh(args) { return ["fish", script].concat(args) }
-    function shRoot(args) { return ["sh", "-c", polkitAgent + "LICKINTOSH_ROOT_CMD=pkexec exec fish \"$@\"", "sh", script].concat(args) }
+    function shRoot(args) { return ["sh", "-c", root.polkitPrelude + "LICKINTOSH_ROOT_CMD=pkexec exec fish \"$@\"", "sh", script].concat(args) }
     function q(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'" }
 
     function runMain(kind, cmd) {
@@ -230,7 +230,7 @@ Singleton {
     function install() { runMain("install", shRoot(installArgs().concat(["--reinstall"]))) }
     function update() {
         var b = branch !== "" ? branch : "main"
-        runMain("update", ["sh", "-c", polkitAgent + "git -C \"$1\" fetch -q origin \"$2\" && git -C \"$1\" checkout -q \"$2\" && git -C \"$1\" pull -q --ff-only origin \"$2\" && LICKINTOSH_ROOT_CMD=pkexec fish \"$1/setup.fish\" --cli -y --no-launch" + (keepHypr ? " --no-hypr" : "") + (optHyprpm ? "" : " --plugin-local"), "sh", repoDir, b])
+        runMain("update", ["sh", "-c", root.polkitPrelude + "git -C \"$1\" fetch -q origin \"$2\" && git -C \"$1\" checkout -q \"$2\" && git -C \"$1\" pull -q --ff-only origin \"$2\" && LICKINTOSH_ROOT_CMD=pkexec fish \"$1/setup.fish\" --cli -y --no-launch" + (keepHypr ? " --no-hypr" : "") + (optHyprpm ? "" : " --plugin-local"), "sh", repoDir, b])
     }
     function rebuildPlugin() { runMain("plugin", ["env", "LICKINTOSH_REPO=" + repoDir, "sh", repoDir + "/src/tools/lickintosh-plugin", "rebuild"]) }
     function doctor() { runMain("doctor", sh(["--doctor"])) }
@@ -246,7 +246,7 @@ Singleton {
     }
 
     readonly property string polkitAgent:
-        "agent() { pgrep -f '^(/[^ ]*/)?(hyprpolkitagent|polkit-gnome-authentication-agent-1|polkit-kde-authentication-agent-1|lxqt-policykit-agent|polkit-mate-authentication-agent-1|xfce-polkit|lxpolkit)' >/dev/null; }; " +
+        "agent() { pgrep -u \"$(id -u)\" -f '^(/[^ ]*/)?(hyprpolkitagent|polkit-gnome-authentication-agent-1|polkit-kde-authentication-agent-1|lxqt-policykit-agent|polkit-mate-authentication-agent-1|xfce-polkit|lxpolkit)' >/dev/null; }; " +
         "agent || { systemctl --user start hyprpolkitagent >/dev/null 2>&1; sleep 1; }; " +
         "agent || for b in /usr/lib/hyprpolkitagent/hyprpolkitagent /usr/libexec/hyprpolkitagent /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 /usr/libexec/polkit-gnome-authentication-agent-1 /usr/lib/polkit-kde-authentication-agent-1 /usr/lib/x86_64-linux-gnu/libexec/polkit-kde-authentication-agent-1; do " +
         "if [ -x \"$b\" ]; then setsid \"$b\" >/dev/null 2>&1 & sleep 2; break; fi; done; "
@@ -266,7 +266,7 @@ Singleton {
     function detached(cmd) { Quickshell.execDetached(["sh", "-c", cmd]) }
     readonly property string startCmd: "setsid sh " + q(shellInstallDir + "/tools/lickintosh-start") + " >/dev/null 2>&1 &"
     function startShell() { detached(startCmd) }
-    function stopShell() { detached("pkill -f '[l]ickintosh-start'; qs -c lickintosh kill") }
+    function stopShell() { detached("pkill -u \"$(id -u)\" -f '[l]ickintosh-start'; qs -c lickintosh kill") }
     function restartShell() { detached("qs -c lickintosh kill >/dev/null 2>&1; sleep 1; " + startCmd) }
     function lockScreen() { detached("qs -c lickintosh ipc call lock lock") }
     function openPath(p) { Quickshell.execDetached(["xdg-open", p]) }
@@ -338,6 +338,13 @@ Singleton {
                 if (root.depsLog.length > 12000) root.depsLog = root.depsLog.slice(-12000)
             }
         }
+        onExited: (code, status) => {
+            if (root.depsRunning) {
+                root.depsRunning = false
+                root.depsResult = code === 0 ? "ok" : (code === 126 || code === 127 ? "cancelled" : "failed")
+                root.runPlan()
+            }
+        }
     }
 
     FileView {
@@ -356,6 +363,7 @@ Singleton {
         printErrors: false
         watchChanges: true
         onFileChanged: reload()
+        onLoaded: root.runPlan()
     }
 
     Component.onCompleted: runPlan()

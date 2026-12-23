@@ -193,28 +193,60 @@ Singleton {
         ShellConfig.options.appearance.blurParams = ({})
     }
 
-    function effective() {
+    readonly property var _effectiveCache: {
+        var specs = {}
         var flat = {}
         var i
-        for (i = 0; i < root.blurGeneral.length; i++)
-            flat[root.blurGeneral[i].key] = root.blurGeneral[i].def
+        for (i = 0; i < root.blurGeneral.length; i++) {
+            var g = root.blurGeneral[i]
+            flat[g.key] = g.def
+            specs[g.key] = g
+        }
         var list = root.variantSpecList
-        for (i = 0; i < list.length; i++)
-            flat[list[i].key] = list[i].def
+        for (i = 0; i < list.length; i++) {
+            var s = list[i]
+            flat[s.key] = s.def
+            specs[s.key] = s
+        }
         if (root.blurPresetData) {
             for (var k in root.blurPresetData.overrides)
                 flat[k] = root.blurPresetData.overrides[k]
         }
         var p = root.blurParams
         for (var key in p) {
-            if (flat.hasOwnProperty(key))
-                flat[key] = p[key]
+            if (!flat.hasOwnProperty(key))
+                continue
+            var val = p[key]
+            var spec = specs[key]
+            if (spec) {
+                if (spec.type === "int") {
+                    var ni = Number(val)
+                    if (isFinite(ni))
+                        flat[key] = Math.round(ni)
+                } else if (spec.type === "float") {
+                    var nf = Number(val)
+                    if (isFinite(nf))
+                        flat[key] = nf
+                } else if (spec.type === "bool") {
+                    if (typeof val === "boolean")
+                        flat[key] = val
+                } else if (typeof val === typeof spec.def) {
+                    flat[key] = val
+                }
+            } else if (typeof val === typeof flat[key]) {
+                if (typeof val !== "number" || isFinite(val))
+                    flat[key] = val
+            }
         }
         return flat
     }
 
+    function effective() {
+        return root._effectiveCache
+    }
+
     function blurValue(key) {
-        return root.effective()[key]
+        return root._effectiveCache[key]
     }
 
     function setAccent(hex) {
@@ -377,9 +409,19 @@ Singleton {
     }
 
     function _luaValue(v) {
-        if (typeof v === "string")
-            return "\"" + v + "\""
-        return String(v)
+        if (typeof v === "string") {
+            return "\"" + v
+                .replace(/\\/g, "\\\\")
+                .replace(/"/g, "\\\"")
+                .replace(/\n/g, "\\n")
+                .replace(/\r/g, "\\r")
+                .replace(/\0/g, "\\000") + "\""
+        }
+        if (typeof v === "boolean")
+            return v ? "true" : "false"
+        if (typeof v === "number")
+            return isFinite(v) ? String(v) : "0"
+        return "nil"
     }
 
     function _nest(flat) {
@@ -400,8 +442,10 @@ Singleton {
     function _luaTable(o) {
         var parts = []
         for (var k in o) {
+            if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(k))
+                continue
             var v = o[k]
-            parts.push(k + " = " + (typeof v === "object" ? root._luaTable(v) : root._luaValue(v)))
+            parts.push(k + " = " + (v !== null && typeof v === "object" ? root._luaTable(v) : root._luaValue(v)))
         }
         return "{ " + parts.join(", ") + " }"
     }
@@ -418,7 +462,7 @@ Singleton {
     function blurPayload() {
         if (root.blurPresetData === null)
             return ""
-        var flat = root.effective()
+        var flat = Object.assign({}, root.effective())
         flat.enabled = true
         flat.variant = root.blurPresetData.variant
         var onWindows = ShellConfig.options.appearance.blurWindows
@@ -449,7 +493,8 @@ Singleton {
             return
         if (root.compositorBlur && root.blurPresetData !== null) {
             root._run(["hyprctl", "eval", root.blurPayload().split("@TS@").join(String(Date.now()))])
-            ShellConfig.options.appearance.blurApplied = true
+            if (!ShellConfig.options.appearance.blurApplied)
+                ShellConfig.options.appearance.blurApplied = true
         } else if (ShellConfig.options.appearance.blurApplied) {
             ShellConfig.options.appearance.blurApplied = false
             root._run(["hyprctl", "reload"])
@@ -468,10 +513,10 @@ Singleton {
             + "for d in \"$HOME/.local/share/icons\" \"$HOME/.icons\" /usr/share/icons; do "
             + "if [ -d \"$d/$2\" ]; then setkey icon-theme \"$2\"; "
             + "for g in \"$HOME/.config/gtk-3.0/settings.ini\" \"$HOME/.config/gtk-4.0/settings.ini\"; do "
-            + "[ -f \"$g\" ] && sed -i \"s/^gtk-icon-theme-name=.*/gtk-icon-theme-name=$2/\" \"$g\"; done; "
+            + "[ -L \"$g\" ] && continue; [ -f \"$g\" ] && sed -i \"s/^gtk-icon-theme-name=.*/gtk-icon-theme-name=$2/\" \"$g\"; done; "
             + "for q in \"$HOME/.config/qt6ct/qt6ct.conf\" \"$HOME/.config/qt5ct/qt5ct.conf\"; do "
-            + "[ -f \"$q\" ] && sed -i \"s/^icon_theme=.*/icon_theme=$2/\" \"$q\"; done; "
-            + "[ -f \"$HOME/.config/kdeglobals\" ] && sed -i \"/^\\[Icons\\]/,/^\\[/ s/^Theme=.*/Theme=$2/\" \"$HOME/.config/kdeglobals\"; "
+            + "[ -L \"$q\" ] && continue; [ -f \"$q\" ] && sed -i \"s/^icon_theme=.*/icon_theme=$2/\" \"$q\"; done; "
+            + "if [ ! -L \"$HOME/.config/kdeglobals\" ] && [ -f \"$HOME/.config/kdeglobals\" ]; then sed -i \"/^\\[Icons\\]/,/^\\[/ s/^Theme=.*/Theme=$2/\" \"$HOME/.config/kdeglobals\"; fi; "
             + "break; fi; done; "
             + "[ -f \"$3/tools/lickintosh-colors\" ] && sh \"$3/tools/lickintosh-colors\" \"$4\""
         systemProc.running = false
@@ -503,11 +548,14 @@ Singleton {
                 var out = text.trim()
                 if (out.length > 0 && out !== "ok") {
                     root.lastError = out
-                    ShellConfig.options.appearance.blurStatus = out
+                    if (ShellConfig.options.appearance.blurStatus !== out)
+                        ShellConfig.options.appearance.blurStatus = out
                     console.warn("Theme: hyprctl a répondu : " + out)
                 } else {
                     root.lastError = ""
-                    ShellConfig.options.appearance.blurStatus = out === "ok" ? "ok" : ""
+                    var okStatus = out === "ok" ? "ok" : ""
+                    if (ShellConfig.options.appearance.blurStatus !== okStatus)
+                        ShellConfig.options.appearance.blurStatus = okStatus
                 }
             }
         }
@@ -516,7 +564,8 @@ Singleton {
                 var err = text.trim()
                 if (err.length > 0) {
                     root.lastError = err
-                    ShellConfig.options.appearance.blurStatus = err
+                    if (ShellConfig.options.appearance.blurStatus !== err)
+                        ShellConfig.options.appearance.blurStatus = err
                     console.warn("Theme: hyprctl erreur : " + err)
                 }
             }

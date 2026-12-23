@@ -73,7 +73,7 @@ Rectangle {
 
         opacity: NotchState.expanded ? 0 : 1
         enabled: !NotchState.expanded
-        Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: ShellMotion.effects(0.9); easing.type: Easing.BezierSpline; easing.bezierCurve: ShellMotion.effectsCurve } }
 
         Item {
             id: menuBarItem
@@ -199,7 +199,7 @@ Rectangle {
     component FadeLoader: Loader {
         id: fl
         property bool shouldBeActive: false
-        property int fadeDuration: 200
+        property int fadeDuration: ShellMotion.effects()
         property int enterDelay: 0
         property var fadeCurve: [0.34, 0.8, 0.34, 1, 1, 1]
 

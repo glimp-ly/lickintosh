@@ -14,3 +14,4 @@
 # tentatives successives côté QML plutôt que de le laisser au module.
 
 auth required pam_fprintd.so max-tries=1
+account required pam_unix.so

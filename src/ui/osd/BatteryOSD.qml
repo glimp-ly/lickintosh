@@ -147,12 +147,14 @@ Scope {
 
     Timer {
         id: _findRetryTimer
+        property int retries: 0
         interval: 200
         repeat:   true
         running:  false
         onTriggered: {
             root._findLaptopBattery()
-            if (root._laptopBattery !== null) _findRetryTimer.stop()
+            retries++
+            if (root._laptopBattery !== null || retries >= 15) _findRetryTimer.stop()
         }
     }
 

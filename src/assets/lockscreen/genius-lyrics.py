@@ -97,7 +97,7 @@ def fetch_genius_lyrics(artist, title, cache_dir):
                     song_path = hits[0].get("result", {}).get("path")
                     break
 
-        if not song_path:
+        if not isinstance(song_path, str) or not song_path.startswith("/") or song_path.startswith("//"):
             return None
 
         song_url = f"https://genius.com{song_path}"

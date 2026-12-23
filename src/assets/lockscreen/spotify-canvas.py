@@ -98,6 +98,8 @@ def get_token(cache_dir, ua):
             log_err(cache_dir, "token request failed: %r (sp_dc %s)" % (e, "set" if sp_dc else "not set"))
     return None
 
+MAX_CANVAS_BYTES = 15 * 1024 * 1024
+
 def fetch_canvas(track_id, cache_dir):
     os.makedirs(cache_dir, exist_ok=True)
     video_path = os.path.join(cache_dir, f"{track_id}.mp4")
@@ -128,7 +130,7 @@ def fetch_canvas(track_id, cache_dir):
                                      data=payload, headers=hdr, method="POST")
         with urllib.request.urlopen(req, timeout=8) as resp:
             body = resp.read()
-        m = re.search(rb'https?://[a-zA-Z0-9\.\-\/_]+\.mp4', body)
+        m = re.search(rb'https://[a-zA-Z0-9.\-/_]+\.mp4', body)
         if m:
             canvas_url = m.group(0).decode("utf-8", "ignore")
         else:
@@ -141,7 +143,10 @@ def fetch_canvas(track_id, cache_dir):
     try:
         req_dl = urllib.request.Request(canvas_url, headers={"User-Agent": ua})
         with urllib.request.urlopen(req_dl, timeout=15) as resp:
-            content = resp.read()
+            content = resp.read(MAX_CANVAS_BYTES + 1)
+        if len(content) > MAX_CANVAS_BYTES:
+            log_err(cache_dir, "canvas download exceeded %d bytes, aborting" % MAX_CANVAS_BYTES)
+            return None
         if len(content) > 1000:
             tmp_path = video_path + ".tmp"
             with open(tmp_path, "wb") as f:

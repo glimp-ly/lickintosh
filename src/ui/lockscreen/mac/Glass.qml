@@ -40,9 +40,9 @@ Item {
         fragmentShader: gg.shaderUrl
         onStatusChanged: if (status === ShaderEffect.Error) console.log("[maclock] glass shader:", log)
         property variant src: gg.src
-        property vector2d itemSize: Qt.vector2d(width, height)
-        property vector2d glassSize: Qt.vector2d(gg.width, gg.height)
-        property vector2d srcSize: Qt.vector2d(gg.frame ? gg.frame.width : 1, gg.frame ? gg.frame.height : 1)
+        property vector2d itemSize: Qt.vector2d(Math.max(1, width), Math.max(1, height))
+        property vector2d glassSize: Qt.vector2d(Math.max(1, gg.width), Math.max(1, gg.height))
+        property vector2d srcSize: Qt.vector2d(Math.max(1, gg.frame ? gg.frame.width : 1), Math.max(1, gg.frame ? gg.frame.height : 1))
         property vector2d srcOffset: Qt.vector2d(gg.fp.x - gg.pad, gg.fp.y - gg.pad)
         property real pad: gg.pad
         property real radius: gg.cornerR

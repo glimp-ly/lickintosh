@@ -39,7 +39,7 @@ layout(std140, binding = 0) uniform buf {
 
 layout(binding = 1) uniform sampler2D src;
 
-const int   TAPS   = 24;
+const int   TAPS   = 8;
 const float GOLDEN = 2.39996323;
 
 // Natural blur, no "duplicated background" ghosts:
@@ -52,7 +52,8 @@ const float GOLDEN = 2.39996323;
 // Needs `mipmap: true` on the ShaderEffectSource (set in MacBar.qml / MacDock.qml).
 vec3 backdropLod(vec2 pItem, float lod)
 {
-    vec2 uv = (pItem + srcOffset) / srcSize;
+    vec2 safeSrc = max(srcSize, vec2(1.0));
+    vec2 uv = (pItem + srcOffset) / safeSrc;
     return textureLod(src, clamp(uv, vec2(0.001), vec2(0.999)), lod).rgb;
 }
 
@@ -63,7 +64,14 @@ float ign(vec2 p)
 
 vec3 blurredDisp(vec2 pItem, vec2 disp, float disperse, float rad)
 {
-    float R   = max(rad, 0.5) * 1.5;                       // Gaussian reaches further than a flat disk
+    if (rad <= 0.5) {
+        return vec3(
+            backdropLod(pItem + disp * (1.0 + disperse), 0.0).r,
+            backdropLod(pItem + disp,                    0.0).g,
+            backdropLod(pItem + disp * (1.0 - disperse), 0.0).b
+        );
+    }
+    float R   = rad * 1.5;                                 // Gaussian reaches further than a flat disk
     float gap = R * sqrt(3.14159265 / float(TAPS));        // spacing between neighbouring taps, px
     float lod = clamp(log2(max(gap, 1.0)) + 0.35, 0.0, 6.0);
     float rot = ign(gl_FragCoord.xy) * 6.2831853;
@@ -100,8 +108,10 @@ float roundBox(vec2 q, vec2 hs, float r)
 
 void main()
 {
+    vec2 safeSrcSize = max(srcSize, vec2(1.0));
+    vec2 safeGlassSize = max(glassSize, vec2(1.0));
     vec2 p  = qt_TexCoord0 * itemSize;
-    vec2 hs = glassSize * 0.5;
+    vec2 hs = safeGlassSize * 0.5;
     vec2 q  = p - vec2(pad) - hs;
     float r = min(radius, min(hs.x, hs.y));
 
@@ -109,7 +119,7 @@ void main()
     float cov = clamp(0.5 - sd, 0.0, 1.0);        // anti-aliased coverage
 
     if (debug > 0.5) {
-        vec4 s = texture(src, clamp((p + srcOffset) / srcSize, vec2(0.001), vec2(0.999)));
+        vec4 s = texture(src, clamp((p + srcOffset) / safeSrcSize, vec2(0.001), vec2(0.999)));
         fragColor = (s.a < 0.01 ? vec4(1.0, 0.0, 1.0, 1.0) : vec4(s.rgb / max(s.a, 1e-3), 1.0)) * cov * qt_Opacity;
         return;
     }
@@ -157,7 +167,7 @@ void main()
     col += mix(0.055, 0.020, dark);
 
     // ── depth: soft top sheen, darker lower inner edge ──
-    float ty = clamp((q.y + hs.y) / glassSize.y, 0.0, 1.0);
+    float ty = clamp((q.y + hs.y) / safeGlassSize.y, 0.0, 1.0);
     col += (1.0 - ty) * mix(0.040, 0.030, dark);
     col *= 1.0 - 0.12 * exp(-t / 6.0) * clamp(g.y, 0.0, 1.0);
     col *= 1.0 - 0.10 * exp(-t / (bz * 0.45));          // thick glass absorbs light toward the edge (heavier feel)
@@ -165,7 +175,7 @@ void main()
     // ── specular rim, light from the top-left ──
     vec2  L      = normalize(vec2(-0.55, -0.83));
     float facing = dot(g, L);
-    float spec   = pow(max(facing, 0.0), 1.6) + 0.55 * pow(max(-facing, 0.0), 2.2);
+    float spec   = (facing > 0.0 ? pow(facing, 1.6) : 0.0) + 0.55 * (facing < 0.0 ? pow(-facing, 2.2) : 0.0);
     float hair   = exp(-t / 1.1);
     float wide   = exp(-t / 5.0);
     float edgeHi = hair * (0.18 + 0.78 * spec) + wide * 0.10 * (0.30 + spec);

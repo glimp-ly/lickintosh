@@ -68,19 +68,6 @@ float field(vec2 p)
     return d;
 }
 
-vec3 lgGaussianBlur(sampler2D texUnit, vec2 texel, vec2 uvCenter)
-{
-    vec3 total = vec3(0.0);
-    for (int y = -1; y <= 1; ++y) {
-        for (int x = -1; x <= 1; ++x) {
-            float weight = (x == 0 ? 6.0 : 5.0) * (y == 0 ? 6.0 : 5.0);
-            vec2 coord = uvCenter + vec2(float(x), float(y)) * texel * 1.2;
-            total += texture(texUnit, clamp(coord, 0.0, 1.0)).rgb * weight;
-        }
-    }
-    return total / 256.0;
-}
-
 vec3 lgApplyRgbDrift(sampler2D texUnit,
                      vec3 baseColor,
                      vec2 lensUV,
@@ -132,11 +119,14 @@ void main()
     float edgeT = smoothstep(-refrBand, 0.0, d);
     float edgeQ = edgeT * edgeT;
 
-    vec2 uv = (screenOrigin + p) / backgroundSize;
-    vec2 lensUV = clamp(uv - outNorm * thickness * edgeQ / max(backgroundSize, vec2(1.0)), 0.0, 1.0);
+    vec2 safeBg = max(backgroundSize, vec2(1.0));
+    vec2 uv = (screenOrigin + p) / safeBg;
+    vec2 lensUV = clamp(uv - outNorm * thickness * edgeQ / safeBg, 0.0, 1.0);
 
-    vec3 col = lgGaussianBlur(backTex, halfpixel * 2.0, lensUV);
-    col = lgApplyRgbDrift(backTex, col, lensUV, outNorm, backgroundSize, rgbDriftStrength, edgeQ);
+    vec3 col = texture(backTex, lensUV).rgb;
+    if (rgbDriftStrength > 0.0 && edgeQ > 0.001) {
+        col = lgApplyRgbDrift(backTex, col, lensUV, outNorm, safeBg, rgbDriftStrength, edgeQ);
+    }
     float bright = dot(col, vec3(0.2126, 0.7152, 0.0722));
     float darkK = clamp((bright - darkThreshold) / max(1.0 - darkThreshold, 0.01), 0.0, 1.0);
     col *= 1.0 - darkK * darkStrength;
@@ -144,6 +134,7 @@ void main()
 
     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col = mix(vec3(luma), col, saturation);
+    col = clamp(col, 0.0, 1.0);
 
     float coverage = mix(centerOpacity, 1.0, edgeQ);
     fragColor = vec4(col, 1.0) * (mask * qt_Opacity * coverage);

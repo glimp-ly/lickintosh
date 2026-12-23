@@ -7,7 +7,7 @@ import qs.services
 Singleton {
     id: root
 
-    readonly property var server: _server
+    readonly property alias server: _server
 
     readonly property var systemApps: ["NetworkManager", "udisks", "udisks2", "systemd", "polkit", "upower", "gnome-power-manager"]
 

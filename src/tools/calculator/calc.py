@@ -38,6 +38,8 @@ def _read_lang():
         if i + 1 < len(sys.argv):
             code = sys.argv[i + 1]
             del sys.argv[i:i + 2]
+        else:
+            del sys.argv[i]
     code = code or os.environ.get("LK_LANG") or os.environ.get("LANG") or "en"
     code = code.split(".")[0].split("_")[0].lower()
     return code if code in ("fr", "es") else "en"
@@ -223,24 +225,33 @@ state = State()
 def _pow(a, b):
     if isinstance(b, int) and abs(b) > MAX_EXPONENT:
         raise CalcError(t("exponent too large"))
+    if isinstance(b, float) and abs(b) > MAX_EXPONENT:
+        raise CalcError(t("exponent too large"))
     if isinstance(a, int) and isinstance(b, int) and b >= 0 and a != 0:
         if b * math.log2(abs(a) + 1) > 100000:
             raise CalcError(t("result too large"))
+    if a < 0 and not (isinstance(b, int) or (isinstance(b, float) and b.is_integer())):
+        raise CalcError(t("unsupported value"))
     try:
-        return a ** b
+        res = a ** b
     except ZeroDivisionError:
         raise CalcError(t("division by zero"))
-    except OverflowError:
+    except (OverflowError, ValueError):
         raise CalcError(t("result too large"))
+    if isinstance(res, complex):
+        raise CalcError(t("unsupported value"))
+    return res
 
 
 def _div(a, b):
     if b == 0:
         raise CalcError(t("division by zero"))
-    r = a / b
     if isinstance(a, int) and isinstance(b, int) and a % b == 0:
         return a // b
-    return r
+    try:
+        return a / b
+    except OverflowError:
+        raise CalcError(t("result too large"))
 
 
 def _floordiv(a, b):
@@ -360,12 +371,25 @@ def evaluate(node):
         op = BINARY.get(type(node.op))
         if op is None:
             raise CalcError(t("unsupported operator"))
-        return op(evaluate(node.left), evaluate(node.right))
+        try:
+            res = op(evaluate(node.left), evaluate(node.right))
+        except CalcError:
+            raise
+        except (OverflowError, ValueError, TypeError, ZeroDivisionError) as exc:
+            raise CalcError(str(exc))
+        if isinstance(res, complex):
+            raise CalcError(t("unsupported value"))
+        return res
     if isinstance(node, ast.UnaryOp):
         op = UNARY.get(type(node.op))
         if op is None:
             raise CalcError(t("unsupported operator"))
-        return op(evaluate(node.operand))
+        try:
+            return op(evaluate(node.operand))
+        except CalcError:
+            raise
+        except (OverflowError, ValueError, TypeError) as exc:
+            raise CalcError(str(exc))
     if isinstance(node, ast.Name):
         if node.id in ("ans", "_"):
             return state.ans
@@ -427,11 +451,37 @@ def prepare(text):
     return "".join(out)
 
 
+def _fmt_huge_int(value):
+    sign = "-" if value < 0 else ""
+    n = abs(value)
+    exp = int(math.floor(math.log10(n)))
+    mant = n // (10 ** max(0, exp - 11))
+    while mant >= 10 ** 12:
+        exp += 1
+        mant = n // (10 ** (exp - 11))
+    while exp > 11 and mant < 10 ** 11:
+        exp -= 1
+        mant = n // (10 ** (exp - 11))
+    rem_exp = exp - 12
+    if rem_exp >= 0 and (n // (10 ** rem_exp)) % 10 >= 5:
+        mant += 1
+        if mant >= 10 ** 12:
+            mant //= 10
+            exp += 1
+    digits = str(mant).rstrip("0")
+    if len(digits) > 1:
+        return f"{sign}{digits[0]}.{digits[1:]}e+{exp}"
+    return f"{sign}{digits}e+{exp}"
+
+
 def fmt(value):
     if isinstance(value, bool):
         return str(int(value))
     if isinstance(value, int):
-        return str(value)
+        try:
+            return str(value)
+        except ValueError:
+            return _fmt_huge_int(value)
     if isinstance(value, float):
         if math.isnan(value):
             return "nan"
@@ -592,9 +642,9 @@ def preview(text):
         return None
     try:
         name, value = compute(text)
-    except (CalcError, RecursionError, MemoryError):
+        shown = fmt(value)
+    except (CalcError, OverflowError, ValueError, TypeError, RecursionError, MemoryError):
         return None
-    shown = fmt(value)
     return (name + " = " + shown) if name else "= " + shown
 
 
@@ -848,7 +898,7 @@ def main():
             result = handle(" ".join(sys.argv[1:]))
             if result is not None:
                 print(result)
-        except CalcError as exc:
+        except (CalcError, OverflowError, ValueError, TypeError, RecursionError, MemoryError) as exc:
             print(RED + t("error: ") + str(exc) + RESET, file=sys.stderr)
             sys.exit(1)
         return
@@ -880,7 +930,7 @@ def main():
             result = handle(line)
         except EOFError:
             break
-        except CalcError as exc:
+        except (CalcError, OverflowError, ValueError, TypeError, RecursionError, MemoryError) as exc:
             print(RED + t("error: ") + str(exc) + RESET)
             continue
         if result is not None:

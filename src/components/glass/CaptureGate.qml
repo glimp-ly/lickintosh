@@ -40,8 +40,22 @@ Item {
     }
 
     function evaluate() {
-        if (wanted && (calm || !hasContent))
+        if (wanted && (calm || !hasContent)) {
+            disarmTimer.stop()
             armed = true
+        } else if (!wanted && armed) {
+            disarmTimer.restart()
+        }
+    }
+
+    Timer {
+        id: disarmTimer
+        interval: 2000
+        repeat: false
+        onTriggered: {
+            if (!root.wanted)
+                root.armed = false
+        }
     }
 
     onWantedChanged: evaluate()

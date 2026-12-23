@@ -20,7 +20,7 @@ Singleton {
     property int pageDuration: 240
     property real pageSlide: 14
     property real speed: 1.0
-    readonly property real motionScale: GameMode.enabled ? 0 : root.speed
+    readonly property real motionScale: (GameMode.enabled || ShellConfig.options.appearance.reduceMotion) ? 0 : root.speed
 
     function spatial(factor) {
         return Math.round(root.spatialDuration * root.motionScale * (factor === undefined ? 1 : factor))
@@ -43,7 +43,7 @@ Singleton {
     }
 
     function stagger(factor) {
-        return Math.round(root.splitStagger * root.speed * (factor === undefined ? 1 : factor))
+        return Math.round(root.splitStagger * root.motionScale * (factor === undefined ? 1 : factor))
     }
 
     function fade(factor) {

@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import qs.components.glass
 
 Singleton {
     id: root
@@ -60,7 +61,7 @@ Singleton {
 
     Timer {
         interval: 33
-        running: root.running
+        running: root.running && !GlassTracker.sessionLocked
         repeat: true
         onTriggered: root._tick++
     }

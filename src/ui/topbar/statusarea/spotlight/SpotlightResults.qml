@@ -68,16 +68,16 @@ ListView {
             } else if (row.modelData.isWallpaper) {
                 root.itemClicked(row.modelData)
             } else if (row.modelData.isCalc) {
-                Quickshell.execDetached(["sh", "-c", "echo -n '" + row.modelData.value + "' | wl-copy"])
+                Quickshell.execDetached(["sh", "-c", "printf '%s' " + root.shQuote(row.modelData.value) + " | wl-copy"])
                 root.itemClicked(row.modelData)
             } else if (row.modelData.isWeb) {
                 Quickshell.execDetached(["xdg-open", "https://search.brave.com/search?q=" + encodeURIComponent(row.modelData.query)])
                 root.itemClicked(row.modelData)
             } else if (row.modelData.clipImage) {
-                Quickshell.execDetached(["bash", "-c", "wl-copy --type image/png < '" + row.modelData.clipImage + "'"])
+                Quickshell.execDetached(["bash", "-c", "wl-copy --type image/png < " + root.shQuote(row.modelData.clipImage)])
                 root.itemClicked(row.modelData)
             } else if (row.modelData.clipFile) {
-                Quickshell.execDetached(["bash", "-c", "wl-copy < '" + row.modelData.clipFile + "'"])
+                Quickshell.execDetached(["bash", "-c", "wl-copy < " + root.shQuote(row.modelData.clipFile)])
                 root.itemClicked(row.modelData)
             } else if (row.modelData.isEmoji) {
                 Quickshell.execDetached(["sh", "-c", "printf '%s' " + root.shQuote(row.modelData.value) + " | wl-copy"])
@@ -96,6 +96,9 @@ ListView {
                 root.itemClicked(row.modelData)
             } else if (row.modelData.powerAction) {
                 PowerState.request(row.modelData.powerAction)
+                root.itemClicked(row.modelData)
+            } else if (row.modelData.execPath) {
+                Quickshell.execDetached([row.modelData.execPath])
                 root.itemClicked(row.modelData)
             } else if (row.modelData.cmd) {
                 Quickshell.execDetached(["sh", "-c", row.modelData.cmd])

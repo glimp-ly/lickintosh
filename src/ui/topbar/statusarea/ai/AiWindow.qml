@@ -22,6 +22,13 @@ Scope {
     property bool opened: false
     signal closing()
 
+    onOpenedChanged: {
+        if (root.opened) {
+            dateProc.running = true
+            activeWinProc.running = true
+        }
+    }
+
     property var    sessionMessages: []
     property var    sessionModel:    []
     property string currentChatId:   ""
@@ -32,12 +39,14 @@ Scope {
     property string sysWindow:   ""
 
     Process {
+        id: dateProc
         command: ["sh", "-c", "date '+%A %d %B %Y, %H:%M'"]
         running: true
         stdout: StdioCollector { onStreamFinished: root.sysDatetime = text.trim() }
     }
 
     Process {
+        id: activeWinProc
         command: ["sh", "-c", "hyprctl activewindow -j 2>/dev/null | grep -o '\"class\":\"[^\"]*\"' | cut -d'\"' -f4 || echo ''"]
         running: true
         stdout: StdioCollector { onStreamFinished: root.sysWindow = text.trim() }
@@ -546,6 +555,7 @@ Scope {
                                     id: cmdText
                                     anchors { fill: parent; margins: 6 }
                                     text: win.pendingItem ? (win.pendingItem.cmd || "") : ""
+                                    textFormat: Text.PlainText
                                     color: "#FFDD88"
                                     font.pixelSize: 12
                                     font.family: "SF Mono"
@@ -561,6 +571,7 @@ Scope {
 
                                 Text {
                                     text: (win.pendingItem && win.pendingItem.path) ? win.pendingItem.path : ""
+                                    textFormat: Text.PlainText
                                     color: "#FFDD88"
                                     font.pixelSize: 12
                                     font.family: "SF Mono"
@@ -581,6 +592,7 @@ Scope {
                                             id: writeText
                                             width: parent.width
                                             text: (win.pendingItem && win.pendingItem.newContent) ? win.pendingItem.newContent : ""
+                                            textFormat: Text.PlainText
                                             color: "#88DD88"
                                             font.pixelSize: 11
                                             font.family: "SF Mono"
@@ -598,6 +610,7 @@ Scope {
 
                                 Text {
                                     text: (win.pendingItem && win.pendingItem.path) ? win.pendingItem.path : ""
+                                    textFormat: Text.PlainText
                                     color: "#FFDD88"
                                     font.pixelSize: 12
                                     font.family: "SF Mono"
@@ -618,6 +631,7 @@ Scope {
                                             Text {
                                                 width: parent.width
                                                 text: "- " + modelData.oldText
+                                                textFormat: Text.PlainText
                                                 color: "#FF8888"
                                                 font.pixelSize: 11
                                                 font.family: "SF Mono"
@@ -627,6 +641,7 @@ Scope {
                                             Text {
                                                 width: parent.width
                                                 text: "+ " + modelData.newText
+                                                textFormat: Text.PlainText
                                                 color: "#88DD88"
                                                 font.pixelSize: 11
                                                 font.family: "SF Mono"
@@ -1285,8 +1300,9 @@ Scope {
                         }
                     } else if (format === "gemini") {
                         var base = cp ? cp.endpoint : "https://generativelanguage.googleapis.com/v1beta"
-                        xhr.open("POST", base + "/models/" + AiConfig.cloudModel + ":generateContent?key=" + key)
+                        xhr.open("POST", base + "/models/" + AiConfig.cloudModel + ":generateContent")
                         xhr.setRequestHeader("Content-Type", "application/json")
+                        xhr.setRequestHeader("x-goog-api-key", key)
                         xhr.send(JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }] }))
                         xhr.onreadystatechange = function() {
                             if (xhr.readyState !== XMLHttpRequest.DONE) return
@@ -1493,13 +1509,14 @@ Scope {
                     var key = AiConfig.getKey(pid)
                     if (key === "") { appendError(root.trf("Clé API %1 manquante — /key set %1 <ta clé>", pid)); return }
                     var base = win.currentProvider ? win.currentProvider.endpoint : "https://generativelanguage.googleapis.com/v1beta"
-                    var url = base + "/models/" + AiConfig.cloudModel + ":streamGenerateContent?alt=sse&key=" + key
+                    var url = base + "/models/" + AiConfig.cloudModel + ":streamGenerateContent?alt=sse"
                     var contents = win._translateMsgsForGemini(msgs)
                     startStreaming()
                     var xhr = new XMLHttpRequest()
                     win.activeXhr = xhr
                     xhr.open("POST", url)
                     xhr.setRequestHeader("Content-Type", "application/json")
+                    xhr.setRequestHeader("x-goog-api-key", key)
                     xhr.send(JSON.stringify({
                         contents: contents,
                         systemInstruction: { parts: [{ text: root.systemPrompt }] },

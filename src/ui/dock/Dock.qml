@@ -309,10 +309,51 @@ Scope {
         command: ["sh", "-c", "gio trash --empty 2>/dev/null"]
     }
 
+    function _requestRefresh() {
+        _refreshDebounce.restart()
+    }
+
+    Timer {
+        id: _refreshDebounce
+        interval: 250
+        repeat: false
+        onTriggered: {
+            _hyprClients.running = true
+            _hyprActive.running  = true
+        }
+    }
+
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            switch (event.name) {
+                case "openwindow":
+                case "closewindow":
+                case "movewindow":
+                case "movewindowv2":
+                case "activewindow":
+                case "activewindowv2":
+                case "windowtitle":
+                case "windowtitlev2":
+                case "workspace":
+                case "workspacev2":
+                case "activespecial":
+                case "activespecialv2":
+                case "fullscreen":
+                case "pin":
+                case "changefloatingmode":
+                case "urgent":
+                case "minimized":
+                    dockRoot._requestRefresh()
+                    break
+            }
+        }
+    }
+
     Timer {
         id: _pollTimer
-        interval: 1500
-        running:  true
+        interval: 15000
+        running:  !GameMode.enabled && !GlassTracker.sessionLocked
         repeat:   true
         onTriggered: {
             _hyprClients.running = true
@@ -398,9 +439,18 @@ Scope {
         dockRoot.cycleIndex = ci
     }
 
+    function _escapeLuaString(s) {
+        return String(s)
+            .replace(/\\/g, "\\\\")
+            .replace(/"/g, '\\"')
+            .replace(/\r/g, "\\r")
+            .replace(/\n/g, "\\n")
+            .replace(/\0/g, "\\0")
+    }
+
     function launchDetached(cmd) {
         if (!cmd || cmd === "") return
-        dockRoot.dispatchLua('hl.dsp.exec_cmd("' + cmd.replace(/"/g, '\\"') + '")')
+        dockRoot.dispatchLua('hl.dsp.exec_cmd("' + dockRoot._escapeLuaString(cmd) + '")')
     }
 
     function launchSettingsApp() {
@@ -497,7 +547,7 @@ Scope {
         for (var i = 0; i < dockRoot.pinnedApps.length; i++) {
             var e = dockRoot.pinnedApps[i]
             if (e.autostart && e.cmd)
-                cmdLines.push('    hl.exec_cmd("' + e.cmd.replace(/"/g, '\\"') + '")')
+                cmdLines.push('    hl.exec_cmd("' + dockRoot._escapeLuaString(e.cmd) + '")')
         }
         var content = '-- Généré automatiquement par le Dock — ne pas éditer à la main\n' +
                       'hl.on("hyprland.start", function()\n' +
