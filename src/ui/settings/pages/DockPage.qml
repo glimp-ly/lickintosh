@@ -24,6 +24,13 @@ ContentPage {
             onToggled: function(v) { ShellConfig.options.dockAppearance.hoverToReveal = v }
         }
 
+        ConfigSwitch {
+            text: I18n.tr("Réduire avec l'effet d'échelle")
+            description: I18n.tr("Désactivé : effet génie.")
+            checked: ShellConfig.options.dockAppearance.minimizeEffect === "scale"
+            onToggled: function(v) { ShellConfig.options.dockAppearance.minimizeEffect = v ? "scale" : "genie" }
+        }
+
         ConfigSlider {
             text: I18n.tr("Taille")
             value: ShellConfig.options.dockAppearance.iconSize

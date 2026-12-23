@@ -34,7 +34,9 @@ Le shell l'utilise dans `src/services/WindowFx.qml` ; l'animation d'ouverture de
 
 ## Effet inversé
 
-Avec `reverse`, la dernière image reste affichée après `finished` jusqu'à `release` (600 ms au plus) :
-le client masque ou déplace la fenêtre entre les deux, sans qu'elle réapparaisse.
+Avec `reverse`, la dernière image reste affichée après `finished` : le client masque ou déplace la fenêtre.
+L'effet prend fin avec `release`, quand la fenêtre redevient visible après avoir été masquée, ou au bout de
+600 ms si elle n'a pas été masquée.
 
-`lickintosh-fxd` : `fxr` lance l'effet inversé (mêmes champs que `fx`), `release<TAB>adresse` le termine.
+`lickintosh-fxd` : `fxr` lance l'effet inversé (mêmes champs que `fx`) ; un nouvel effet sur la même fenêtre
+ou `release<TAB>adresse` libère le précédent.

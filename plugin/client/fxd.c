@@ -80,28 +80,33 @@ static char* slurp(const char* path) {
     return b;
 }
 
+static void drop(const char* addr) {
+    for (struct fx** p = &fxs; *p;) {
+        struct fx* f = *p;
+        if (f->reverse && !strcmp(f->addr, addr)) {
+            lickintosh_window_fx_v1_release(f->obj);
+            lickintosh_window_fx_v1_destroy(f->obj);
+            *p = f->next;
+            free(f);
+        } else
+            p = &f->next;
+    }
+}
+
 static void command(char* line) {
     char* tok[40];
     int   n = 0;
     for (char* s = strtok(line, "\t\n"); s && n < 40; s = strtok(NULL, "\t\n"))
         tok[n++] = s;
     if (n == 2 && !strcmp(tok[0], "release")) {
-        for (struct fx** p = &fxs; *p;) {
-            struct fx* f = *p;
-            if (f->reverse && !strcmp(f->addr, tok[1])) {
-                lickintosh_window_fx_v1_release(f->obj);
-                lickintosh_window_fx_v1_destroy(f->obj);
-                *p = f->next;
-                free(f);
-            } else
-                p = &f->next;
-        }
+        drop(tok[1]);
         wl_display_flush(dpy);
         return;
     }
     if (n < 11 || (strcmp(tok[0], "fx") && strcmp(tok[0], "fxr")))
         return;
     int reverse = !strcmp(tok[0], "fxr");
+    drop(tok[1]);
     char* vs = slurp(tok[2]);
     char* fs = slurp(tok[3]);
     if (!vs || !fs) {

@@ -1267,5 +1267,9 @@
  "Impossible d'activer le point d'accès": "No se pudo activar el punto de acceso",
  "Aucune connexion VPN configurée dans NetworkManager": "No hay ninguna conexión VPN configurada en NetworkManager",
  "Afficher le Dock": "Mostrar el Dock",
- "Désactivé : le Dock n'est pas lancé du tout.": "Desactivado: el Dock no se inicia en absoluto."
+ "Désactivé : le Dock n'est pas lancé du tout.": "Desactivado: el Dock no se inicia en absoluto.",
+  "Réduire avec l'effet d'échelle": "Minimizar con el efecto de escala",
+  "Désactivé : effet génie.": "Desactivado: efecto genio.",
+  "Extra : hyprbars": "Extra: hyprbars",
+  "Barres de titre avec les boutons fermer, réduire et agrandir façon macOS.": "Barras de título con botones de cerrar, minimizar y ampliar estilo macOS."
 }

@@ -99,7 +99,7 @@ set -g managed shell.qml settings.qml installer.qml components services ui tools
 set -g required_tools 'magick|convert:imagemagick' brightnessctl:brightnessctl playerctl:playerctl wl-copy:wl-clipboard grim:grim slurp:slurp hyprpicker:hyprpicker jq:jq curl:curl xdg-open:xdg-utils xdg-user-dir:xdg-user-dirs pw-dump:pipewire wpctl:wireplumber nmcli:networkmanager bluetoothctl:bluez upower:upower powerprofilesctl:power-profiles-daemon 'wpa_supplicant|iwctl:wpa_supplicant' hyprpolkitagent:hyprpolkitagent dconf:dconf qt6ct:qt6ct hyprpm:hyprpm
 
 set -l orig_argv $argv
-argparse skip-deps no-launch no-hypr reinstall doctor uninstall y/yes deps-plan deps-only gui cli plugin-hyprpm plugin-local -- $argv; or exit 1
+argparse skip-deps no-launch no-hypr reinstall doctor uninstall y/yes deps-plan deps-only gui cli plugin-hyprpm plugin-local hyprbars no-hyprbars -- $argv; or exit 1
 set -q _flag_yes; and set -g assume_yes 1
 
 if test (id -u) -eq 0
@@ -975,6 +975,8 @@ end
 
 function run_uninstall
     say "Desinstallation de Lickintosh"
+    set -l had_bars 0
+    test -f ~/.local/share/lickintosh/extras/hyprbars; and set had_bars 1
     if test -e $qs_dst; and test (realpath $src) = (realpath $qs_dst)
         msg "    le depot est le dossier du shell ($qs_dst) : desinstallation refusee pour ne pas supprimer le depot." >&2
         return 1
@@ -1030,6 +1032,7 @@ function run_uninstall
     if command -q hyprpm
         hpm_prepare
         yes | hpm remove lickintosh >/dev/null 2>&1
+        test $had_bars -eq 1; and hpm disable hyprbars >/dev/null 2>&1
     end
     msg "    fichiers du shell retires"
     command -q fc-cache; and fc-cache -f
@@ -1675,6 +1678,50 @@ else
     else
         msg "    echec de la compilation : le verre utilisera la capture classique"
         set -a warnings "plugin du verre : compilation echouee (relance setup.fish apres avoir installe les dependances de developpement de Hyprland)"
+    end
+end
+
+say "Extras Hyprland"
+set -l extras_dir ~/.local/share/lickintosh/extras
+set -l want_bars 0
+mkdir -p $extras_dir
+if test $dev_mode -eq 1
+    msg "    version de test : extras de la version stable inchanges"
+else if set -q _flag_no_hyprbars
+    test -f $extras_dir/hyprbars; and env PATH="$HOME/.local/share/lickintosh/hyprpm-bin:"(string join : $PATH) hyprpm disable hyprbars >/dev/null 2>&1
+    rm -f $extras_dir/hyprbars
+    touch $extras_dir/hyprbars.refuse
+    msg "    hyprbars non installe"
+else if set -q _flag_hyprbars; or test -f $extras_dir/hyprbars
+    set want_bars 1
+else if test -f $extras_dir/hyprbars.refuse
+    msg "    hyprbars refuse precedemment (setup.fish --hyprbars pour l'ajouter)"
+else if ask "    Installer hyprbars (barres de titre avec les boutons macOS) ?"
+    set want_bars 1
+else
+    touch $extras_dir/hyprbars.refuse
+end
+if test $want_bars -eq 1
+    if contains -- $family arch debian fedora
+        install_items $family hyprpm_build
+    end
+    if not command -q hyprpm
+        set -a warnings "hyprbars : hyprpm introuvable"
+    else
+        hpm_prepare
+        run_logged "hyprpm update" timeout 1800 env PATH=$hpm_path sh -c 'yes | hyprpm -v update'
+        if not hpm list 2>/dev/null | string match -q '*hyprbars*'
+            run_logged "hyprpm add hyprland-plugins" timeout 900 env PATH=$hpm_path GIT_TERMINAL_PROMPT=0 sh -c 'yes | hyprpm -v add https://github.com/hyprwm/hyprland-plugins'
+        end
+        if hpm enable hyprbars >/dev/null 2>&1
+            rm -f $extras_dir/hyprbars.refuse
+            touch $extras_dir/hyprbars
+            hpm reload -n >/dev/null 2>&1
+            msg "    hyprbars active"
+            set -q _flag_no_hypr; and msg "    configuration Hyprland conservee : ajoute require(\"hyprlua/extras\") pour les boutons"
+        else
+            set -a warnings "hyprbars : installation echouee (hyprpm)"
+        end
     end
 end
 

@@ -32,6 +32,7 @@ Singleton {
     property bool optLaunch: true
     property bool keepHypr: false
     property bool optHyprpm: true
+    property bool optHyprbars: true
     property string chosenChannel: ""
     property string currentBranch: ""
     readonly property string savedChannel: ShellConfig.options.updates.channel
@@ -240,6 +241,7 @@ Singleton {
         if (!optLaunch) a.push("--no-launch")
         if (keepHypr) a.push("--no-hypr")
         if (!optHyprpm) a.push("--plugin-local")
+        a.push(optHyprbars ? "--hyprbars" : "--no-hyprbars")
         return a
     }
 

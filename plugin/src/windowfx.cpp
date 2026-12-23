@@ -45,6 +45,7 @@ struct SFx {
     bool               reverse    = false;
     bool               programReady = false;
     bool               sent         = false;
+    bool               hidden       = false;
 };
 
 struct SProgram {
@@ -197,6 +198,11 @@ static double progressOf(const SFx& fx) {
     return fx.reverse ? 1.0 - p : p;
 }
 
+static bool onScreen(const SFx& fx) {
+    const auto w = fx.window.lock();
+    return w && w->m_workspace && w->m_workspace->visible();
+}
+
 static void damage(const SFx& fx) {
     if (const auto w = fx.window.lock()) {
         g_pHyprRenderer->damageWindow(w);
@@ -211,6 +217,8 @@ class CFxTransformer : public IWindowTransformer {
 
     SWindowTransformBuffer transform(CRenderContext& ctx, const SWindowTransformBuffer& in, const SWindowTransformContext& context) override {
         auto& fx = *m_fx;
+        if (fx.sent && fx.hidden && onScreen(fx))
+            fx.state = EState::DONE;
         if (fx.state == EState::DONE || context.standalone || context.renderingSnapshot || !context.monitor || !in.framebuffer || !in.framebuffer->getTexture())
             return in;
 
@@ -345,17 +353,20 @@ static void tick() {
     for (auto& fx : g_fx) {
         if (fx->state == EState::DONE)
             continue;
+        if (fx->state == EState::RUN && fx->reverse && fx->sent) {
+            if (!onScreen(*fx))
+                fx->hidden = true;
+            else if (fx->hidden || now > fx->deadline) {
+                fx->state = EState::DONE;
+                damage(*fx);
+            } else
+                any = true;
+            continue;
+        }
         any = true;
         if (fx->state == EState::HOLD && now > fx->deadline) {
             fx->state = EState::DONE;
             damage(*fx);
-            continue;
-        }
-        if (fx->state == EState::RUN && fx->reverse && fx->sent) {
-            if (now > fx->deadline) {
-                fx->state = EState::DONE;
-                damage(*fx);
-            }
             continue;
         }
         if (fx->state == EState::RUN) {

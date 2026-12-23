@@ -89,6 +89,7 @@ Singleton {
                 property int  iconOverflow:      4
                 property real magnification:     1.50
                 property bool magnificationEnabled: true
+                property string minimizeEffect:  "genie"
             }
 
             property JsonObject general: JsonObject {

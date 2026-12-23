@@ -28,7 +28,7 @@ Singleton {
 
     function _play(verb, address, rect) {
         var m = 8000
-        var cmd = [verb, address, root.shaderDir + "/genie.vert", root.shaderDir + "/genie.frag", "24", "32", String(root.openDuration),
+        var cmd = [verb, address, root.shaderDir + "/" + (ShellConfig.options.dockAppearance.minimizeEffect === "scale" ? "scale" : "genie") + ".vert", root.shaderDir + "/genie.frag", "24", "32", String(root.openDuration),
                    m, m, m, m, root._num(rect.x), root._num(rect.y), root._num(rect.w), root._num(rect.h)]
         fxd.write(cmd.join("\t") + "\n")
     }
@@ -101,7 +101,6 @@ Singleton {
             return
         delete root._minimizing[address]
         root._move(address, token.target, false)
-        root._later(60, function() { fxd.write("release\t" + address + "\n") })
     }
 
     function restore(address, key, workspaceId) {

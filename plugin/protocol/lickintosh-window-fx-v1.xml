@@ -86,8 +86,9 @@
 
     <event name="finished">
       <description summary="effet terminé">
-        En sens inverse, la dernière image reste affichée jusqu'à `release` (600 ms au plus), le temps
-        que le client masque ou déplace la fenêtre.
+        En sens inverse, la dernière image reste affichée pour que le client masque la fenêtre. Elle
+        disparaît avec `release`, quand la fenêtre redevient visible après avoir été masquée, ou au bout
+        de 600 ms si elle n'a pas été masquée.
       </description>
     </event>
     <event name="failed">

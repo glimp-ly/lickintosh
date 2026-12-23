@@ -265,3 +265,5 @@ F|| retire|| removed|| eliminado||END
 F|| actif|| active|| activo||END
 F|| au lieu de || instead of || en lugar de ||END
 F||relance setup.fish||run setup.fish again||vuelve a ejecutar setup.fish||END
+E||Extras Hyprland||Hyprland extras||Extras de Hyprland||END
+F||Installer hyprbars (barres de titre avec les boutons macOS) ?||Install hyprbars (title bars with macOS buttons)?||¿Instalar hyprbars (barras de título con botones macOS)?||END

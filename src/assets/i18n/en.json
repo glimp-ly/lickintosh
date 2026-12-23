@@ -987,5 +987,9 @@
  "Impossible d'activer le point d'accès": "Unable to start the hotspot",
  "Aucune connexion VPN configurée dans NetworkManager": "No VPN connection configured in NetworkManager",
  "Afficher le Dock": "Show the Dock",
- "Désactivé : le Dock n'est pas lancé du tout.": "Off: the Dock is not started at all."
+ "Désactivé : le Dock n'est pas lancé du tout.": "Off: the Dock is not started at all.",
+  "Réduire avec l'effet d'échelle": "Minimize with the scale effect",
+  "Désactivé : effet génie.": "Off: genie effect.",
+  "Extra : hyprbars": "Extra: hyprbars",
+  "Barres de titre avec les boutons fermer, réduire et agrandir façon macOS.": "Title bars with macOS-style close, minimize and zoom buttons."
 }
