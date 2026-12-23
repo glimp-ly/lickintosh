@@ -28,7 +28,7 @@ Le plugin ajoute l'en-tête (`#version 300 es`) et ces déclarations :
 
 ## Aide en ligne de commande
 
-`lickintosh-fxd [--watch]` (installé dans `~/.local/share/lickintosh/bin`) parle le protocole pour les clients sans Wayland. Sur stdout : `ready`, `opened<TAB>adresse<TAB>app_id<TAB>sortie<TAB>x<TAB>y<TAB>w<TAB>h`, `finished adresse`, `failed adresse raison message`. Sur stdin, une ligne séparée par des tabulations : `fx adresse vertex.glsl fragment.glsl cols rows durée_ms gauche haut droite bas p0 p1 …`.
+`lickintosh-fxd [--watch]` (installé dans `~/.local/share/lickintosh/bin`) parle le protocole pour les clients sans Wayland. Sur stdout : `ready`, `opened<TAB>adresse<TAB>app_id<TAB>sortie<TAB>x<TAB>y<TAB>w<TAB>h`, `finished<TAB>adresse`, `failed<TAB>adresse<TAB>raison<TAB>message`. Sur stdin, une ligne séparée par des tabulations : `fx adresse vertex.glsl fragment.glsl cols rows durée_ms gauche haut droite bas p0 p1 …`.
 
 Le shell l'utilise dans `src/services/WindowFx.qml` ; l'animation d'ouverture depuis le Dock est dans `src/assets/shaders/windowfx/genie.{vert,frag}`.
 
