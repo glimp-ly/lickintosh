@@ -7,6 +7,20 @@ Rectangle {
     id: root
 
     property string kind: ""
+    property int step: 0
+    property bool keep: false
+
+    function answerHypr(keepMine) {
+        keep = keepMine
+        step = 1
+    }
+
+    function answerExtras(bars) {
+        InstallerState.optHyprbars = bars
+        step = 0
+        InstallerState.confirmRun(keep)
+    }
+    onVisibleChanged: if (!visible) step = 0
 
     Layout.fillWidth: true
     visible: InstallerState.pendingRun === root.kind
@@ -23,14 +37,14 @@ Rectangle {
         spacing: 10
 
         CFText {
-            text: I18n.tr("Remplacer ta configuration Hyprland ?")
+            text: root.step === 0 ? I18n.tr("Remplacer ta configuration Hyprland ?") : I18n.tr("Ajouter l'extra hyprbars ?")
             font.pixelSize: 13
             font.weight: Font.DemiBold
             Layout.fillWidth: true
         }
 
         CFText {
-            text: I18n.tr("Les raccourcis clavier de ~/.config/hypr seront remplacés par ceux de Lickintosh. Une sauvegarde est faite avant.")
+            text: root.step === 0 ? I18n.tr("Les raccourcis clavier de ~/.config/hypr seront remplacés par ceux de Lickintosh. Une sauvegarde est faite avant.") : I18n.tr("Barres de titre avec les boutons fermer, réduire et agrandir façon macOS.")
             font.pixelSize: 12
             gray: true
             wrapMode: Text.WordWrap
@@ -39,8 +53,10 @@ Rectangle {
 
         RowLayout {
             spacing: 8
-            IButton { main: true; text: I18n.tr("Remplacer"); onClicked: InstallerState.confirmRun(false) }
-            IButton { text: I18n.tr("Conserver la mienne"); onClicked: InstallerState.confirmRun(true) }
+            IButton { main: true; visible: root.step === 0; text: I18n.tr("Remplacer"); onClicked: root.answerHypr(false) }
+            IButton { visible: root.step === 0; text: I18n.tr("Conserver la mienne"); onClicked: root.answerHypr(true) }
+            IButton { main: true; visible: root.step === 1; text: I18n.tr("Ajouter hyprbars"); onClicked: root.answerExtras(true) }
+            IButton { visible: root.step === 1; text: I18n.tr("Sans extra"); onClicked: root.answerExtras(false) }
             IButton { text: I18n.tr("Annuler"); onClicked: InstallerState.cancelRun() }
         }
     }

@@ -990,6 +990,8 @@
  "Désactivé : le Dock n'est pas lancé du tout.": "Off: the Dock is not started at all.",
   "Réduire avec l'effet d'échelle": "Minimize with the scale effect",
   "Désactivé : effet génie.": "Off: genie effect.",
-  "Extra : hyprbars": "Extra: hyprbars",
-  "Barres de titre avec les boutons fermer, réduire et agrandir façon macOS.": "Title bars with macOS-style close, minimize and zoom buttons."
+  "Barres de titre avec les boutons fermer, réduire et agrandir façon macOS.": "Title bars with macOS-style close, minimize and zoom buttons.",
+  "Ajouter l'extra hyprbars ?": "Add the hyprbars extra?",
+  "Ajouter hyprbars": "Add hyprbars",
+  "Sans extra": "No extra"
 }

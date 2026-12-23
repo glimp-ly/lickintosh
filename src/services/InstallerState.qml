@@ -232,8 +232,14 @@ Singleton {
         stepEstSecs = 0
         totalEstSecs = 0
         busy = true
-        runner.command = cmd
+        runner.command = ["setsid"].concat(cmd)
         runner.running = true
+    }
+
+    function stopRunning() {
+        var groups = [runner, depsProc].filter(p => p.running).map(p => String(p.processId))
+        if (groups.length > 0)
+            Quickshell.execDetached(["sh", "-c", "for p; do kill -s TERM -- \"-$p\" 2>/dev/null; done", "sh"].concat(groups))
     }
 
     function installArgs() {
@@ -266,7 +272,7 @@ Singleton {
     function install() { runMain("install", shRoot(installArgs().concat(["--reinstall"]))) }
     function update() {
         var b = branch !== "" ? branch : "main"
-        runMain("update", ["sh", "-c", polkitAgent + "git -C \"$1\" fetch -q origin \"$2\" && git -C \"$1\" checkout -q \"$2\" && git -C \"$1\" pull -q --ff-only origin \"$2\" && LICKINTOSH_ROOT_CMD=pkexec fish \"$1/setup.fish\" --cli -y --no-launch" + (keepHypr ? " --no-hypr" : "") + (optHyprpm ? "" : " --plugin-local"), "sh", repoDir, b])
+        runMain("update", ["sh", "-c", polkitAgent + "git -C \"$1\" fetch -q origin \"$2\" && git -C \"$1\" checkout -q \"$2\" && git -C \"$1\" pull -q --ff-only origin \"$2\" && LICKINTOSH_ROOT_CMD=pkexec fish \"$1/setup.fish\" --cli -y --no-launch" + (keepHypr ? " --no-hypr" : "") + (optHyprpm ? "" : " --plugin-local") + (optHyprbars ? " --hyprbars" : " --no-hyprbars"), "sh", repoDir, b])
     }
     function rebuildPlugin() { runMain("plugin", ["env", "LICKINTOSH_REPO=" + repoDir, "sh", repoDir + "/src/tools/lickintosh-plugin", "rebuild"]) }
     function doctor() { runMain("doctor", sh(["--doctor"])) }
@@ -295,7 +301,7 @@ Singleton {
         depsRunning = true
         depsResult = ""
         depsLog = ""
-        depsProc.command = ["sh", "-c", root.polkitPrelude + "LICKINTOSH_ROOT_CMD=pkexec fish \"$1\" --cli -y --deps-only 2>&1; echo \"[exit $?]\"", "sh", script]
+        depsProc.command = ["setsid", "sh", "-c", root.polkitPrelude + "LICKINTOSH_ROOT_CMD=pkexec fish \"$1\" --cli -y --deps-only 2>&1; echo \"[exit $?]\"", "sh", script]
         depsProc.running = true
     }
 

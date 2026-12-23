@@ -21,6 +21,12 @@ FloatingWindow {
     minimumSize: Qt.size(860, 560)
     color: "transparent"
 
+    function closeInstaller() {
+        InstallerState.stopRunning()
+        Qt.quit()
+    }
+    onVisibleChanged: if (!visible) closeInstaller()
+
     Connections {
         target: Quickshell
         function onReloadCompleted() { Quickshell.watchFiles = false }
@@ -197,7 +203,7 @@ FloatingWindow {
                                     cursorShape: Qt.PointingHandCursor
                                     onEntered: _trafficLights._hovered = true
                                     onExited:  _trafficLights._hovered = false
-                                    onClicked: Qt.quit()
+                                    onClicked: root.closeInstaller()
                                 }
                             }
 

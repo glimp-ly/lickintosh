@@ -39,12 +39,6 @@ ContentPage {
             checked: InstallerState.optHyprpm
             onToggled: v => InstallerState.optHyprpm = v
         }
-        ConfigSwitch {
-            text: I18n.tr("Extra : hyprbars")
-            description: I18n.tr("Barres de titre avec les boutons fermer, réduire et agrandir façon macOS.")
-            checked: InstallerState.optHyprbars
-            onToggled: v => InstallerState.optHyprbars = v
-        }
     }
 
     CFText {
