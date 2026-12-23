@@ -160,13 +160,14 @@ Rectangle {
                                              ? Math.max(_leftClamp, Math.min(root.width / 2, _rightClamp))
                                              : (root.notchZoneLeft + root.notchZoneRight) / 2
         x: notchCenterX - width / 2
-        y: (root.themeHeight - 30) / 2
+        y: (root.themeHeight - 30) / 2 + (root.notchExpanded ? 0 : 3)
         width:  root.notchTargetWidth
         height: root.notchTargetHeight
         radius: root.notchTargetRadius
         color:  "#0A0A0A"
         clip:   true
 
+        Behavior on y      { NumberAnimation { duration: ShellMotion.spatial(); easing.type: Easing.BezierSpline; easing.bezierCurve: ShellMotion.spatialCurve } }
         Behavior on width  { NumberAnimation { duration: ShellMotion.spatial(); easing.type: Easing.BezierSpline; easing.bezierCurve: ShellMotion.spatialCurve } }
         Behavior on height { NumberAnimation { duration: ShellMotion.spatial(); easing.type: Easing.BezierSpline; easing.bezierCurve: ShellMotion.spatialCurve } }
         Behavior on radius { NumberAnimation { duration: ShellMotion.spatial(); easing.type: Easing.BezierSpline; easing.bezierCurve: ShellMotion.spatialCurve } }
