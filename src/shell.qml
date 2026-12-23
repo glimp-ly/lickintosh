@@ -305,6 +305,7 @@ ShellRoot {
 
     Component.onCompleted: {
         void BatteryHistoryState.rawEntries
+        void ResourcesState.cpuPercent
         appRoot.decideStartup()
     }
 

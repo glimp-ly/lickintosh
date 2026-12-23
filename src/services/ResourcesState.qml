@@ -37,6 +37,11 @@ Singleton {
     property var topMemory: []
     property int topMemoryWatchers: 0
 
+    onTopMemoryWatchersChanged: {
+        if (root.topMemoryWatchers > 0 && root.topMemory.length === 0 && !GameMode.enabled && !GlassTracker.sessionLocked && !_topProc.running)
+            _topProc.running = true
+    }
+
     function _pushHistory(list, value) {
         var next = list.concat([value])
         return next.length > 40 ? next.slice(next.length - 40) : next
@@ -188,7 +193,8 @@ Singleton {
         triggeredOnStart: true
         onTriggered: {
             if (!_sampleProc.running) _sampleProc.running = true
-            root.batteryHistory = root._pushHistory(root.batteryHistory, NotchState.batteryPercent)
+            if (NotchState.batteryReady)
+                root.batteryHistory = root._pushHistory(root.batteryHistory, NotchState.batteryPercent)
             if (root.topMemoryWatchers > 0 && !_topProc.running) _topProc.running = true
         }
     }
