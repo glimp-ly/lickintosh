@@ -107,7 +107,7 @@ BoxGlass {
                     anchors.centerIn: parent
                     size: 32
                     visible: root.notification !== null
-                    icon:    root.notification !== null ? root.notification.appIcon : ""
+                    icon:    root.notification !== null ? (root.notification.appIcon || root.notification.image || "") : ""
                     appName: root.notification !== null ? root.notification.appName : ""
                 }
             }

@@ -171,7 +171,7 @@ Scope {
                                             id: _popupIcon
                                             anchors.centerIn: parent
                                             size: 32
-                                            icon:    wrap.myNotif.appIcon
+                                            icon:    wrap.myNotif.appIcon || wrap.myNotif.image || ""
                                             appName: wrap.myNotif.appName
                                         }
                                     }

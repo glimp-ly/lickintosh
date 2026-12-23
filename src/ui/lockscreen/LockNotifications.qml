@@ -131,7 +131,7 @@ Item {
                         id: notifIcon
                         anchors.fill: parent
                         size: 34
-                        icon: card.valid ? (card.modelData.appIcon || "") : ""
+                        icon: card.valid ? (card.modelData.appIcon || card.modelData.image || "") : ""
                         appName: card.appName
                     }
 
