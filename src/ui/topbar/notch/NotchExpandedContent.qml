@@ -7,7 +7,7 @@ import qs.ui.topbar.notch.activities
 Item {
     id: root
 
-    readonly property bool isDashboard: !NotchState.hasUrgentActivity
+    readonly property bool isDashboard: NotchState.forceDashboard || !NotchState.hasUrgentActivity
     readonly property string kind: root.isDashboard ? "none" : NotchState.primaryKind
 
     ColumnLayout {

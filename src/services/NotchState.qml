@@ -14,6 +14,7 @@ Singleton {
     property real topbarZoneWidth: 220
 
     property string visualState: "idle"
+    property bool forceDashboard: false
 
     readonly property bool hovered:  root.visualState !== "idle"
     readonly property bool expanded: root.visualState === "expanded"
@@ -28,10 +29,26 @@ Singleton {
     }
 
     function toggleExpanded() {
-        root.visualState = root.expanded ? (root._urgent.length > 0 ? "peek" : "idle") : "expanded"
+        if (root.expanded) {
+            root.forceDashboard = false
+            root.visualState = root._urgent.length > 0 ? "peek" : "idle"
+        } else {
+            root.visualState = "expanded"
+        }
+    }
+
+    function toggleDashboard() {
+        if (root.expanded && (root.forceDashboard || !root.hasUrgentActivity)) {
+            root.forceDashboard = false
+            root.close()
+        } else {
+            root.forceDashboard = true
+            root.visualState = "expanded"
+        }
     }
 
     function close() {
+        root.forceDashboard = false
         root.visualState = root._urgent.length > 0 ? "peek" : "idle"
     }
 

@@ -932,5 +932,6 @@
  "Compiler avec hyprpm": "Build with hyprpm",
  "Compiler en local": "Build locally",
  "Compiler le plugin avec hyprpm": "Build the plugin with hyprpm",
- "Recompilation automatique après une mise à jour de Hyprland. Désactivé : compilation locale. En cas d'échec, la compilation locale prend le relais.": "Rebuilt automatically after a Hyprland update. Off: local build. If it fails, the local build takes over."
+ "Recompilation automatique après une mise à jour de Hyprland. Désactivé : compilation locale. En cas d'échec, la compilation locale prend le relais.": "Rebuilt automatically after a Hyprland update. Off: local build. If it fails, the local build takes over.",
+ "Microphone": "Microphone"
 }

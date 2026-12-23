@@ -122,17 +122,20 @@ Rectangle {
     readonly property bool notchIdle:      NotchState.visualState === "idle"
     readonly property bool notchPeek:      NotchState.visualState === "peek"
     readonly property bool notchExpanded:  NotchState.expanded
-    readonly property bool notchDashboard: root.notchExpanded && !NotchState.hasUrgentActivity
+    readonly property bool notchDashboard: root.notchExpanded && (NotchState.forceDashboard || !NotchState.hasUrgentActivity)
 
+    readonly property real _maxCollapsedWidth: Math.max(96, root.notchZoneRight - root.notchZoneLeft - 16)
+    readonly property real _pillContentWidth: (notchPillLoader.item && notchPillLoader.item.implicitWidth > 0)
+                                              ? (notchPillLoader.item.implicitWidth + 8)
+                                              : 120
     readonly property real notchTargetWidth: root.notchDashboard ? Math.min(1200, root.width - 2 * root.themeMargin)
                                             : root.notchExpanded   ? 440
-                                            : root.notchPeek       ? Math.min(260, root.notchZoneRight - root.notchZoneLeft - 24)
-                                            : NotchState.primaryKind === "media" ? 156
-                                                                    : 130
+                                            : root.notchPeek       ? Math.min(260, root._maxCollapsedWidth)
+                                            : Math.min(root._maxCollapsedWidth, Math.max(96, root._pillContentWidth))
     readonly property real notchTargetHeight: root.notchDashboard ? 270
                                              : root.notchExpanded   ? 300
                                              : root.notchPeek       ? 40
-                                                                     : 26
+                                                                     : 30
 
     property real expandedWidth: 1200
     property real expandedHeight: 270
@@ -142,16 +145,22 @@ Rectangle {
 
     readonly property real notchTargetRadius: root.notchExpanded ? 26
                                              : root.notchPeek     ? 20
-                                                                   : 13
+                                                                   : 15
 
     Rectangle {
         id: notchPill
         visible: root.notchEnabled
-        readonly property real _safeHalfWidth: 65
-        readonly property real notchCenterX: Math.max(root.notchZoneLeft + _safeHalfWidth,
-                                                        Math.min(root.width / 2, root.notchZoneRight - _safeHalfWidth))
+        readonly property real _leftClamp:  root.notchExpanded
+                                            ? (notchPill.width / 2 + root.themeMargin)
+                                            : (root.notchZoneLeft + notchPill.width / 2 + 4)
+        readonly property real _rightClamp: root.notchExpanded
+                                            ? (root.width - notchPill.width / 2 - root.themeMargin)
+                                            : (root.notchZoneRight - notchPill.width / 2 - 4)
+        readonly property real notchCenterX: _leftClamp <= _rightClamp
+                                             ? Math.max(_leftClamp, Math.min(root.width / 2, _rightClamp))
+                                             : (root.notchZoneLeft + root.notchZoneRight) / 2
         x: notchCenterX - width / 2
-        y: (root.themeHeight - 26) / 2
+        y: (root.themeHeight - 30) / 2
         width:  root.notchTargetWidth
         height: root.notchTargetHeight
         radius: root.notchTargetRadius
@@ -163,13 +172,17 @@ Rectangle {
         Behavior on radius { NumberAnimation { duration: ShellMotion.spatial(); easing.type: Easing.BezierSpline; easing.bezierCurve: ShellMotion.spatialCurve } }
 
         FadeLoader {
+            id: notchPillLoader
             anchors.fill: parent
             anchors.margins: 4
             shouldBeActive: !root.notchExpanded
             fadeDuration: ShellMotion.effects()
             fadeCurve: ShellMotion.effectsCurve
             enterDelay: ShellMotion.spatial(0.4)
-            sourceComponent: NotchPill { peek: root.notchPeek }
+            sourceComponent: NotchPill {
+                peek: root.notchPeek
+                monitorName: root.hostWindow && root.hostWindow.screen ? root.hostWindow.screen.name : ""
+            }
         }
 
         FadeLoader {
@@ -183,16 +196,6 @@ Rectangle {
             fadeCurve: ShellMotion.effectsCurve
             enterDelay: ShellMotion.spatial(0.3)
             sourceComponent: NotchExpandedContent {}
-        }
-
-        MouseArea {
-            anchors.fill: parent
-            enabled: !root.notchExpanded
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onEntered: NotchState.setHovered(true)
-            onExited:  NotchState.setHovered(false)
-            onClicked: NotchState.toggleExpanded()
         }
     }
 

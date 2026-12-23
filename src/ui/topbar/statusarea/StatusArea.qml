@@ -6,6 +6,7 @@ import Quickshell
 import qs.services
 import qs.ui.topbar.statusarea.systemtray
 import qs.ui.topbar.statusarea.volume
+import qs.ui.topbar.statusarea.microphone
 import qs.ui.topbar.statusarea.battery
 import qs.ui.topbar.statusarea.bluetooth
 import qs.ui.topbar.statusarea.wifi
@@ -63,6 +64,12 @@ RowLayout {
             id: volumeIcon
             Layout.alignment: Qt.AlignVCenter
             onToggleVolume: (x) => root.toggleVolume(x)
+        }
+
+        Microphone {
+            id: micIcon
+            Layout.alignment: Qt.AlignVCenter
+            visible: ShellConfig.options.topbar.showMicrophone
         }
 
         Battery {

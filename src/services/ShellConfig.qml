@@ -90,6 +90,7 @@ Singleton {
                 property bool batteryTextVisible:  true
                 property bool batteryIconVisible:  true
 
+                property bool showMicrophone: true
                 property bool showBluetooth:  true
                 property bool showWifi:       true
                 property bool showSystemTray: true

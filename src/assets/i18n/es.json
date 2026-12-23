@@ -1216,5 +1216,6 @@
  "Host": "Host",
  "IA": "IA",
  "ddd d MMM": "ddd d MMM",
- "dddd d MMMM": "dddd d 'de' MMMM"
+ "dddd d MMMM": "dddd d 'de' MMMM",
+ "Microphone": "Micrófono"
 }

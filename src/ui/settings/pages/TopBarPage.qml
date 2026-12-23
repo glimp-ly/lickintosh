@@ -68,6 +68,12 @@ ContentPage {
         title: I18n.tr("Éléments affichés")
 
         ConfigSwitch {
+            text: I18n.tr("Microphone")
+            checked: ShellConfig.options.topbar.showMicrophone
+            onToggled: function(v) { ShellConfig.options.topbar.showMicrophone = v }
+        }
+
+        ConfigSwitch {
             text: I18n.tr("Bluetooth")
             checked: ShellConfig.options.topbar.showBluetooth
             onToggled: function(v) { ShellConfig.options.topbar.showBluetooth = v }
