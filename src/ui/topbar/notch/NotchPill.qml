@@ -171,7 +171,7 @@ Item {
                     anchors.fill: parent
                     anchors.margins: -3
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: MprisState.togglePlaying()
+                    onClicked: NotchState.toggleDashboard()
                 }
             }
         }
