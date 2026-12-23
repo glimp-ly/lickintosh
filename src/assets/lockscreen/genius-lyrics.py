@@ -133,7 +133,7 @@ def fetch_genius_lyrics(artist, title, cache_dir):
             with open(cache_file, "w", encoding="utf-8") as f:
                 json.dump(result, f, ensure_ascii=False)
             return result
-    except Exception as e:
+    except Exception:
         pass
 
     return None

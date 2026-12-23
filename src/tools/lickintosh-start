@@ -75,22 +75,22 @@ if [ -z "${QS_ICON_THEME:-}" ]; then
     done
 fi
 # Module QML optionnel Lickintosh.Blur (scène du compositeur via le plugin Hyprland, voir plugin/qml)
-for blur_dir in "$HOME/.local/lib/lickintosh/qml"; do
-    if [ -d "$blur_dir/Lickintosh/Blur" ]; then
-        export QML_IMPORT_PATH="$blur_dir${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"
-        break
-    fi
-done
+blur_dir="$HOME/.local/lib/lickintosh/qml"
+if [ -d "$blur_dir/Lickintosh/Blur" ]; then
+    export QML_IMPORT_PATH="$blur_dir${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"
+fi
 export QT_LOGGING_RULES="${QT_LOGGING_RULES:-qt.multimedia.ffmpeg*=false}"
 export QT_FFMPEG_DECODING_HW_DEVICE_TYPES="${QT_FFMPEG_DECODING_HW_DEVICE_TYPES:-vaapi,cuda}"
 
 if [ -f "$AUTO" ]; then
     set -a
+    # shellcheck source=/dev/null
     . "$AUTO"
     set +a
 fi
 if [ -f "$CONF/lickintosh/env" ]; then
     set -a
+    # shellcheck source=/dev/null
     . "$CONF/lickintosh/env"
     set +a
 fi
@@ -149,9 +149,15 @@ while :; do
             sleep 10
             if kill -0 "$pid" 2>/dev/null; then
                 auto_tmp=$(mktemp "$STATE/.auto-env.XXXXXX") && {
-                    for kv in $keep; do
-                        printf '%s\n' "$kv"
-                    done > "$auto_tmp" && mv -f "$auto_tmp" "$AUTO" || rm -f "$auto_tmp"
+                    if {
+                        for kv in $keep; do
+                            printf '%s\n' "$kv"
+                        done
+                    } > "$auto_tmp"; then
+                        mv -f "$auto_tmp" "$AUTO"
+                    else
+                        rm -f "$auto_tmp"
+                    fi
                 }
                 log "remembered:$keep"
             fi

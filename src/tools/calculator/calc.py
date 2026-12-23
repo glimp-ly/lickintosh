@@ -235,9 +235,9 @@ def _pow(a, b):
     try:
         res = a ** b
     except ZeroDivisionError:
-        raise CalcError(t("division by zero"))
+        raise CalcError(t("division by zero")) from None
     except (OverflowError, ValueError):
-        raise CalcError(t("result too large"))
+        raise CalcError(t("result too large")) from None
     if isinstance(res, complex):
         raise CalcError(t("unsupported value"))
     return res
@@ -251,7 +251,7 @@ def _div(a, b):
     try:
         return a / b
     except OverflowError:
-        raise CalcError(t("result too large"))
+        raise CalcError(t("result too large")) from None
 
 
 def _floordiv(a, b):
@@ -376,7 +376,7 @@ def evaluate(node):
         except CalcError:
             raise
         except (OverflowError, ValueError, TypeError, ZeroDivisionError) as exc:
-            raise CalcError(str(exc))
+            raise CalcError(str(exc)) from exc
         if isinstance(res, complex):
             raise CalcError(t("unsupported value"))
         return res
@@ -389,7 +389,7 @@ def evaluate(node):
         except CalcError:
             raise
         except (OverflowError, ValueError, TypeError) as exc:
-            raise CalcError(str(exc))
+            raise CalcError(str(exc)) from exc
     if isinstance(node, ast.Name):
         if node.id in ("ans", "_"):
             return state.ans
@@ -409,7 +409,7 @@ def evaluate(node):
         except CalcError:
             raise
         except (TypeError, ValueError, OverflowError, ZeroDivisionError) as exc:
-            raise CalcError(str(exc))
+            raise CalcError(str(exc)) from exc
     raise CalcError(t("unsupported expression"))
 
 
@@ -616,7 +616,7 @@ def compute(line):
     try:
         tree = ast.parse(prepare(line.strip()), mode="eval")
     except SyntaxError:
-        raise CalcError(t("syntax error"))
+        raise CalcError(t("syntax error")) from None
     return name, evaluate(tree)
 
 

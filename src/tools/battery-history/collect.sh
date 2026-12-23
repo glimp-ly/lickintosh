@@ -35,15 +35,18 @@ TIMESTAMP="$(date +%s)"
 
 if [ ! -s "$HISTORY_FILE" ]; then
     echo "$HEADER" > "$HISTORY_FILE"
-elif ! head -1 "$HISTORY_FILE" | grep -q "screen_on"; then
-    TMP_MIGRATE="$(mktemp "$HISTORY_DIR/.battery-history.XXXXXX")"
-    trap 'rm -f "$TMP_MIGRATE"' EXIT
-    {
-        echo "$HEADER"
-        tail -n +2 "$HISTORY_FILE" | awk -F',' 'BEGIN{OFS=","} {print $1,$2,$3,1}'
-    } > "$TMP_MIGRATE"
-    mv -f "$TMP_MIGRATE" "$HISTORY_FILE"
-    trap - EXIT
+else
+    IFS= read -r first_line < "$HISTORY_FILE" || first_line=""
+    if [[ "$first_line" != *screen_on* ]]; then
+        TMP_MIGRATE="$(mktemp "$HISTORY_DIR/.battery-history.XXXXXX")"
+        trap 'rm -f "$TMP_MIGRATE"' EXIT
+        {
+            echo "$HEADER"
+            tail -n +2 "$HISTORY_FILE" | awk -F',' 'BEGIN{OFS=","} {print $1,$2,$3,1}'
+        } > "$TMP_MIGRATE"
+        mv -f "$TMP_MIGRATE" "$HISTORY_FILE"
+        trap - EXIT
+    fi
 fi
 
 echo "${TIMESTAMP},${PERCENT},${STATE:-unknown},${SCREEN_ON}" >> "$HISTORY_FILE"

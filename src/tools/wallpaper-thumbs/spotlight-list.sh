@@ -5,6 +5,7 @@ dir="$1"
 cache="$2"
 mode="${3:-}"
 
+# shellcheck disable=SC2088
 case "$dir" in
     "~") dir="$HOME" ;;
     "~/"*) dir="$HOME/${dir#\~/}" ;;

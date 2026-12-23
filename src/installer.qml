@@ -232,7 +232,7 @@ FloatingWindow {
 
                                 CFVI {
                                     anchors.centerIn: parent
-                                    icon: "maximize.svg"
+                                    icon: "notch/maximize.svg"
                                     size: 7
                                     visible: _trafficLights._hovered
                                     color: "#80006B0E"
