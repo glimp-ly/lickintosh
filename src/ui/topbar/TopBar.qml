@@ -160,7 +160,7 @@ Rectangle {
                                              ? Math.max(_leftClamp, Math.min(root.width / 2, _rightClamp))
                                              : (root.notchZoneLeft + root.notchZoneRight) / 2
         x: notchCenterX - width / 2
-        y: (root.themeHeight - 30) / 2 + (root.notchExpanded ? 0 : 3)
+        y: (root.themeHeight - 30) / 2 + (root.notchExpanded ? 0 : 2)
         width:  root.notchTargetWidth
         height: root.notchTargetHeight
         radius: root.notchTargetRadius
