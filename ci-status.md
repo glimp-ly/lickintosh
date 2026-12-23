@@ -1,9 +1,9 @@
 # CI Status
 
-Commit: e2e23ce17b2662ba1174c568e1c1c337f3737466
+Commit: e727d2178c4b3c92adc2be4a6ac62a238cdac499
 Branche: dev
-Date: 2026-12-23 18:20:18 UTC
-Run: https://github.com/glimp-ly/lickintosh/actions/runs/51405110298
+Date: 2026-12-23 22:04:24 UTC
+Run: https://github.com/glimp-ly/lickintosh/actions/runs/51448775928
 
 | Etape | Resultat |
 |---|---|
@@ -23,21 +23,21 @@ Run: https://github.com/glimp-ly/lickintosh/actions/runs/51405110298
 ## Log complet - Syntaxe Fish
 ```
 Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [144 B]
-Hit:2 http://azure.archive.ubuntu.com/ubuntu resolute InRelease
 Get:6 https://packages.microsoft.com/ubuntu/26.04/prod resolute InRelease [3964 B]
+Get:7 https://packages.microsoft.com/ubuntu/26.04/prod resolute/main arm64 Packages [233 kB]
+Hit:2 http://azure.archive.ubuntu.com/ubuntu resolute InRelease
+Get:8 https://packages.microsoft.com/ubuntu/26.04/prod resolute/main amd64 Packages [247 kB]
 Get:3 http://azure.archive.ubuntu.com/ubuntu resolute-updates InRelease [137 kB]
 Get:4 http://azure.archive.ubuntu.com/ubuntu resolute-backports InRelease [137 kB]
 Get:5 http://azure.archive.ubuntu.com/ubuntu resolute-security InRelease [137 kB]
-Get:7 https://packages.microsoft.com/ubuntu/26.04/prod resolute/main amd64 Packages [247 kB]
-Get:8 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 Packages [1091 kB]
-Get:9 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main Translation-en [238 kB]
-Get:16 https://packages.microsoft.com/ubuntu/26.04/prod resolute/main arm64 Packages [233 kB]
-Get:10 http://azure.archive.ubuntu.com/ubuntu resolute-updates/universe amd64v3 Packages [818 kB]
-Get:11 http://azure.archive.ubuntu.com/ubuntu resolute-updates/universe Translation-en [186 kB]
-Get:12 http://azure.archive.ubuntu.com/ubuntu resolute-updates/restricted amd64v3 Packages [790 kB]
-Get:13 http://azure.archive.ubuntu.com/ubuntu resolute-updates/restricted Translation-en [167 kB]
-Get:14 http://azure.archive.ubuntu.com/ubuntu resolute-updates/multiverse amd64v3 Packages [34.5 kB]
-Get:15 http://azure.archive.ubuntu.com/ubuntu resolute-updates/multiverse Translation-en [6780 B]
+Get:9 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 Packages [1091 kB]
+Get:10 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main Translation-en [238 kB]
+Get:11 http://azure.archive.ubuntu.com/ubuntu resolute-updates/universe amd64v3 Packages [818 kB]
+Get:12 http://azure.archive.ubuntu.com/ubuntu resolute-updates/universe Translation-en [186 kB]
+Get:13 http://azure.archive.ubuntu.com/ubuntu resolute-updates/restricted amd64v3 Packages [790 kB]
+Get:14 http://azure.archive.ubuntu.com/ubuntu resolute-updates/restricted Translation-en [167 kB]
+Get:15 http://azure.archive.ubuntu.com/ubuntu resolute-updates/multiverse amd64v3 Packages [34.5 kB]
+Get:16 http://azure.archive.ubuntu.com/ubuntu resolute-updates/multiverse Translation-en [6780 B]
 Get:17 http://azure.archive.ubuntu.com/ubuntu resolute-security/main amd64v3 Packages [864 kB]
 Get:18 http://azure.archive.ubuntu.com/ubuntu resolute-security/main Translation-en [189 kB]
 Get:19 http://azure.archive.ubuntu.com/ubuntu resolute-security/universe amd64v3 Packages [628 kB]
@@ -45,7 +45,7 @@ Get:20 http://azure.archive.ubuntu.com/ubuntu resolute-security/universe Transla
 Get:21 http://azure.archive.ubuntu.com/ubuntu resolute-security/restricted Translation-en [144 kB]
 Get:22 http://azure.archive.ubuntu.com/ubuntu resolute-security/multiverse amd64v3 Packages [44.6 kB]
 Get:23 http://azure.archive.ubuntu.com/ubuntu resolute-security/multiverse Translation-en [8320 B]
-Fetched 6231 kB in 0s (15.5 MB/s)
+Fetched 6231 kB in 0s (15.7 MB/s)
 Reading package lists...
 Reading package lists...
 Building dependency tree...
@@ -64,7 +64,7 @@ Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [144 B]
 Get:2 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 fish-common all 4.2.1-3.2 [1784 kB]
 Get:3 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 fish amd64 4.2.1-3.2 [6374 kB]
 Get:4 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 xsel amd64 1.2.1-1build1 [20.7 kB]
-Fetched 8179 kB in 0s (42.1 MB/s)
+Fetched 8179 kB in 6s (1288 kB/s)
 Selecting previously unselected package fish-common.
 (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 214874 files and directories currently installed.)
 Preparing to unpack .../fish-common_4.2.1-3.2_all.deb ...
