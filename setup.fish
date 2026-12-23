@@ -232,6 +232,18 @@ function hpm
     env PATH=$hpm_path hyprpm $argv
 end
 
+function hpm_source
+    set -g hpm_url (git -C $repo_active remote get-url origin 2>/dev/null)
+    set -g hpm_branch (git -C $repo_active rev-parse --abbrev-ref HEAD 2>/dev/null)
+    set -l cfg_channel (jq -r '.updates.channel // empty' ~/.config/lickintosh/shell-config.json 2>/dev/null)
+    test -n "$cfg_channel"; and set hpm_branch $cfg_channel
+    set hpm_url (string replace -r '^git@github\.com:' 'https://github.com/' -- $hpm_url)
+    test -d $repo_active/.git; and set hpm_url (path resolve $repo_active)
+    if git -C $repo_active rev-parse --verify -q origin/$hpm_branch >/dev/null 2>&1
+        set hpm_branch origin/$hpm_branch
+    end
+end
+
 function run_logged_lines
     tr '\r' '\n' <$argv[1] 2>/dev/null | sed 's/\x1b\[[0-9;?]*[A-Za-z]//g' | string match -v -r '^\s*$'
 end
@@ -975,8 +987,6 @@ end
 
 function run_uninstall
     say "Desinstallation de Lickintosh"
-    set -l had_bars 0
-    test -f ~/.local/share/lickintosh/extras/hyprbars; and set had_bars 1
     if test -e $qs_dst; and test (realpath $src) = (realpath $qs_dst)
         msg "    le depot est le dossier du shell ($qs_dst) : desinstallation refusee pour ne pas supprimer le depot." >&2
         return 1
@@ -1032,11 +1042,21 @@ function run_uninstall
     if command -q hyprpm
         hpm_prepare
         yes | hpm remove lickintosh >/dev/null 2>&1
-        test $had_bars -eq 1; and hpm disable hyprbars >/dev/null 2>&1
     end
     msg "    fichiers du shell retires"
     command -q fc-cache; and fc-cache -f
     for f in $hypr_rel
+        if test $f = hyprland.lua
+            if grep -q -- '-- lickintosh$' $hypr_dst/$f
+                sed -i '/-- lickintosh$/d' $hypr_dst/$f
+                msg "    $hypr_dst/$f : lignes Lickintosh retirees"
+                continue
+            end
+            if test (count (baks_of $hypr_dst/$f)) -eq 0; and not cmp -s $hypr_src/$f $hypr_dst/$f
+                msg "    conserve : $hypr_dst/$f"
+                continue
+            end
+        end
         restore_or_remove $hypr_dst/$f
     end
     for d in (find $hypr_dst -mindepth 1 -type d -empty 2>/dev/null | sort -r)
@@ -1541,7 +1561,26 @@ say "Configuration Hyprland ($hypr_dst)"
 set -l hypr_src $src/assets/config/hypr
 set -l hypr_files (find $hypr_src -type f 2>/dev/null | sort)
 if set -q _flag_no_hypr
-    msg "    configuration Hyprland conservee (--no-hypr), etape ignoree"
+    msg "    configuration Hyprland conservee (--no-hypr)"
+    set -l user_cfg $hypr_dst/hyprland.lua
+    if test $dev_mode -eq 1
+    else if not test -f $user_cfg
+        set -a warnings "plugins : $user_cfg absent (configuration non Lua ?), ils ne seront pas charges automatiquement"
+    else
+        mkdir -p $hypr_dst/hyprlua
+        for name in plugins extras
+            set -l dst $hypr_dst/hyprlua/$name.lua
+            if not cmp -s $hypr_src/hyprlua/$name.lua $dst
+                backup $dst
+                cp -f $hypr_src/hyprlua/$name.lua $dst
+            end
+            if not grep -qE "^[^-]*require.*hyprlua[./]$name" $user_cfg
+                backup $user_cfg
+                printf '\nrequire("hyprlua/%s") -- lickintosh\n' $name >>$user_cfg
+                msg "    $user_cfg : chargement de hyprlua/$name.lua ajoute"
+            end
+        end
+    end
 else if test (count $hypr_files) -eq 0
     msg "    assets/config/hypr est absent, etape ignoree"
 else
@@ -1612,15 +1651,7 @@ else
     msg "    a refaire apres une mise a jour de Hyprland : le plugin est lie a sa version"
     set -l plug_ok 0
     set -l hpm_ok 0
-    set -l hpm_url (git -C $repo_active remote get-url origin 2>/dev/null)
-    set -l hpm_branch (git -C $repo_active rev-parse --abbrev-ref HEAD 2>/dev/null)
-    set -l cfg_channel (jq -r '.updates.channel // empty' ~/.config/lickintosh/shell-config.json 2>/dev/null)
-    test -n "$cfg_channel"; and set hpm_branch $cfg_channel
-    set hpm_url (string replace -r '^git@github\.com:' 'https://github.com/' -- $hpm_url)
-    test -d $repo_active/.git; and set hpm_url (path resolve $repo_active)
-    if git -C $repo_active rev-parse --verify -q origin/$hpm_branch >/dev/null 2>&1
-        set hpm_branch origin/$hpm_branch
-    end
+    hpm_source
     rm -f $plug_root/hyprpm-managed
     set -l use_hpm 1
     if set -q _flag_plugin_local; or test $dev_mode -eq 1
@@ -1688,7 +1719,7 @@ mkdir -p $extras_dir
 if test $dev_mode -eq 1
     msg "    version de test : extras de la version stable inchanges"
 else if set -q _flag_no_hyprbars
-    test -f $extras_dir/hyprbars; and env PATH="$HOME/.local/share/lickintosh/hyprpm-bin:"(string join : $PATH) hyprpm disable hyprbars >/dev/null 2>&1
+    test -f $extras_dir/hyprbars; and env PATH="$HOME/.local/share/lickintosh/hyprpm-bin:"(string join : $PATH) hyprpm disable lickintosh_bars >/dev/null 2>&1
     rm -f $extras_dir/hyprbars
     touch $extras_dir/hyprbars.refuse
     msg "    hyprbars non installe"
@@ -1710,15 +1741,25 @@ if test $want_bars -eq 1
     else
         hpm_prepare
         run_logged "hyprpm update" timeout 1800 env PATH=$hpm_path sh -c 'yes | hyprpm -v update'
-        if not hpm list 2>/dev/null | string match -q '*hyprbars*'
-            run_logged "hyprpm add hyprland-plugins" timeout 900 env PATH=$hpm_path GIT_TERMINAL_PROMPT=0 sh -c 'yes | hyprpm -v add https://github.com/hyprwm/hyprland-plugins'
+        if not hpm list 2>/dev/null | string match -q '*lickintosh_bars*'
+            hpm_source
+            if not git -C $repo_active cat-file -e $hpm_branch:extra/hyprbars 2>/dev/null
+                set hpm_branch (git -C $repo_active rev-parse --abbrev-ref HEAD 2>/dev/null)
+            end
+            if git -C $repo_active cat-file -e $hpm_branch:extra/hyprbars 2>/dev/null
+                yes | hpm remove lickintosh >/dev/null 2>&1
+                run_logged "hyprpm add" timeout 900 env PATH=$hpm_path GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new" sh -c 'yes | hyprpm -v add "$0" "$1"' $hpm_url $hpm_branch
+                hpm enable lickintosh_blur >/dev/null 2>&1
+            else
+                set -a warnings "hyprbars : extra/hyprbars absent de la branche $hpm_branch"
+            end
         end
-        if hpm enable hyprbars >/dev/null 2>&1
+        test -f $extras_dir/hyprbars; and hpm disable hyprbars >/dev/null 2>&1
+        if hpm enable lickintosh_bars >/dev/null 2>&1
             rm -f $extras_dir/hyprbars.refuse
             touch $extras_dir/hyprbars
             hpm reload -n >/dev/null 2>&1
             msg "    hyprbars active"
-            set -q _flag_no_hypr; and msg "    configuration Hyprland conservee : ajoute require(\"hyprlua/extras\") pour les boutons"
         else
             set -a warnings "hyprbars : installation echouee (hyprpm)"
         end

@@ -11,3 +11,12 @@ build = [
   "cmake -S plugin -B plugin/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TEST_CLIENT=OFF",
   "cmake --build plugin/build"
 ]
+
+[lickintosh_bars]
+description = "hyprbars figé (barres de titre avec les boutons macOS)"
+authors = ["Hypr Development"]
+output = "extra/hyprbars/build/libhyprbars.so"
+build = [
+  "cmake -S extra/hyprbars -B extra/hyprbars/build -DCMAKE_BUILD_TYPE=Release",
+  "cmake --build extra/hyprbars/build"
+]
