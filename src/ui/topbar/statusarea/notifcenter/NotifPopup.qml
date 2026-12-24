@@ -14,7 +14,7 @@ Scope {
     property var notifServer: null
 
     readonly property int popupWidth:  340
-    readonly property int topOffset:   52
+    readonly property int topOffset:   52 + (ShellConfig.options.topbar.floating ? 6 : 0)
     readonly property int rightMargin: 10
     readonly property int gap:         8
     readonly property int animDur:     280

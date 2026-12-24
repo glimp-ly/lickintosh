@@ -37,6 +37,7 @@ Singleton {
     }
 
     function cycleLayout() {
+        root.releaseAll()
         var i = root.layoutNames.indexOf(root.layoutName)
         ShellConfig.options.osk.layout = root.layoutNames[(i + 1) % root.layoutNames.length]
     }

@@ -64,7 +64,7 @@ Scope {
                 BoxGlass {
                     id: menuContainer
                     x:      Math.min(Math.max(root.xPos - 20, 10), screen.width - width - 10)
-                    y:      36
+                    y:      36 + (ShellConfig.options.topbar.floating ? 6 : 0)
                     width:  320
                     height: loader.item ? loader.item.implicitHeight : 0
                     z:      1

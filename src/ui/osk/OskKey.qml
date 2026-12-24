@@ -7,7 +7,7 @@ Rectangle {
 
     property var keyData
     readonly property string kind: root.keyData.keytype
-    readonly property int keycode: root.keyData.keycode
+    readonly property int keycode: root.keyData.keycode !== undefined ? root.keyData.keycode : -1
     readonly property string shape: root.keyData.shape
     readonly property bool isShift: OskState.shiftKeys.indexOf(root.keycode) !== -1
     readonly property bool isBackspace: root.keyData.label.toLowerCase() === "backspace"
@@ -27,12 +27,14 @@ Rectangle {
     color: root.toggled ? "#0a84ff" : (root.down ? "#40ffffff" : "#24ffffff")
 
     function pressed() {
+        if (root.keycode < 0) return
         root.down = true
         OskState.press(root.keycode)
         if (root.isShift && OskState.shiftMode === 0) OskState.shiftMode = 1
     }
 
     function released() {
+        if (root.keycode < 0) return
         root.down = false
         if (root.kind === "normal") {
             OskState.release(root.keycode)

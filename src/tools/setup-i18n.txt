@@ -258,7 +258,10 @@ F||supprime : ||deleted: ||eliminado: ||END
 F||, famille ||, family ||, familia ||END
 F||est absent||is missing||no existe||END
 F||manque : ||missing: ||falta: ||END
+F||configuration Hyprland conservee (--no-hypr), etape ignoree||Hyprland configuration kept (--no-hypr), step skipped||configuracion de Hyprland conservada (--no-hypr), paso omitido||END
+F||le depot complet est dans ||the full repository is in ||el repositorio completo esta en ||END
 F|| conserve|| kept|| conservado||END
+F||installer.qml||installer.qml||installer.qml||END
 F|| installe|| installed|| instalado||END
 F||curseur ||cursor ||cursor ||END
 F|| retire|| removed|| eliminado||END

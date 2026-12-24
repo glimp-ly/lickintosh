@@ -559,7 +559,7 @@ Scope {
                     }
                     anchors.top: parent.top
                     anchors.right: parent.right
-                    anchors.topMargin: 30
+                    anchors.topMargin: 30 + (ShellConfig.options.topbar.floating ? 6 : 0)
                     anchors.rightMargin: 10
                     transformOrigin: Item.TopRight
                     scale: 0.95 + 0.05 * showProgress

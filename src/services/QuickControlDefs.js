@@ -19,7 +19,7 @@ function defs(tr) {
             state: "nmcli -t -f NAME,TYPE connection show --active | grep -q '^Hotspot:'",
             on: "f=\"$HOME/.config/lickintosh/hotspot.psk\"; mkdir -p \"$(dirname \"$f\")\"; " +
                 "[ -s \"$f\" ] || { tr -dc 'A-Za-z0-9' </dev/urandom | head -c 12 > \"$f\"; chmod 600 \"$f\"; }; " +
-                "ssid=\"$(hostname)\"; psk=\"$(cat \"$f\")\"; " +
+                "ssid=\"$(uname -n 2>/dev/null || cat /etc/hostname 2>/dev/null)\"; ssid=\"${ssid:-Lickintosh}\"; psk=\"$(cat \"$f\")\"; " +
                 "dev=\"$(nmcli -t -f DEVICE,TYPE device | awk -F: '$2==\"wifi\"{print $1; exit}')\"; " +
                 "nmcli connection delete Hotspot >/dev/null 2>&1; " +
                 "if [ -n \"$dev\" ] && nmcli device wifi hotspot ifname \"$dev\" con-name Hotspot ssid \"$ssid\" password \"$psk\" >/dev/null 2>&1; then " +

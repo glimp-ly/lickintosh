@@ -227,16 +227,22 @@ PanelWindow {
                 y: (index < 2 ? win.sel.y : win.sel.y + win.sel.height) - 6
 
                 MouseArea {
+                    property point anchorPt: Qt.point(0, 0)
                     anchors.fill: parent
                     anchors.margins: -6
                     preventStealing: true
                     cursorShape: Qt.PointingHandCursor
+                    onPressed: {
+                        var ox = parent.index % 2 === 0 ? win.sel.x + win.sel.width : win.sel.x
+                        var oy = parent.index < 2 ? win.sel.y + win.sel.height : win.sel.y
+                        anchorPt = Qt.point(ox, oy)
+                    }
                     onPositionChanged: function(m) {
                         if (!pressed) return
                         var p = mapToItem(stage, m.x, m.y)
-                        var ox = parent.index % 2 === 0 ? win.sel.x + win.sel.width : win.sel.x
-                        var oy = parent.index < 2 ? win.sel.y + win.sel.height : win.sel.y
-                        win.sel = win.rectFrom(Qt.point(ox, oy), p)
+                        var cx = Math.max(0, Math.min(stage.width, p.x))
+                        var cy = Math.max(0, Math.min(stage.height, p.y))
+                        win.sel = win.rectFrom(anchorPt, Qt.point(cx, cy))
                     }
                 }
             }

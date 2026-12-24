@@ -3,6 +3,7 @@ import Quickshell.Wayland
 import QtQuick
 import qs.components.glass
 import qs.components
+import qs.services
 
 Scope {
     id: root
@@ -43,7 +44,7 @@ Scope {
                 AppleMenu {
                     id: appleMenu
                     x: 12
-                    y: 36
+                    y: 36 + (ShellConfig.options.topbar.floating ? 6 : 0)
                     z: 1
                     opened: root.opened && panel.entered
                     onCloseRequested: root.closeRequested()

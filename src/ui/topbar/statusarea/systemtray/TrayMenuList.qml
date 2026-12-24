@@ -16,7 +16,9 @@ Item {
     property real flyoutY: 0
     property bool rowHovered: false
     property bool flyoutHovered: false
-    readonly property bool flyoutWanted: root.openEntry !== null && (root.rowHovered || root.flyoutHovered)
+    readonly property bool childHovered: flyout.item && flyout.item.subHovered ? true : false
+    readonly property bool anyHovered: root.rowHovered || root.flyoutHovered || root.childHovered
+    readonly property bool flyoutWanted: root.openEntry !== null && root.anyHovered
 
     implicitHeight: content.implicitHeight + 16
 
@@ -151,9 +153,13 @@ Item {
         sourceComponent: Component {
             Item {
                 id: fly
+                readonly property bool subHovered: sub.item && sub.item.anyHovered ? true : false
                 readonly property real wantedX: root.flyoutLeft ? -width - 4 : root.width + 4
+                readonly property real winH: root.Window.window ? root.Window.window.height : 0
+                readonly property real baseY: root.mapToItem(null, 0, 0).y
+                readonly property real rawY: root.flyoutY - 8
                 x: fly.wantedX
-                y: root.flyoutY - 8
+                y: fly.winH > 0 ? Math.min(fly.rawY, fly.winH - fly.baseY - height - 10) : fly.rawY
                 width: 300
                 height: sub.item ? sub.item.implicitHeight : 0
 

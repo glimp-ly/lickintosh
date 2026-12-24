@@ -184,8 +184,9 @@ set -g managed shell.qml settings.qml installer.qml components services ui tools
 set -g required_tools 'magick|convert:imagemagick' brightnessctl:brightnessctl playerctl:playerctl wl-copy:wl-clipboard grim:grim slurp:slurp hyprpicker:hyprpicker jq:jq curl:curl xdg-open:xdg-utils xdg-user-dir:xdg-user-dirs pw-dump:pipewire wpctl:wireplumber nmcli:networkmanager bluetoothctl:bluez upower:upower powerprofilesctl:power-profiles-daemon 'wpa_supplicant|iwctl:wpa_supplicant' hyprpolkitagent:hyprpolkitagent dconf:dconf qt6ct:qt6ct hyprpm:hyprpm
 
 set -l orig_argv $argv
-argparse skip-deps no-launch no-hypr reinstall doctor uninstall rollback y/yes deps-plan deps-only gui cli plugin-hyprpm plugin-local -- $argv; or exit 1
+argparse skip-deps no-launch no-hypr reinstall doctor uninstall rollback y/yes deps-plan deps-only gui cli plugin-hyprpm plugin-local pkexec -- $argv; or exit 1
 set -q _flag_yes; and set -g assume_yes 1
+set -q _flag_pkexec; and set -gx LICKINTOSH_ROOT_CMD pkexec
 
 if test (id -u) -eq 0
     msg "Ne lance pas setup.fish en root : les fichiers seraient installes pour root. Il demande sudo lui-meme quand il en a besoin." >&2
@@ -304,8 +305,10 @@ function hpm_prepare
     set -l me (id -un)
     set -l grp (id -gn)
     set -l store /var/cache/hyprpm/$me
-    msg "    hyprpm : preparation du dossier d'etat $store"
-    as_root sh -c 'mkdir -p -m 755 /var/cache/hyprpm "$1" "$1/headersRoot" && chown -R "$2" "$1" && chmod -R u+rwX,go+rX "$1"' sh $store $me:$grp
+    if not test -d $store/headersRoot; or test (stat -c %U $store 2>/dev/null) != $me
+        msg "    hyprpm : preparation du dossier d'etat $store"
+        as_root sh -c 'mkdir -p -m 755 /var/cache/hyprpm "$1" "$1/headersRoot" && chown -R "$2" "$1" && chmod -R u+rwX,go+rX "$1"' sh $store $me:$grp
+    end
     mkdir -p ~/.local/share/hyprpm ~/.cache/hyprpm 2>/dev/null
     for d in ~/.local/share/hyprpm ~/.cache/hyprpm ~/.local/state/hyprpm
         test -e $d; and test (stat -c %U $d) != $me; and as_root chown -R $me:$grp $d
@@ -443,6 +446,8 @@ end
 function as_root
     if set -q LICKINTOSH_ROOT_CMD
         $LICKINTOSH_ROOT_CMD $argv
+    else if not isatty stdin; and command -q pkexec; and begin; test -n "$WAYLAND_DISPLAY"; or test -n "$DISPLAY"; end
+        pkexec $argv
     else if command -q sudo
         sudo $argv
     else if command -q doas
@@ -999,10 +1004,10 @@ function run_doctor
                 msg "         $l"
             end
         end
-        if grep -q 'was built against Qt .* but the system has updated' $log
+        if printf '%s\n' $session | grep -q 'was built against Qt .* but the system has updated'
             d_bad "Quickshell a ete compile avec une autre version de Qt que celle du systeme (plantages probables) : reinstalle ou recompile le paquet quickshell"
         end
-        set -l capture_fails (grep -c 'screencopy failure' $log)
+        set -l capture_fails (printf '%s\n' $session | grep -c 'screencopy failure')
         if test "$capture_fails" -gt 20 2>/dev/null
             d_info "$capture_fails echecs de capture d'ecran (screencopy) dans le journal : le verre peut afficher le fond d'ecran seul"
         end
@@ -1696,7 +1701,6 @@ else
     if git -C $repo_active rev-parse --verify -q origin/$hpm_branch >/dev/null 2>&1
         set hpm_branch origin/$hpm_branch
     end
-    rm -f $plug_root/hyprpm-managed
     set -l use_hpm 1
     if set -q _flag_plugin_local
         set use_hpm 0
@@ -1743,7 +1747,10 @@ else
     else
         test $use_hpm -eq 1; and msg "    hyprpm indisponible ou en echec : compilation locale du plugin"
         run_logged "plugin (cmake)" env LICKINTOSH_REPO=$repo_active sh $src/tools/lickintosh-plugin rebuild --no-restart
-        test $status -eq 0; and set plug_ok 1
+        if test $status -eq 0
+            rm -f $plug_root/hyprpm-managed
+            set plug_ok 1
+        end
     end
     if test $plug_ok -eq 1
         set plugin_changed 1

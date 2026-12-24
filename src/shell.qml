@@ -83,12 +83,13 @@ ShellRoot {
             required property var modelData
             property bool _revealed: true
             readonly property int barHeight: 32
+            readonly property int barTopOffset: ShellConfig.options.topbar.floating ? 6 : 0
             screen: modelData
             anchors { top: true; left: true; right: true }
             implicitHeight: 420
             color: "transparent"
             exclusionMode: ExclusionMode.Normal
-            exclusiveZone: ShellConfig.options.menuBar.autoHide ? 0 : barHeight + (ShellConfig.options.topbar.floating ? 6 : 0)
+            exclusiveZone: ShellConfig.options.menuBar.autoHide ? 0 : barHeight + barTopOffset
             WlrLayershell.keyboardFocus: NotchState.expanded ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
             mask: NotchState.visualState === "idle" ? _barMask : _fullMask
@@ -165,7 +166,7 @@ ShellRoot {
                 id: _topBarItem
                 hostWindow:       topBarWindow
                 notifServer:      _globalNotifServer
-                anchors.topMargin: (ShellConfig.options.menuBar.autoHide && !topBarWindow._revealed) ? -topBarWindow.barHeight : 0
+                anchors.topMargin: (ShellConfig.options.menuBar.autoHide && !topBarWindow._revealed) ? -(topBarWindow.barHeight + topBarWindow.barTopOffset) : topBarWindow.barTopOffset
                 Behavior on anchors.topMargin {
                     enabled: ShellConfig.options.menuBar.autoHide
                     NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
