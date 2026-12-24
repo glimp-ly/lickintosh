@@ -1761,6 +1761,7 @@ if test $want_bars -eq 1
         if hpm enable lickintosh_bars >/dev/null 2>&1
             rm -f $extras_dir/hyprbars.refuse
             touch $extras_dir/hyprbars
+            hyprctl plugin unload /var/cache/hyprpm/(id -un)/lickintosh/lickintosh_bars.so >/dev/null 2>&1
             hpm reload -n >/dev/null 2>&1
             msg "    hyprbars active"
         else

@@ -43,7 +43,6 @@ hl.config({
         hyprbars = {
             bar_height = 30,
             bar_color = "rgb(2a2a2c)",
-            bar_color_auto = true,
             bar_blur = true,
             bar_text_font = "SF Pro Text",
             ["col.text"] = "rgb(e6e6e8)",
@@ -60,6 +59,10 @@ hl.config({
         },
     },
 })
+
+if hl.get_config("plugin.hyprbars.bar_color_auto") ~= nil then
+    hl.config({ plugin = { hyprbars = { bar_color_auto = true } } })
+end
 
 local function button(color, icon, action)
     hl.plugin.hyprbars.add_button({ bg_color = color, fg_color = "rgb(4a2a10)", size = 12, icon = icon, action = action })
