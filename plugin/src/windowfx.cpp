@@ -13,12 +13,16 @@
 #include <hyprland/src/render/transformer/TransformerList.hpp>
 #include <hyprland/src/animation/AnimationManager.hpp>
 #include <hyprland/src/event/EventBus.hpp>
+#include <hyprland/src/managers/eventLoop/EventLoopManager.hpp>
+#include <hyprland/src/managers/eventLoop/EventLoopTimer.hpp>
 
 #include <GLES3/gl3.h>
 #include <wayland-server-core.h>
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <cstdlib>
+#include <fstream>
 #include <map>
 #include <memory>
 #include <string>
@@ -63,7 +67,8 @@ static std::map<uint32_t, SMesh>                       g_meshes;
 static std::vector<std::shared_ptr<SFx>>               g_fx;
 static std::vector<wl_resource*>                       g_watchers;
 static wl_global*                                      g_fxGlobal = nullptr;
-static CHyprSignalListener                             g_tickL, g_openL;
+static CHyprSignalListener                             g_tickL, g_openL, g_moveL;
+static SP<CEventLoopTimer>                             g_holdTimer;
 static constexpr int                                   HOLD_MS = 150;
 
 static const char* VPRE = R"(#version 300 es
@@ -94,6 +99,26 @@ uniform vec4 u_params[4];
 vec2 lk_texuv(vec2 uv) { return mix(u_texrect.xy, u_texrect.zw, uv); }
 layout(location = 0) out vec4 fragColor;
 )";
+
+static void sendFinished(const SFx& fx) {
+    if (!fx.res)
+        return;
+    lickintosh_window_fx_v1_send_finished(fx.res);
+    wl_client_flush(wl_resource_get_client(fx.res));
+}
+
+static void trace(const SFx& fx, const char* what) {
+    static const char* dir = std::getenv("XDG_RUNTIME_DIR");
+    if (!dir)
+        return;
+    const auto    w  = fx.window.lock();
+    const auto    ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+    std::ofstream out(std::string(dir) + "/lickintosh-fx.log", std::ios::app);
+    out << ms << ' ' << (w ? std::format("0x{:x}", rc<uintptr_t>(w.get())) : "-") << (fx.reverse ? " reduire " : " ouvrir ") << what;
+    if (w && w->m_workspace)
+        out << " visible=" << w->m_workspace->visible();
+    out << '\n';
+}
 
 static void fail(SFx& fx, uint32_t reason, const std::string& msg) {
     if (fx.res)
@@ -217,8 +242,10 @@ class CFxTransformer : public IWindowTransformer {
 
     SWindowTransformBuffer transform(CRenderContext& ctx, const SWindowTransformBuffer& in, const SWindowTransformContext& context) override {
         auto& fx = *m_fx;
-        if (fx.sent && fx.hidden && onScreen(fx))
+        if (fx.sent && fx.hidden && onScreen(fx) && fx.state != EState::DONE) {
+            trace(fx, "fin: redevenue visible (dessin)");
             fx.state = EState::DONE;
+        }
         if (fx.state == EState::DONE || context.standalone || context.renderingSnapshot || !context.monitor || !in.framebuffer || !in.framebuffer->getTexture())
             return in;
 
@@ -353,16 +380,8 @@ static void tick() {
     for (auto& fx : g_fx) {
         if (fx->state == EState::DONE)
             continue;
-        if (fx->state == EState::RUN && fx->reverse && fx->sent) {
-            if (!onScreen(*fx))
-                fx->hidden = true;
-            else if (fx->hidden || now > fx->deadline) {
-                fx->state = EState::DONE;
-                damage(*fx);
-            } else
-                any = true;
+        if (fx->state == EState::RUN && fx->reverse && fx->sent)
             continue;
-        }
         any = true;
         if (fx->state == EState::HOLD && now > fx->deadline) {
             fx->state = EState::DONE;
@@ -372,17 +391,18 @@ static void tick() {
         if (fx->state == EState::RUN) {
             if (now - fx->t0 >= std::chrono::milliseconds(fx->durationMs)) {
                 if (fx->reverse) {
+                    trace(*fx, "animation terminee");
                     fx->sent     = true;
                     fx->deadline = now + std::chrono::milliseconds(HOLD_MS * 40);
+                    if (g_holdTimer)
+                        g_holdTimer->updateTimeout(std::chrono::milliseconds(HOLD_MS * 40 + 10));
                     damage(*fx);
-                    if (fx->res)
-                        lickintosh_window_fx_v1_send_finished(fx->res);
+                    sendFinished(*fx);
                     continue;
                 }
                 fx->state = EState::DONE;
                 damage(*fx);
-                if (fx->res)
-                    lickintosh_window_fx_v1_send_finished(fx->res);
+                sendFinished(*fx);
                 continue;
             }
         }
@@ -391,6 +411,34 @@ static void tick() {
     std::erase_if(g_fx, [](const auto& f) { return f->state == EState::DONE && !f->res; });
     if (any && Animation::mgr())
         Animation::mgr()->requestTick();
+}
+
+static void expireHeld() {
+    const auto now  = Clock::now();
+    bool       more = false;
+    for (auto& fx : g_fx) {
+        if (fx->state != EState::RUN || !fx->reverse || !fx->sent || fx->hidden)
+            continue;
+        if (now < fx->deadline) {
+            more = true;
+            continue;
+        }
+        trace(*fx, "fin: jamais cachee (delai)");
+        fx->state = EState::DONE;
+        damage(*fx);
+    }
+    if (more && g_holdTimer)
+        g_holdTimer->updateTimeout(std::chrono::seconds(1));
+}
+
+static void onMove(PHLWINDOW w, PHLWORKSPACE ws) {
+    if (!w || !ws || ws->visible())
+        return;
+    for (auto& fx : g_fx)
+        if (fx->state != EState::DONE && fx->reverse && !fx->hidden && fx->window.lock() == w) {
+            fx->hidden = true;
+            trace(*fx, "cachee");
+        }
 }
 
 static std::shared_ptr<SFx> attach(PHLWINDOW w, EState st) {
@@ -415,6 +463,7 @@ static void fxDestroyRes(wl_resource* r) {
     if (p && *p) {
         (*p)->res = nullptr;
         if ((*p)->state != EState::DONE) {
+            trace(**p, "fin: client detruit");
             (*p)->state = EState::DONE;
             damage(**p);
         }
@@ -459,6 +508,7 @@ static void fxStart(wl_client*, wl_resource* r, uint32_t ms, uint32_t reverse) {
     fx.reverse    = reverse;
     fx.t0         = Clock::now();
     fx.state      = fx.programReady ? EState::RUN : EState::DONE;
+    trace(fx, "depart 1.1");
     damage(fx);
     if (Animation::mgr())
         Animation::mgr()->requestTick();
@@ -467,6 +517,7 @@ static void fxStart(wl_client*, wl_resource* r, uint32_t ms, uint32_t reverse) {
 static void fxRelease(wl_client*, wl_resource* r) {
     auto& fx = **fxOf(r);
     if (fx.state != EState::DONE) {
+        trace(fx, "fin: liberee par le client");
         fx.state = EState::DONE;
         damage(fx);
     }
@@ -536,20 +587,31 @@ static void onOpen(PHLWINDOW w) {
     const auto out = m ? m->m_name : std::string();
     const auto bx  = m ? box.x - m->m_position.x : box.x;
     const auto by  = m ? box.y - m->m_position.y : box.y;
-    for (auto* r : g_watchers)
+    for (auto* r : g_watchers) {
         lickintosh_window_fx_manager_v1_send_window_opened(r, adr.c_str(), cls.c_str(), out.c_str(), wl_fixed_from_double(bx), wl_fixed_from_double(by), wl_fixed_from_double(box.w),
                                                            wl_fixed_from_double(box.h));
+        wl_client_flush(wl_resource_get_client(r));
+    }
 }
 
 void windowFxInit() {
     g_fxGlobal = wl_global_create(g_pCompositor->m_wlDisplay, &lickintosh_window_fx_manager_v1_interface, 1, nullptr, bindMgr);
     g_tickL    = Event::bus()->m_events.tick.listen([] { tick(); });
     g_openL    = Event::bus()->m_events.window.open.listen([](PHLWINDOW w) { onOpen(w); });
+    g_moveL    = Event::bus()->m_events.window.moveToWorkspace.listen([](PHLWINDOW w, PHLWORKSPACE ws) { onMove(w, ws); });
+    g_holdTimer = makeShared<CEventLoopTimer>(std::nullopt, [](SP<CEventLoopTimer>, void*) { expireHeld(); }, nullptr);
+    g_pEventLoopManager->addTimer(g_holdTimer);
 }
 
 void windowFxExit() {
     g_tickL.reset();
     g_openL.reset();
+    g_moveL.reset();
+    if (g_holdTimer) {
+        g_holdTimer->cancel();
+        g_pEventLoopManager->removeTimer(g_holdTimer);
+        g_holdTimer.reset();
+    }
     for (auto& f : g_fx) {
         if (f->res)
             lickintosh_window_fx_v1_send_failed(f->res, LICKINTOSH_WINDOW_FX_V1_FAILURE_INVALID, "plugin déchargé");
