@@ -991,6 +991,7 @@ function run_uninstall
         msg "    le depot est le dossier du shell ($qs_dst) : desinstallation refusee pour ne pas supprimer le depot." >&2
         return 1
     end
+    sh $src/assets/config/hypr/hyprlua/app-buttons.sh on >/dev/null 2>&1
     set -l uid (id -u)
     set -l data
     set -a data $qs_dst ~/.config/lickintosh ~/.local/state/lickintosh ~/.cache/lickintosh ~/.local/share/lickintosh ~/.local/lib/lickintosh ~/.config/macos-shell ~/.local/share/quickshell/battery-history.csv ~/.cache/quickshell/wallpaper_thumbs
@@ -1069,7 +1070,7 @@ function run_uninstall
         for i in (seq (count $dk))
             string match -q -- $dv[$i] (dconf read /org/gnome/desktop/interface/$dk[$i]); and dconf reset /org/gnome/desktop/interface/$dk[$i]
         end
-        string match -q -- "'close,minimize,maximize:'" (dconf read /org/gnome/desktop/wm/preferences/button-layout); and dconf reset /org/gnome/desktop/wm/preferences/button-layout
+        contains -- (dconf read /org/gnome/desktop/wm/preferences/button-layout) "'close,minimize,maximize:'" "':'"; and dconf reset /org/gnome/desktop/wm/preferences/button-layout
         msg "    reglages GTK (dconf) reinitialises"
     end
     for f in ~/.config/qt6ct/qt6ct.conf ~/.config/kdeglobals
@@ -1580,6 +1581,7 @@ if set -q _flag_no_hypr
                 msg "    $user_cfg : chargement de hyprlua/$name.lua ajoute"
             end
         end
+        cp -f $hypr_src/hyprlua/app-buttons.sh $hypr_dst/hyprlua/app-buttons.sh
     end
 else if test (count $hypr_files) -eq 0
     msg "    assets/config/hypr est absent, etape ignoree"
@@ -1721,6 +1723,7 @@ if test $dev_mode -eq 1
 else if set -q _flag_no_hyprbars
     test -f $extras_dir/hyprbars; and env PATH="$HOME/.local/share/lickintosh/hyprpm-bin:"(string join : $PATH) hyprpm disable lickintosh_bars >/dev/null 2>&1
     rm -f $extras_dir/hyprbars
+    sh $src/assets/config/hypr/hyprlua/app-buttons.sh on >/dev/null 2>&1
     touch $extras_dir/hyprbars.refuse
     msg "    hyprbars non installe"
 else if set -q _flag_hyprbars; or test -f $extras_dir/hyprbars

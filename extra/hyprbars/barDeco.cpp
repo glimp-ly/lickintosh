@@ -28,6 +28,7 @@
 
 #include "globals.hpp"
 #include "BarPassElement.hpp"
+#include "autoColor.hpp"
 
 #include <climits>
 
@@ -35,6 +36,11 @@ using namespace Render::GL;
 
 static CHyprColor configColor(Config::INTEGER color) {
     return CHyprColor{sc<uint64_t>(color)};
+}
+
+static CHyprColor autoTitleColor(const CHyprColor& bar) {
+    const bool LIGHT = 0.2126 * bar.r + 0.7152 * bar.g + 0.0722 * bar.b > 0.55;
+    return LIGHT ? CHyprColor(0.11F, 0.11F, 0.12F, 1.F) : CHyprColor(0.90F, 0.90F, 0.91F, 1.F);
 }
 
 CHyprBar::CHyprBar(PHLWINDOW pWindow) : IHyprWindowDecoration(pWindow) {
@@ -376,7 +382,7 @@ void CHyprBar::renderBarTitle(const Vector2D& bufferSize, const float scale) {
         return;
     }
 
-    const CHyprColor COLOR = m_bForcedTitleColor.value_or(configColor(COLORVAL));
+    const CHyprColor COLOR = m_bForcedTitleColor.value_or(m_autoBarColor ? autoTitleColor(*m_autoBarColor) : configColor(COLORVAL));
     m_pTextTex             = g_pHyprRenderer->renderText(m_szLastTitle, COLOR, scaledSize, false, FONT, maxWidth, WEIGHT.m_value);
 }
 
@@ -511,8 +517,27 @@ void CHyprBar::draw(Render::CRenderContext& ctx, PHLMONITOR monitor, const float
     if (!PWINDOW->m_ruleApplicator->decorate().valueOrDefault())
         return;
 
+    sampleBarColor();
+
     auto data = CBarPassElement::SBarData{this, a};
     Render::IHyprRenderer::addPassElement(ctx, makeUnique<CBarPassElement>(data));
+}
+
+void CHyprBar::sampleBarColor() {
+    if (!g_pGlobalState->config.barColorAuto->value() || m_bForcedBarColor)
+        return;
+    const auto NOW = Time::steadyNow();
+    if (m_autoBarColor && NOW - m_lastSample < std::chrono::milliseconds(400))
+        return;
+    const auto COLOR = sampleWindowTopColor(m_pWindow.lock());
+    if (!COLOR)
+        return;
+    m_lastSample = NOW;
+    if (m_autoBarColor == COLOR)
+        return;
+    m_autoBarColor       = COLOR;
+    m_bTitleColorChanged = true;
+    damageEntire();
 }
 
 void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, const float& a) {
@@ -535,7 +560,7 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
         }
     }
 
-    const CHyprColor DEST_COLOR = m_bForcedBarColor.value_or(configColor(BARCOLOR));
+    const CHyprColor DEST_COLOR = m_bForcedBarColor.value_or(m_autoBarColor.value_or(configColor(BARCOLOR)));
     if (DEST_COLOR != m_cRealBarColor->goal())
         *m_cRealBarColor = DEST_COLOR;
 

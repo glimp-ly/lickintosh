@@ -73,6 +73,8 @@ class CHyprBar : public IHyprWindowDecoration {
     std::optional<CHyprColor>  m_bForcedBarColor;
     std::optional<CHyprColor>  m_bForcedTitleColor;
     std::optional<std::string> m_forcedTitle;
+    std::optional<CHyprColor>  m_autoBarColor;
+    Time::steady_tp            m_lastSample{};
 
     Time::steady_tp            m_lastMouseDown = Time::steadyNow();
 
@@ -81,6 +83,7 @@ class CHyprBar : public IHyprWindowDecoration {
     Vector2D                   cursorRelativeToBar();
 
     void                       renderPass(Render::CRenderContext& ctx, PHLMONITOR, float const& a);
+    void                       sampleBarColor();
     void                       renderBarTitle(const Vector2D& bufferSize, const float scale);
     void renderBarButtons(Render::CRenderContext& ctx, CBox* barBox, const float scale, const float a);
     void renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, const float scale, const float a);

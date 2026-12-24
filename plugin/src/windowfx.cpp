@@ -373,7 +373,7 @@ static void tick() {
             if (now - fx->t0 >= std::chrono::milliseconds(fx->durationMs)) {
                 if (fx->reverse) {
                     fx->sent     = true;
-                    fx->deadline = now + std::chrono::milliseconds(HOLD_MS * 4);
+                    fx->deadline = now + std::chrono::milliseconds(HOLD_MS * 40);
                     damage(*fx);
                     if (fx->res)
                         lickintosh_window_fx_v1_send_finished(fx->res);

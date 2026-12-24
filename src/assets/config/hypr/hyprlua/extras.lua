@@ -10,9 +10,20 @@ local function exists(path)
     return false
 end
 
+local script = debug.getinfo(1, "S").source:sub(2):match("(.*/)") or "./"
+
+local function buttons(mode)
+    hl.exec_cmd("sh '" .. script .. "app-buttons.sh' " .. mode)
+end
+
 if not exists(data .. "extras/hyprbars") then
+    buttons("on")
     return
 end
+
+hl.on("hyprland.start", function()
+    hl.exec_cmd("sh -c 'sleep 15; hyprctl plugin list | grep -qi hyprbars || sh \"$0\" on' '" .. script .. "app-buttons.sh'")
+end)
 
 if not exists(data .. "hyprpm-managed") then
     hl.on("hyprland.start", function()
@@ -24,11 +35,17 @@ if not (hl.plugin and hl.plugin.hyprbars) then
     return
 end
 
+buttons("off")
+hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")
+
 hl.config({
     plugin = {
         hyprbars = {
             bar_height = 30,
             bar_color = "rgb(2a2a2c)",
+            bar_color_auto = true,
+            bar_blur = true,
+            bar_text_font = "SF Pro Text",
             ["col.text"] = "rgb(e6e6e8)",
             bar_text_size = 11,
             bar_text_weight = "semibold",
