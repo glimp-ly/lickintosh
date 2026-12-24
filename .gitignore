@@ -11,3 +11,4 @@ src/services/shell-config.json
 dock/
 dock-autostart/
 build/
+target/
