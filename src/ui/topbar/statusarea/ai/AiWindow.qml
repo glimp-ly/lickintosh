@@ -344,7 +344,7 @@ Scope {
                     id: panelViewport
                     anchors.top:         parent.top
                     anchors.right:       parent.right
-                    anchors.topMargin:   37 + (ShellConfig.options.topbar.floating ? 6 : 0)
+                    anchors.topMargin:   37 + StatusLayout.topBarOffset
                     anchors.rightMargin: 10
                     width: 320
                     height: Math.min(panelCol.implicitHeight, parent.height - anchors.topMargin - 10)

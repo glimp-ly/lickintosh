@@ -44,7 +44,7 @@ Scope {
                 AppleMenu {
                     id: appleMenu
                     x: 12
-                    y: 36 + (ShellConfig.options.topbar.floating ? 6 : 0)
+                    y: StatusLayout.isBottomBar ? Math.max(10, screen.height - height - 36 - StatusLayout.topBarOffset) : (36 + StatusLayout.topBarOffset)
                     z: 1
                     opened: root.opened && panel.entered
                     onCloseRequested: root.closeRequested()

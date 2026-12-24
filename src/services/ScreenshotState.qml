@@ -16,6 +16,8 @@ Singleton {
     property bool recordMic: false
     property bool recording: false
     property bool thumbVisible: false
+    property bool annotateOpen: false
+    property bool lensCapture: false
     property string lastPath: ""
 
     readonly property string picturesDir: Quickshell.env("HOME") + "/Pictures/Screenshots"
@@ -34,10 +36,27 @@ Singleton {
             root.stopRecording()
             return
         }
-        if (mode === "region" || mode === "window" || mode === "screen") root.mode = mode
+        root.lensCapture = (mode === "lens")
+        if (mode === "lens") {
+            root.kind = "photo"
+            root.mode = "region"
+        } else if (mode === "region" || mode === "window" || mode === "screen") {
+            root.mode = mode
+        }
         root.thumbVisible = false
+        root.annotateOpen = false
         Quickshell.execDetached(["mkdir", "-p", root.picturesDir, root.videosDir])
         root.active = true
+    }
+
+    function openAnnotate() {
+        if (root.lastPath === "") return
+        root.thumbVisible = false
+        root.annotateOpen = true
+    }
+
+    function closeAnnotate() {
+        root.annotateOpen = false
     }
 
     function close() {
@@ -46,9 +65,15 @@ Singleton {
 
     function finishPhoto(path) {
         root.lastPath = path
-        if (root.copyToClipboard) {
-            Quickshell.execDetached(["sh", "-c", "command -v wl-copy >/dev/null 2>&1 && wl-copy --type image/png < \"$1\"", "sh", path])
+        if (root.lensCapture) {
+            root.lensCapture = false
+            var script = 'resp=$(curl -sS --max-time 20 -F "files[]=@$1" https://uguu.se/upload); ' +
+                'link=$(printf "%s" "$resp" | grep -o \'"url"[[:space:]]*:[[:space:]]*"[^"]*"\' | head -1 | sed -e \'s/.*"url"[[:space:]]*:[[:space:]]*"//\' -e \'s/"$//\' -e \'s#\\\\/#/#g\'); ' +
+                '[ -n "$link" ] && xdg-open "https://lens.google.com/uploadbyurl?url=${link}"'
+            Quickshell.execDetached(["sh", "-c", script, "sh", path])
+            return
         }
+        if (root.copyToClipboard) ClipboardState.copyImageFile(path)
         root.thumbVisible = true
     }
 

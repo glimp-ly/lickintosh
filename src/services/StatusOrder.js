@@ -1,8 +1,8 @@
 .pragma library
 
-var DEFAULT_ORDER = ["tray", "record", "focus", "mirror", "btdevices", "volume", "battery", "bluetooth", "wifi", "keyboard", "spotlight", "controlcenter", "ai", "clock"]
+var DEFAULT_ORDER = ["tray", "record", "clipboard", "focus", "mirror", "btdevices", "display", "volume", "battery", "bluetooth", "wifi", "keyboard", "spotlight", "controlcenter", "ai", "clock"]
 
-var DEFAULT_HIDDEN = ["focus", "mirror", "keyboard"]
+var DEFAULT_HIDDEN = ["focus", "mirror", "keyboard", "record", "display", "clipboard"]
 
 function isKnown(id) {
     return DEFAULT_ORDER.indexOf(id) !== -1 || (id.indexOf("qc:") === 0 && id.length > 3)
@@ -23,7 +23,13 @@ function normalize(order) {
         if (isKnown(id) && out.indexOf(id) === -1) out.push(id)
     }
     for (var j = 0; j < DEFAULT_ORDER.length; j++) {
-        if (out.indexOf(DEFAULT_ORDER[j]) === -1) out.push(DEFAULT_ORDER[j])
+        var defId = DEFAULT_ORDER[j]
+        if (out.indexOf(defId) === -1) {
+            var pos = out.indexOf("spotlight")
+            if (pos === -1) pos = out.indexOf("clock")
+            if (pos === -1 || defId === "clock") out.push(defId)
+            else out.splice(pos, 0, defId)
+        }
     }
     return out
 }
@@ -56,7 +62,12 @@ function isHidden(hidden, id) {
 
 function addId(order, id) {
     var list = normalize(order)
-    if (list.indexOf(id) === -1 && isKnown(id)) list.push(id)
+    if (list.indexOf(id) === -1 && isKnown(id)) {
+        var idx = list.indexOf("spotlight")
+        if (idx === -1) idx = list.indexOf("clock")
+        if (idx === -1) list.push(id)
+        else list.splice(idx, 0, id)
+    }
     return list
 }
 

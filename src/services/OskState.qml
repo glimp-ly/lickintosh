@@ -11,18 +11,26 @@ Singleton {
 
     property bool opened: false
     property int shiftMode: 0
+    property string detectedKeymap: ""
     readonly property var shiftKeys: [42, 54]
 
     readonly property var layoutNames: Object.keys(L.byName)
     readonly property string layoutName: {
         var chosen = ShellConfig.options.osk.layout
         if (chosen !== "" && L.byName[chosen]) return chosen
+        var fromHypr = L.detectFromKeymap(root.detectedKeymap)
+        if (fromHypr !== "" && L.byName[fromHypr]) return fromHypr
         var auto = L.autoByXkb[KeyboardState.selectedLayout]
         return auto ? auto : L.defaultLayout
     }
     readonly property var currentLayout: L.byName[root.layoutName]
 
+    function detectKeymap() {
+        if (!_keymapProbe.running) _keymapProbe.running = true
+    }
+
     function open() {
+        root.detectKeymap()
         root.opened = true
     }
 
@@ -61,6 +69,26 @@ Singleton {
         Quickshell.execDetached(["ydotool", "key", "--key-delay", "0"].concat(codes))
         root.shiftMode = 0
     }
+
+    Process {
+        id: _keymapProbe
+        command: ["sh", "-c", "hyprctl devices -j 2>/dev/null | jq -r '.keyboards[] | select(.main == true) | .active_keymap' | head -n 1"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var s = text.trim()
+                if (s !== "") root.detectedKeymap = s
+            }
+        }
+    }
+
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            if (event.name === "activelayout") root.detectKeymap()
+        }
+    }
+
+    Component.onCompleted: root.detectKeymap()
 
     GlobalShortcut {
         appid: "lickintosh"

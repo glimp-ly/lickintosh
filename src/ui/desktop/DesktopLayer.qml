@@ -370,7 +370,7 @@ Scope {
                             modified: icon.fileModified
                         }
                         var p = stage.mapToItem(menu, x, y)
-                        menu.openAt(p.x, p.y, DesktopFiles.fileMenu(DesktopFiles.selection.length))
+                        menu.openAt(p.x, p.y, DesktopFiles.fileMenu(menu.target, DesktopFiles.selection.length))
                     }
                 }
             }
@@ -622,6 +622,116 @@ Scope {
                                 font.pixelSize: 12
                                 font.family: "SF Pro Text"
                                 renderType: Text.NativeRendering
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        FolderCustomizePopup {
+            target: DesktopFiles.customizeTarget
+            onCloseRequested: DesktopFiles.customizeTarget = null
+        }
+
+        Item {
+            id: quickLookLayer
+            anchors.fill: parent
+            visible: DesktopFiles.quickLookTarget !== null
+            z: 920
+
+            MouseArea {
+                anchors.fill: parent
+                onPressed: DesktopFiles.quickLookTarget = null
+            }
+
+            Item {
+                anchors.centerIn: parent
+                width: 460
+                height: 360
+
+                BoxGlass {
+                    anchors.fill: parent
+                    radius: 18
+                    color: Qt.rgba(0.11, 0.11, 0.13, 0.88)
+                    rimStrength: 1.4
+                    light: "#24ffffff"
+                }
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: 18
+                    color: "transparent"
+                    border.width: 1
+                    border.color: Qt.rgba(1, 1, 1, 0.14)
+                }
+
+                MouseArea { anchors.fill: parent }
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 16
+                    spacing: 12
+
+                    RowLayout {
+                        Layout.fillWidth: true
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: DesktopFiles.quickLookTarget ? DesktopFiles.labelFor(DesktopFiles.quickLookTarget.name) : ""
+                            color: "#ffffff"
+                            font.pixelSize: 15
+                            font.weight: Font.Bold
+                            font.family: "SF Pro Text"
+                            elide: Text.ElideMiddle
+                        }
+
+                        Text {
+                            text: "\u2715"
+                            color: "#ccffffff"
+                            font.pixelSize: 14
+
+                            MouseArea {
+                                anchors.fill: parent
+                                anchors.margins: -6
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: DesktopFiles.quickLookTarget = null
+                            }
+                        }
+                    }
+
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+
+                        Image {
+                            anchors.fill: parent
+                            visible: DesktopFiles.quickLookTarget !== null && !DesktopFiles.quickLookTarget.isDir && DesktopFiles.isImage(DesktopFiles.quickLookTarget.name)
+                            source: visible ? "file://" + DesktopFiles.quickLookTarget.path : ""
+                            fillMode: Image.PreserveAspectFit
+                            asynchronous: true
+                        }
+
+                        ColumnLayout {
+                            anchors.centerIn: parent
+                            visible: DesktopFiles.quickLookTarget !== null && (DesktopFiles.quickLookTarget.isDir || !DesktopFiles.isImage(DesktopFiles.quickLookTarget.name))
+                            spacing: 10
+
+                            Image {
+                                Layout.alignment: Qt.AlignHCenter
+                                width: 96
+                                height: 96
+                                source: DesktopFiles.quickLookTarget ? DesktopFiles.iconPathFor(DesktopFiles.quickLookTarget.name, DesktopFiles.quickLookTarget.isDir) : ""
+                                sourceSize: Qt.size(192, 192)
+                                fillMode: Image.PreserveAspectFit
+                            }
+
+                            Text {
+                                Layout.alignment: Qt.AlignHCenter
+                                text: DesktopFiles.quickLookTarget ? DesktopFiles.kindFor(DesktopFiles.quickLookTarget.name, DesktopFiles.quickLookTarget.isDir) + (DesktopFiles.quickLookTarget.isDir ? "" : " · " + DesktopFiles.formatSize(DesktopFiles.quickLookTarget.size)) : ""
+                                color: "#ccffffff"
+                                font.pixelSize: 13
+                                font.family: "SF Pro Text"
                             }
                         }
                     }

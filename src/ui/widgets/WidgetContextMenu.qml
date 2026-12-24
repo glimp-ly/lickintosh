@@ -1,4 +1,7 @@
 import QtQuick
+import QtQuick.Layouts
+import qs.components
+import qs.components.glass
 import qs.services
 
 Item {
@@ -7,7 +10,8 @@ Item {
     property var entries: []
     property var subEntries: []
     property real subY: 0
-    readonly property int rowHeight: 26
+    readonly property int rowHeight: 28
+    readonly property int tagRowHeight: 34
     readonly property int separatorHeight: 9
     signal chosen(string action)
 
@@ -17,7 +21,11 @@ Item {
 
     function heightOf(list) {
         var h = 12
-        for (var i = 0; i < list.length; i++) h += list[i].separator ? root.separatorHeight : root.rowHeight
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].separator) h += root.separatorHeight
+            else if (list[i].tags) h += root.tagRowHeight
+            else h += root.rowHeight
+        }
         return h
     }
 
@@ -34,19 +42,31 @@ Item {
         root.subEntries = []
     }
 
-    component MenuPanel: Rectangle {
+    component MenuPanel: Item {
         id: menuPanel
 
         property var items: []
         signal picked(string action)
         signal rowHovered(var item, real rowY)
 
-        width: 210
+        width: 242
         height: root.heightOf(menuPanel.items)
-        radius: 12
-        color: Qt.rgba(0.16, 0.16, 0.18, 0.97)
-        border.width: 1
-        border.color: Qt.rgba(1, 1, 1, 0.12)
+
+        BoxGlass {
+            anchors.fill: parent
+            radius: 13
+            color: Qt.rgba(0.11, 0.11, 0.13, 0.84)
+            rimStrength: 1.4
+            light: "#24ffffff"
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: 13
+            color: "transparent"
+            border.width: 1
+            border.color: Qt.rgba(1, 1, 1, 0.14)
+        }
 
         Column {
             x: 6
@@ -61,49 +81,102 @@ Item {
                     required property var modelData
 
                     readonly property bool isSeparator: row.modelData.separator === true
+                    readonly property bool isTags: row.modelData.tags === true
                     readonly property bool isDisabled: row.modelData.disabled === true
                     readonly property bool hasChildren: row.modelData.children !== undefined
+                    readonly property bool hasIcon: row.modelData.icon !== undefined && row.modelData.icon !== ""
 
                     width: parent.width
-                    height: row.isSeparator ? root.separatorHeight : root.rowHeight
+                    height: row.isSeparator ? root.separatorHeight : (row.isTags ? root.tagRowHeight : root.rowHeight)
 
                     Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.left: parent.left
                         anchors.right: parent.right
-                        anchors.leftMargin: 4
-                        anchors.rightMargin: 4
+                        anchors.leftMargin: 6
+                        anchors.rightMargin: 6
                         height: 1
                         color: Qt.rgba(1, 1, 1, 0.12)
                         visible: row.isSeparator
                     }
 
+                    Row {
+                        visible: row.isTags
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.left: parent.left
+                        anchors.leftMargin: 10
+                        spacing: 11
+
+                        Repeater {
+                            model: row.isTags ? (row.modelData.colors || []) : []
+
+                            delegate: Item {
+                                required property string modelData
+                                readonly property bool isActive: row.modelData.activeTag === modelData
+                                width: 18
+                                height: 18
+
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    width: dotMa.containsMouse ? 17 : 15
+                                    height: width
+                                    radius: width / 2
+                                    color: modelData
+                                    border.width: isActive ? 2 : 1
+                                    border.color: isActive ? "#ffffff" : Qt.rgba(1, 1, 1, 0.25)
+
+                                    Behavior on width { NumberAnimation { duration: 100 } }
+                                }
+
+                                MouseArea {
+                                    id: dotMa
+                                    anchors.fill: parent
+                                    anchors.margins: -3
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: menuPanel.picked("tag:" + modelData)
+                                }
+                            }
+                        }
+                    }
+
                     Rectangle {
                         anchors.fill: parent
-                        radius: 6
+                        radius: 7
                         color: Theme.accent
-                        visible: !row.isSeparator && !row.isDisabled && area.containsMouse
+                        visible: !row.isSeparator && !row.isTags && !row.isDisabled && area.containsMouse
                     }
 
                     Text {
                         anchors.left: parent.left
-                        anchors.leftMargin: 8
+                        anchors.leftMargin: 9
                         anchors.verticalCenter: parent.verticalCenter
-                        visible: row.modelData.checked === true
-                        text: "✓"
+                        visible: !row.isSeparator && !row.isTags && row.modelData.checked === true && !row.hasIcon
+                        text: "\u2713"
                         color: "#ffffff"
                         font.pixelSize: 12
                         font.family: "SF Pro Text"
                         renderType: Text.NativeRendering
                     }
 
+                    CFVI {
+                        anchors.left: parent.left
+                        anchors.leftMargin: 9
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: !row.isSeparator && !row.isTags && row.hasIcon
+                        size: 14
+                        icon: row.hasIcon ? row.modelData.icon : ""
+                        color: row.isDisabled ? Qt.rgba(1, 1, 1, 0.35)
+                             : (row.modelData.danger === true && !area.containsMouse ? "#ff6961" : "#e6ffffff")
+                    }
+
                     Text {
                         anchors.left: parent.left
-                        anchors.leftMargin: row.modelData.checkable === true ? 26 : 10
+                        anchors.leftMargin: (row.hasIcon || row.modelData.checkable === true) ? 31 : 10
                         anchors.right: parent.right
-                        anchors.rightMargin: 26
+                        anchors.rightMargin: 24
                         anchors.verticalCenter: parent.verticalCenter
-                        visible: !row.isSeparator
+                        visible: !row.isSeparator && !row.isTags
                         text: row.modelData.label !== undefined ? row.modelData.label : ""
                         elide: Text.ElideRight
                         color: row.isDisabled ? Qt.rgba(1, 1, 1, 0.35) : (row.modelData.danger === true && !area.containsMouse ? "#ff6961" : "#ffffff")
@@ -114,11 +187,23 @@ Item {
 
                     Text {
                         anchors.right: parent.right
+                        anchors.rightMargin: 9
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: !row.isSeparator && !row.isTags && row.hasIcon && row.modelData.checked === true
+                        text: "\u2713"
+                        color: "#ffffff"
+                        font.pixelSize: 12
+                        font.family: "SF Pro Text"
+                        renderType: Text.NativeRendering
+                    }
+
+                    Text {
+                        anchors.right: parent.right
                         anchors.rightMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
                         visible: row.hasChildren
-                        text: "›"
-                        color: "#ffffff"
+                        text: "\u203a"
+                        color: "#ccffffff"
                         font.pixelSize: 16
                         font.family: "SF Pro Text"
                         renderType: Text.NativeRendering
@@ -128,7 +213,8 @@ Item {
                         id: area
                         anchors.fill: parent
                         hoverEnabled: true
-                        enabled: !row.isSeparator
+                        enabled: !row.isSeparator && !row.isTags
+                        cursorShape: !row.isSeparator && !row.isTags && !row.isDisabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                         onEntered: menuPanel.rowHovered(row.modelData, row.y)
                         onClicked: {
                             if (row.isDisabled || row.hasChildren) return

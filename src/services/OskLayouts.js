@@ -290,22 +290,13 @@ const byName = {
     }
 }
 
-const frenchMap = {
-    41: ["\u00b2", null], 2: ["&", "1"], 3: ["\u00e9", "2"], 4: ["\"", "3"], 5: ["'", "4"], 6: ["(", "5"],
-    7: ["-", "6"], 8: ["\u00e8", "7"], 9: ["_", "8"], 10: ["\u00e7", "9"], 11: ["\u00e0", "0"],
-    12: [")", "\u00b0"], 13: ["=", "+"],
-    16: ["a", "A"], 17: ["z", "Z"], 26: ["^", "\u00a8"], 27: ["$", "\u00a3"],
-    30: ["q", "Q"], 39: ["m", "M"], 40: ["\u00f9", "%"], 43: ["*", "\u00b5"],
-    44: ["w", "W"], 50: [",", "?"], 51: [";", "."], 52: [":", "/"], 53: ["!", "\u00a7"]
-};
-
-function deriveFrench(base) {
+function deriveLayout(base, shortName, desc, map) {
     const copy = JSON.parse(JSON.stringify(base));
-    copy.name_short = "FR";
-    copy.description = "AZERTY - Full";
+    copy.name_short = shortName;
+    copy.description = desc;
     for (const row of copy.keys) {
         for (const key of row) {
-            const m = frenchMap[key.keycode];
+            const m = map[key.keycode];
             if (!m || key.keytype !== "normal") continue;
             key.label = m[0];
             if (m[1] === null) delete key.labelShift;
@@ -315,6 +306,104 @@ function deriveFrench(base) {
     return copy;
 }
 
-byName["Fran\u00e7ais (AZERTY)"] = deriveFrench(byName["English (US)"]);
+const frenchMap = {
+    41: ["\u00b2", null], 2: ["&", "1"], 3: ["\u00e9", "2"], 4: ["\"", "3"], 5: ["'", "4"], 6: ["(", "5"],
+    7: ["-", "6"], 8: ["\u00e8", "7"], 9: ["_", "8"], 10: ["\u00e7", "9"], 11: ["\u00e0", "0"],
+    12: [")", "\u00b0"], 13: ["=", "+"],
+    16: ["a", "A"], 17: ["z", "Z"], 26: ["^", "\u00a8"], 27: ["$", "\u00a3"],
+    30: ["q", "Q"], 39: ["m", "M"], 40: ["\u00f9", "%"], 43: ["*", "\u00b5"],
+    44: ["w", "W"], 50: [",", "?"], 51: [";", "."], 52: [":", "/"], 53: ["!", "\u00a7"]
+};
 
-const autoByXkb = { fr: "Fran\u00e7ais (AZERTY)", de: "German", ru: "Russian" };
+const norwegianMap = {
+    41: ["|", "\u00a7"], 3: ["2", "\""], 5: ["4", "\u00a4"], 7: ["6", "&"], 8: ["7", "/"],
+    9: ["8", "("], 10: ["9", ")"], 11: ["0", "="], 12: ["+", "?"], 13: ["\\", "`"],
+    26: ["\u00e5", "\u00c5"], 27: ["\u00a8", "^"], 39: ["\u00f8", "\u00d8"], 40: ["\u00e6", "\u00c6"],
+    43: ["'", "*"], 51: [",", ";"], 52: [".", ":"], 53: ["-", "_"]
+};
+
+const canadianFrenchMap = {
+    41: ["#", "|"], 3: ["2", "\""], 4: ["3", "/"], 7: ["6", "?"], 8: ["7", "&"],
+    9: ["8", "*"], 10: ["9", "("], 11: ["0", ")"], 12: ["-", "_"], 13: ["=", "+"],
+    26: ["^", "^"], 27: ["\u00e7", "\u00c7"], 39: [";", ":"], 40: ["\u00e8", "\u00c8"],
+    43: ["\u00e0", "\u00c0"], 51: [",", "'"], 52: [".", "\""], 53: ["\u00e9", "\u00c9"]
+};
+
+const portugueseMap = {
+    41: ["\\", "|"], 3: ["2", "\""], 4: ["3", "#"], 7: ["6", "&"], 8: ["7", "/"],
+    9: ["8", "("], 10: ["9", ")"], 11: ["0", "="], 12: ["'", "?"], 13: ["\u00ab", "\u00bb"],
+    26: ["+", "*"], 27: ["\u00b4", "`"], 39: ["\u00e7", "\u00c7"], 40: ["\u00ba", "\u00aa"],
+    43: ["~", "^"], 51: [",", ";"], 52: [".", ":"], 53: ["-", "_"]
+};
+
+const arabicMap = {
+    41: ["\u0630", "\u0651"],
+    16: ["\u0636", "\u064e"], 17: ["\u0635", "\u064b"], 18: ["\u062b", "\u064f"], 19: ["\u0642", "\u064c"],
+    20: ["\u0641", "\u0644\u0625"], 21: ["\u063a", "\u0625"], 22: ["\u0639", "`"], 23: ["\u0647", "\u00f7"],
+    24: ["\u062e", "\u00d7"], 25: ["\u062d", "\u061b"], 26: ["\u062c", "<"], 27: ["\u062f", ">"],
+    30: ["\u0634", "\u0650"], 31: ["\u0633", "\u064d"], 32: ["\u064a", "]"], 33: ["\u0628", "["],
+    34: ["\u0644", "\u0644\u0623"], 35: ["\u0627", "\u0623"], 36: ["\u062a", "\u0640"], 37: ["\u0646", "\u060c"],
+    38: ["\u0645", "/"], 39: ["\u0643", ":"], 40: ["\u0637", "\""],
+    44: ["\u0626", "~"], 45: ["\u0621", "\u0652"], 46: ["\u0624", "}"], 47: ["\u0631", "{"],
+    48: ["\u0644\u0627", "\u0644\u0622"], 49: ["\u0649", "\u0622"], 50: ["\u0629", "'"],
+    51: ["\u0648", ","], 52: ["\u0632", "."], 53: ["\u0638", "\u061f"]
+};
+
+const koreanMap = {
+    16: ["\u3142", "\u3143"], 17: ["\u3148", "\u3149"], 18: ["\u3137", "\u3138"], 19: ["\u3131", "\u3132"],
+    20: ["\u3145", "\u3146"], 21: ["\u315b", "\u315b"], 22: ["\u3155", "\u3155"], 23: ["\u3151", "\u3151"],
+    24: ["\u3150", "\u3152"], 25: ["\u3154", "\u3156"],
+    30: ["\u3141", "\u3141"], 31: ["\u3134", "\u3134"], 32: ["\u3147", "\u3147"], 33: ["\u3139", "\u3139"],
+    34: ["\u314e", "\u314e"], 35: ["\u3157", "\u3157"], 36: ["\u3153", "\u3153"], 37: ["\u314f", "\u314f"],
+    38: ["\u3163", "\u3163"],
+    44: ["\u314b", "\u314b"], 45: ["\u314c", "\u314c"], 46: ["\u314a", "\u314a"], 47: ["\u314d", "\u314d"],
+    48: ["\u3160", "\u3160"], 49: ["\u315c", "\u315c"], 50: ["\u3161", "\u3161"]
+};
+
+const japaneseMap = {
+    3: ["2", "\""], 7: ["6", "&"], 8: ["7", "'"], 9: ["8", "("], 10: ["9", ")"],
+    11: ["0", null], 12: ["-", "="], 13: ["^", "~"], 26: ["@", "`"], 27: ["[", "{"],
+    39: [";", "+"], 40: [":", "*"], 43: ["]", "}"]
+};
+
+const chineseMap = {};
+
+byName["Fran\u00e7ais (AZERTY)"] = deriveLayout(byName["English (US)"], "FR", "AZERTY - Full", frenchMap);
+byName["Fran\u00e7ais (Canada)"] = deriveLayout(byName["English (US)"], "CA", "QWERTY - Canada", canadianFrenchMap);
+byName["Norsk"] = deriveLayout(byName["English (US)"], "NO", "QWERTY - Norsk", norwegianMap);
+byName["Portugu\u00eas"] = deriveLayout(byName["English (US)"], "PT", "QWERTY - PT", portugueseMap);
+byName["\u65e5\u672c\u8a9e (JP)"] = deriveLayout(byName["English (US)"], "JP", "JIS - Romaji", japaneseMap);
+byName["\u4e2d\u6587 (CN)"] = deriveLayout(byName["English (US)"], "CN", "Pinyin - QWERTY", chineseMap);
+byName["\ud55c\uad6d\uc5b4 (KR)"] = deriveLayout(byName["English (US)"], "KR", "2-Set Korean", koreanMap);
+byName["\u0627\u0644\u0639\u0631\u0628\u064a\u0629 (AR)"] = deriveLayout(byName["English (US)"], "AR", "Arabic", arabicMap);
+
+const autoByXkb = {
+    us: "English (US)",
+    fr: "Fran\u00e7ais (AZERTY)",
+    ca: "Fran\u00e7ais (Canada)",
+    de: "German",
+    ru: "Russian",
+    pt: "Portugu\u00eas",
+    jp: "\u65e5\u672c\u8a9e (JP)",
+    cn: "\u4e2d\u6587 (CN)",
+    kr: "\ud55c\uad6d\uc5b4 (KR)",
+    ara: "\u0627\u0644\u0639\u0631\u0628\u064a\u0629 (AR)",
+    no: "Norsk"
+};
+
+function detectFromKeymap(name) {
+    if (!name) return "";
+    const s = String(name).toLowerCase();
+    if (s.indexOf("norwegian") !== -1 || s.indexOf("norsk") !== -1) return "Norsk";
+    if (s.indexOf("canada") !== -1 || s.indexOf("canadian") !== -1) return "Fran\u00e7ais (Canada)";
+    if (s.indexOf("french") !== -1 || s.indexOf("fran\u00e7ais") !== -1) return "Fran\u00e7ais (AZERTY)";
+    if (s.indexOf("german") !== -1 || s.indexOf("deutsch") !== -1) return "German";
+    if (s.indexOf("russian") !== -1) return "Russian";
+    if (s.indexOf("portuguese") !== -1 || s.indexOf("portugu") !== -1) return "Portugu\u00eas";
+    if (s.indexOf("japanese") !== -1) return "\u65e5\u672c\u8a9e (JP)";
+    if (s.indexOf("chinese") !== -1) return "\u4e2d\u6587 (CN)";
+    if (s.indexOf("korean") !== -1) return "\ud55c\uad6d\uc5b4 (KR)";
+    if (s.indexOf("arabic") !== -1) return "\u0627\u0644\u0639\u0631\u0628\u064a\u0629 (AR)";
+    if (s.indexOf("english") !== -1) return "English (US)";
+    return "";
+}

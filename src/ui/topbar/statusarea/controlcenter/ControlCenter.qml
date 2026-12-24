@@ -557,11 +557,13 @@ Scope {
                     Behavior on height {
                         NumberAnimation { duration: ShellMotion.spatial(); easing.type: Easing.BezierSpline; easing.bezierCurve: ShellMotion.spatialCurve }
                     }
-                    anchors.top: parent.top
+                    anchors.top: StatusLayout.isBottomBar ? undefined : parent.top
+                    anchors.bottom: StatusLayout.isBottomBar ? parent.bottom : undefined
                     anchors.right: parent.right
-                    anchors.topMargin: 30 + (ShellConfig.options.topbar.floating ? 6 : 0)
+                    anchors.topMargin: StatusLayout.isBottomBar ? 0 : (30 + StatusLayout.topBarOffset)
+                    anchors.bottomMargin: StatusLayout.isBottomBar ? (36 + StatusLayout.topBarOffset) : 0
                     anchors.rightMargin: 10
-                    transformOrigin: Item.TopRight
+                    transformOrigin: StatusLayout.isBottomBar ? Item.BottomRight : Item.TopRight
                     scale: 0.95 + 0.05 * showProgress
                     opacity: showProgress
 
@@ -578,6 +580,45 @@ Scope {
                         target: root
                         function onOpenedChanged() {
                             if (!root.opened) ccContent.showProgress = 0
+                        }
+                    }
+
+                    Item {
+                        visible: MediaCaptureState.micActive || MediaCaptureState.cameraActive
+                        z: 20
+                        anchors.bottom: parent.top
+                        anchors.bottomMargin: 6
+                        anchors.right: parent.right
+                        width: _capRow.implicitWidth + 20
+                        height: 26
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: 13
+                            color: Qt.rgba(0.12, 0.12, 0.14, 0.85)
+                            border.width: 1
+                            border.color: "#28ffffff"
+                        }
+
+                        RowLayout {
+                            id: _capRow
+                            anchors.centerIn: parent
+                            spacing: 6
+
+                            Rectangle {
+                                width: 8
+                                height: 8
+                                radius: 4
+                                color: MediaCaptureState.cameraActive ? "#30d158" : "#ff9f0a"
+                            }
+
+                            CFText {
+                                text: MediaCaptureState.cameraActive && MediaCaptureState.micActive ? I18n.tr("Caméra et micro actifs")
+                                    : MediaCaptureState.cameraActive ? I18n.tr("Caméra active")
+                                    : I18n.tr("Micro actif")
+                                font.pixelSize: 11
+                                font.weight: Font.DemiBold
+                            }
                         }
                     }
 
@@ -2071,17 +2112,17 @@ Scope {
                                 width: root.box
                                 height: root.box
                                 radius: 32
-                                hideCause: root.wifiOpened || root.wifiClosing || root.btOpened || root.btClosing || root.playerExpanded || root.playerClosing || root.themeOpened || root.themeClosing
+                                hideCause: root.wifiOpened || root.wifiClosing || root.btOpened || root.btClosing || root.playerExpanded || root.playerClosing || root.timerOpened || root.timerClosing || root.alarmOpened || root.alarmClosing || root.stopwatchOpened || root.stopwatchClosing || root.themeOpened || root.themeClosing
                                 enabled: NightShift.enabled
                                 light: nightShiftWidget.enabled ? "transparent" : root.glassRimColor
                                 rimStrength: nightShiftWidget.enabled ? 0 : root.glassRimStrength
                                 color: nightShiftWidget.enabled ? "#fff" : root.glassColor
-                                opacity: NightShift.available ? 1 : 0.45
                                 CFVI {
                                     anchors.centerIn: parent
                                     size: 26
                                     icon: "notch/sunset.svg"
                                     color: NightShift.enabled ? Theme.accent : "#fff"
+                                    opacity: NightShift.available ? 1 : 0.45
                                 }
                                 MouseArea {
                                     anchors.fill: parent
@@ -2107,17 +2148,17 @@ Scope {
                                 width: root.box
                                 height: root.box
                                 radius: 32
-                                hideCause: root.wifiOpened || root.wifiClosing || root.btOpened || root.btClosing || root.playerExpanded || root.playerClosing || root.themeOpened || root.themeClosing
+                                hideCause: root.wifiOpened || root.wifiClosing || root.btOpened || root.btClosing || root.playerExpanded || root.playerClosing || root.timerOpened || root.timerClosing || root.alarmOpened || root.alarmClosing || root.stopwatchOpened || root.stopwatchClosing || root.themeOpened || root.themeClosing
                                 enabled: QuickControls.isOn(quickWidget.modelData.type)
                                 light: quickWidget.enabled ? "transparent" : root.glassRimColor
                                 rimStrength: quickWidget.enabled ? 0 : root.glassRimStrength
                                 color: quickWidget.enabled ? "#fff" : root.glassColor
-                                opacity: QuickControls.available(quickWidget.modelData.type) ? 1 : 0.45
                                 CFVI {
                                     anchors.centerIn: parent
                                     size: 26
                                     icon: QuickControls.iconOf(quickWidget.modelData.type)
                                     color: quickWidget.enabled ? Theme.accent : "#fff"
+                                    opacity: QuickControls.available(quickWidget.modelData.type) ? 1 : 0.45
                                 }
                                 MouseArea {
                                     anchors.fill: parent

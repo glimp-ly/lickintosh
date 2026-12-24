@@ -20,10 +20,12 @@ ContentPage {
         case "controlcenter": return I18n.tr("Control Center")
         case "ai":            return I18n.tr("IA")
         case "clock":         return I18n.tr("Horloge")
-        case "keyboard":      return I18n.tr("Disposition du clavier")
+        case "display":       return I18n.tr("Luminosité")
+        case "keyboard":      return I18n.tr("Clavier visuel")
         case "focus":         return I18n.tr("Focus")
         case "mirror":        return I18n.tr("Recopie d'écran")
         case "record":        return I18n.tr("Enregistrement d'écran")
+        case "clipboard":     return I18n.tr("Presse-papiers")
         default:
             if (id.indexOf("qc:") === 0 && QuickControls.table[id.slice(3)])
                 return I18n.tr(QuickControls.table[id.slice(3)].title)
@@ -38,6 +40,45 @@ ContentPage {
             text: I18n.tr("Afficher la notch")
             checked: ShellConfig.options.topbar.notchVisible
             onToggled: function(v) { ShellConfig.options.topbar.notchVisible = v }
+        }
+    }
+
+    ContentSection {
+        title: I18n.tr("Position de la barre")
+
+        Flow {
+            Layout.fillWidth: true
+            spacing: 8
+
+            Repeater {
+                model: [
+                    { id: "top",    name: I18n.tr("Haut") },
+                    { id: "bottom", name: I18n.tr("Bas") }
+                ]
+
+                Rectangle {
+                    required property var modelData
+                    readonly property bool active: (ShellConfig.options.topbar.position || "top") === modelData.id
+                    width: _tbPosTxt.implicitWidth + 24
+                    height: 28
+                    radius: 14
+                    color: active ? "#0a84ff" : Theme.fillRow
+
+                    CFText {
+                        id: _tbPosTxt
+                        anchors.centerIn: parent
+                        text: parent.modelData.name
+                        font.pixelSize: 13
+                        color: parent.active ? "#ffffff" : Theme.textPrimary
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: ShellConfig.options.topbar.position = parent.modelData.id
+                    }
+                }
+            }
         }
     }
 
@@ -75,7 +116,10 @@ ContentPage {
                     MouseArea {
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: ShellConfig.options.topbar.background = parent.modelData.id
+                        onClicked: {
+                            ShellConfig.options.topbar.background = parent.modelData.id
+                            if (parent.modelData.id === "none") ShellConfig.options.topbar.floating = false
+                        }
                     }
                 }
             }
@@ -87,8 +131,9 @@ ContentPage {
 
         ConfigSwitch {
             text: I18n.tr("Barre flottante")
-            checked: ShellConfig.options.topbar.floating
-            onToggled: function(v) { ShellConfig.options.topbar.floating = v }
+            enabled: ShellConfig.options.topbar.background !== "none"
+            checked: StatusLayout.effectiveFloating
+            onToggled: function(v) { ShellConfig.options.topbar.floating = v && ShellConfig.options.topbar.background !== "none" }
         }
 
         ConfigSlider {

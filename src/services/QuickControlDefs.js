@@ -78,6 +78,79 @@ function defs(tr) {
             title: "Dictaphone", icon: "notch/mic.svg", category: "utilities", kind: "memo",
             avail: "command -v pw-record",
             cmd: "mkdir -p \"$HOME/Music/Dictaphone\" && exec pw-record --rate 48000 --channels 1 \"$HOME/Music/Dictaphone/memo-$(date +%F_%H-%M-%S).wav\""
+        },
+        clipboardWidget: {
+            title: "Presse-papiers", icon: "notch/clipboard.svg", category: "utilities", kind: "action", internal: "clipboard",
+            avail: "true",
+            cmd: "true"
+        },
+        mirrorScreenWidget: {
+            title: "Recopie d'écran", icon: "notch/monitor.svg", category: "display", kind: "action", internal: "monitors",
+            avail: "command -v hyprctl",
+            cmd: "true"
+        },
+        remoteShareWidget: {
+            title: "Partage d'écran à distance", icon: "notch/share-2.svg", category: "screen",
+            avail: "command -v wayvnc",
+            state: "pgrep -x wayvnc",
+            on: "setsid wayvnc 0.0.0.0 >/dev/null 2>&1 &",
+            off: "pkill -x wayvnc"
+        },
+        windowLayoutWidget: {
+            title: "Disposition des fenêtres", icon: "notch/layout.svg", category: "display", kind: "action",
+            avail: "command -v hyprctl",
+            cmd: "cur=$(hyprctl getoption general:layout -j 2>/dev/null | jq -r '.str // \"dwindle\"'); if [ \"$cur\" = master ]; then hyprctl eval 'hl.config({ general = { layout = \"dwindle\" } })'; else hyprctl eval 'hl.config({ general = { layout = \"master\" } })'; fi"
+        },
+        musicRecogWidget: {
+            title: "Reconnaissance musicale", icon: "notch/music.svg", category: "media", kind: "action",
+            avail: "command -v songrec || command -v mousai",
+            cmd: "if command -v mousai >/dev/null 2>&1; then setsid mousai >/dev/null 2>&1 & elif command -v songrec >/dev/null 2>&1; then setsid songrec >/dev/null 2>&1 & fi"
+        },
+        micMuteWidget: {
+            title: "Micro", icon: "notch/mic-off.svg", category: "media",
+            avail: "command -v wpctl",
+            state: "wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null | grep -q MUTED",
+            on: "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 1",
+            off: "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 0"
+        },
+        colorFilterWidget: {
+            title: "Filtres de couleur", icon: "notch/droplet.svg", category: "display",
+            avail: "command -v hyprshade",
+            state: "test -n \"$(hyprshade current 2>/dev/null)\"",
+            on: "hyprshade on vibrance >/dev/null 2>&1 || hyprshade auto >/dev/null 2>&1",
+            off: "hyprshade off"
+        },
+        liveCaptionsWidget: {
+            title: "Sous-titres en direct", icon: "notch/message-square.svg", category: "utilities",
+            avail: "command -v livecaptions",
+            state: "pgrep -x livecaptions",
+            on: "setsid livecaptions >/dev/null 2>&1 &",
+            off: "pkill -x livecaptions"
+        },
+        quickNoteWidget: {
+            title: "Note rapide", icon: "notch/edit-3.svg", category: "utilities", kind: "action", internal: "note",
+            avail: "true",
+            cmd: "true"
+        },
+        shortcutsWidget: {
+            title: "Raccourcis", icon: "notch/command.svg", category: "utilities", kind: "action", internal: "shortcuts",
+            avail: "true",
+            cmd: "true"
+        },
+        weatherTileWidget: {
+            title: "Météo", icon: "notch/cloud.svg", category: "utilities", kind: "action", internal: "weather",
+            avail: "true",
+            cmd: "true"
+        },
+        translateTileWidget: {
+            title: "Traduction", icon: "notch/globe.svg", category: "utilities", kind: "action", internal: "translate",
+            avail: "true",
+            cmd: "true"
+        },
+        airpodsWidget: {
+            title: "Audio Bluetooth", icon: "notch/headphones.svg", category: "connectivity", kind: "action", internal: "bluetooth",
+            avail: "command -v bluetoothctl",
+            cmd: "true"
         }
     }
 }

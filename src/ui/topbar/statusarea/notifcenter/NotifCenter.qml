@@ -22,7 +22,7 @@ Scope {
 
     readonly property int panelWidth:   320
     readonly property int panelMarginR: 10
-    readonly property int topOffset:    48 + (ShellConfig.options.topbar.floating ? 6 : 0)
+    readonly property int topOffset:    48 + StatusLayout.topBarOffset
 
     Presence {
         id: presence

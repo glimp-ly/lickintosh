@@ -261,6 +261,7 @@ F||manque : ||missing: ||falta: ||END
 F||configuration Hyprland conservee (--no-hypr), etape ignoree||Hyprland configuration kept (--no-hypr), step skipped||configuracion de Hyprland conservada (--no-hypr), paso omitido||END
 F||le depot complet est dans ||the full repository is in ||el repositorio completo esta en ||END
 F|| conserve|| kept|| conservado||END
+F||module QML installe dans ||QML module installed in ||modulo QML instalado en ||END
 F||installer.qml||installer.qml||installer.qml||END
 F|| installe|| installed|| instalado||END
 F||curseur ||cursor ||cursor ||END
@@ -286,3 +287,7 @@ F||aucune version du shell ne demarre (voir ||no shell version starts (see ||nin
 F||restauration de la sauvegarde ||restoring backup ||restaurando la copia ||END
 E||aucune sauvegarde du shell dans ~/.local/share/lickintosh/backups||no shell backup in ~/.local/share/lickintosh/backups||no hay copias del shell en ~/.local/share/lickintosh/backups||END
 F||la sauvegarde ne demarre pas non plus : lis ||the backup does not start either: read ||la copia tampoco arranca: lee ||END
+F||Module presse-papiers natif (Lickintosh.Clipboard)||Native clipboard module (Lickintosh.Clipboard)||Modulo portapapeles nativo (Lickintosh.Clipboard)||END
+F||module presse-papiers absent, etape ignoree||clipboard module missing, step skipped||modulo portapapeles ausente, paso omitido||END
+F||prerequis manquants pour le presse-papiers natif, etape ignoree||missing prerequisites for native clipboard, step skipped||faltan prerequisitos para el portapapeles nativo, paso omitido||END
+F||echec de la compilation du presse-papiers natif (wl-copy reste utilise)||native clipboard build failed (wl-copy stays in use)||fallo en la compilacion del portapapeles nativo (se sigue usando wl-copy)||END

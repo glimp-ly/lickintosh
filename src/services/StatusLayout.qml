@@ -8,6 +8,9 @@ Singleton {
     id: root
 
     readonly property var ids: O.DEFAULT_ORDER
+    readonly property bool isBottomBar: ShellConfig.options.topbar.position === "bottom"
+    readonly property bool effectiveFloating: ShellConfig.options.topbar.floating && ShellConfig.options.topbar.background !== "none"
+    readonly property int topBarOffset: root.effectiveFloating ? 6 : 0
 
     readonly property var controlIds: root.order.filter(function (id) { return id.indexOf("qc:") === 0 })
 

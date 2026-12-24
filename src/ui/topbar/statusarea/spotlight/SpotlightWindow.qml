@@ -372,7 +372,7 @@ Scope {
         { title: "Screenshot écran",     description: "Prefix: > | Capture totale",           screenshotMode: "screen", icon: "screenshot/monitor.svg", keywords: ["screenshot", "capture", "ecran", "screen", "full"], instantClose: true },
         { title: "Screenshot fenêtre",   description: "Prefix: > | Capture fenêtre active",   screenshotMode: "window", icon: "screenshot/monitor.svg", keywords: ["screenshot", "capture", "fenetre", "window", "active"], instantClose: true },
         { title: "Sélecteur de couleur", description: "Prefix: > | Copier une couleur (hex)", cmd: "sleep 0.5 && hyprpicker -a", icon: "color-picker", keywords: ["color", "couleur", "picker", "hex", "pipette"], instantClose: true },
-        { title: "Google Lens",          description: "Prefix: > | Recherche visuelle",       cmd: "~/.cache/quickshell/spotlight_lens.sh", icon: "search.svg", keywords: ["lens", "image", "visuelle"], instantClose: true },
+        { title: "Google Lens",          description: "Prefix: > | Recherche visuelle",       screenshotMode: "lens", icon: "search.svg", keywords: ["lens", "image", "visuelle"], instantClose: true },
         { title: "Lock",                 description: "Prefix: > | Verrouiller",              cmd: "hyprlock", icon: "lock.svg", keywords: ["lock", "verrouiller", "verrou"] },
         { title: "Sleep",                description: "Prefix: > | Veille",                   cmd: "systemctl suspend", icon: "indicator.svg", keywords: ["sleep", "veille", "suspend"] },
         { title: "Hibernate",            description: "Prefix: > | Veille prolongée",         cmd: "systemctl hibernate", icon: "system-suspend-hibernate", keywords: ["hibernate", "hiberner", "veille prolongee"] },

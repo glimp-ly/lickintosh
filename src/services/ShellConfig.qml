@@ -77,6 +77,7 @@ Singleton {
                 property bool showSpotlight:     true
                 property string clockFormat:  "ddd d MMM HH:mm"
                 property int    barHeight:    30
+                property string position:     "top"
                 property string background:   "none"
                 property bool   floating:     false
                 property real   backgroundOpacity: 0.85
@@ -88,6 +89,7 @@ Singleton {
             property JsonObject dockAppearance: JsonObject {
                 property bool enable:            true
                 property bool enabled:           true
+                property string position:        "bottom"
                 property real height:            52
                 property bool hoverToReveal:     true
                 property bool monochromeIcons:   false

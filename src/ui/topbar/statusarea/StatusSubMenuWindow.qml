@@ -64,7 +64,7 @@ Scope {
                 BoxGlass {
                     id: menuContainer
                     x:      Math.min(Math.max(root.xPos - 20, 10), screen.width - width - 10)
-                    y:      36 + (ShellConfig.options.topbar.floating ? 6 : 0)
+                    y:      StatusLayout.isBottomBar ? Math.max(10, screen.height - height - 36 - StatusLayout.topBarOffset) : (36 + StatusLayout.topBarOffset)
                     width:  320
                     height: loader.item ? loader.item.implicitHeight : 0
                     z:      1
@@ -74,7 +74,7 @@ Scope {
                     light:       "#20ffffff"
                     opacity:         (root.opened && panel.entered) ? 1 : 0
                     scale:           (root.opened && panel.entered) ? 1 : 0.95
-                    transformOrigin: Item.Top
+                    transformOrigin: StatusLayout.isBottomBar ? Item.Bottom : Item.Top
                     Behavior on opacity { NumberAnimation { duration: ShellMotion.fade(); easing.type: Easing.BezierSpline; easing.bezierCurve: ShellMotion.effectsCurve } }
                     Behavior on scale { NumberAnimation { duration: ShellMotion.fade(); easing.type: Easing.BezierSpline; easing.bezierCurve: ShellMotion.effectsCurve } }
 

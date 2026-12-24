@@ -23,6 +23,9 @@ Rectangle {
     signal toggleBluetooth(int xPos)
     signal toggleBattery(int xPos)
     signal toggleVolume(int xPos)
+    signal toggleDisplay(int xPos)
+    signal toggleMirror(int xPos)
+    signal toggleClipboard(int xPos)
 
     property var hostWindow: null
     property var notifServer: null
@@ -39,13 +42,15 @@ Rectangle {
     implicitHeight: themeHeight
     color:          themeBackground
 
-    readonly property bool floating: ShellConfig.options.topbar.floating
+    readonly property bool floating: StatusLayout.effectiveFloating
     readonly property real bgOpacity: ShellConfig.options.topbar.backgroundOpacity
     radius: root.floating ? 14 : 0
-    anchors.top:   parent.top
+    anchors.top:   StatusLayout.isBottomBar ? undefined : parent.top
+    anchors.bottom: StatusLayout.isBottomBar ? parent.bottom : undefined
     anchors.left:  parent.left
     anchors.right: parent.right
-    anchors.topMargin:   root.floating ? 6 : 0
+    anchors.topMargin:   !StatusLayout.isBottomBar && root.floating ? 6 : 0
+    anchors.bottomMargin: StatusLayout.isBottomBar && root.floating ? 6 : 0
     anchors.leftMargin:  root.floating ? 10 : 0
     anchors.rightMargin: root.floating ? 10 : 0
 
@@ -136,6 +141,9 @@ Rectangle {
                 onToggleBluetooth: (x) => root.toggleBluetooth(x)
                 onToggleBattery:    (x) => root.toggleBattery(x)
                 onToggleVolume:    (x) => root.toggleVolume(x)
+                onToggleDisplay:   (x) => root.toggleDisplay(x)
+                onToggleMirror:    (x) => root.toggleMirror(x)
+                onToggleClipboard: (x) => root.toggleClipboard(x)
             }
         }
     }
@@ -172,7 +180,7 @@ Rectangle {
         readonly property real notchCenterX: Math.max(root.notchZoneLeft + _safeHalfWidth,
                                                         Math.min(root.width / 2, root.notchZoneRight - _safeHalfWidth))
         x: notchCenterX - width / 2
-        y: (root.themeHeight - 26) / 2
+        y: StatusLayout.isBottomBar ? (root.height - height - (root.themeHeight - 26) / 2) : ((root.themeHeight - 26) / 2)
         width:  root.notchTargetWidth
         height: root.notchTargetHeight
         radius: root.notchTargetRadius

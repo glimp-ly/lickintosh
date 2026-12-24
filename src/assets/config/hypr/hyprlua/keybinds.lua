@@ -44,6 +44,8 @@ end
 hl.bind(mainMod .. " + PRINT", hl.dsp.global("lickintosh:screenshot"))
 hl.bind(mainMod .. " + SHIFT + PRINT", hl.dsp.global("lickintosh:screenshot-screen"))
 hl.bind(mainMod .. " + CTRL + PRINT", hl.dsp.global("lickintosh:screenshot-window"))
+hl.bind(mainMod .. " + CTRL + K", hl.dsp.global("lickintosh:osk"))
+hl.bind(mainMod .. " + SHIFT + V", hl.dsp.global("lickintosh:clipboard"))
 
 for i = 1, 10 do
     local key = i % 10

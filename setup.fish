@@ -184,9 +184,26 @@ set -g managed shell.qml settings.qml installer.qml components services ui tools
 set -g required_tools 'magick|convert:imagemagick' brightnessctl:brightnessctl playerctl:playerctl wl-copy:wl-clipboard grim:grim slurp:slurp hyprpicker:hyprpicker jq:jq curl:curl xdg-open:xdg-utils xdg-user-dir:xdg-user-dirs pw-dump:pipewire wpctl:wireplumber nmcli:networkmanager bluetoothctl:bluez upower:upower powerprofilesctl:power-profiles-daemon 'wpa_supplicant|iwctl:wpa_supplicant' hyprpolkitagent:hyprpolkitagent dconf:dconf qt6ct:qt6ct hyprpm:hyprpm
 
 set -l orig_argv $argv
-argparse skip-deps no-launch no-hypr reinstall doctor uninstall rollback y/yes deps-plan deps-only gui cli plugin-hyprpm plugin-local pkexec -- $argv; or exit 1
+argparse skip-deps no-launch no-hypr reinstall doctor uninstall rollback y/yes deps-plan deps-only gui cli plugin-hyprpm plugin-local agent -- $argv; or exit 1
 set -q _flag_yes; and set -g assume_yes 1
-set -q _flag_pkexec; and set -gx LICKINTOSH_ROOT_CMD pkexec
+if set -q _flag_agent
+    set -g assume_yes 1
+    set -g _flag_cli 1
+    set -g agent_mode 1
+    if command -q pkexec
+        set -gx LICKINTOSH_ROOT_CMD pkexec
+        if not pgrep -u (id -u) -f 'polkit-gnome|hyprpolkitagent|polkit-kde|lxpolkit|mate-polkit|xfce-polkit' >/dev/null 2>&1
+            for pa in /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 /usr/libexec/hyprpolkitagent /usr/lib/hyprpolkitagent /usr/lib/polkit-kde-authentication-agent-1
+                if test -x $pa
+                    nohup $pa >/dev/null 2>&1 &
+                    disown
+                    sleep 0.4
+                    break
+                end
+            end
+        end
+    end
+end
 
 if test (id -u) -eq 0
     msg "Ne lance pas setup.fish en root : les fichiers seraient installes pour root. Il demande sudo lui-meme quand il en a besoin." >&2
@@ -305,10 +322,8 @@ function hpm_prepare
     set -l me (id -un)
     set -l grp (id -gn)
     set -l store /var/cache/hyprpm/$me
-    if not test -d $store/headersRoot; or test (stat -c %U $store 2>/dev/null) != $me
-        msg "    hyprpm : preparation du dossier d'etat $store"
-        as_root sh -c 'mkdir -p -m 755 /var/cache/hyprpm "$1" "$1/headersRoot" && chown -R "$2" "$1" && chmod -R u+rwX,go+rX "$1"' sh $store $me:$grp
-    end
+    msg "    hyprpm : preparation du dossier d'etat $store"
+    as_root sh -c 'mkdir -p -m 755 /var/cache/hyprpm "$1" "$1/headersRoot" && chown -R "$2" "$1" && chmod -R u+rwX,go+rX "$1"' sh $store $me:$grp
     mkdir -p ~/.local/share/hyprpm ~/.cache/hyprpm 2>/dev/null
     for d in ~/.local/share/hyprpm ~/.cache/hyprpm ~/.local/state/hyprpm
         test -e $d; and test (stat -c %U $d) != $me; and as_root chown -R $me:$grp $d
@@ -446,8 +461,6 @@ end
 function as_root
     if set -q LICKINTOSH_ROOT_CMD
         $LICKINTOSH_ROOT_CMD $argv
-    else if not isatty stdin; and command -q pkexec; and begin; test -n "$WAYLAND_DISPLAY"; or test -n "$DISPLAY"; end
-        pkexec $argv
     else if command -q sudo
         sudo $argv
     else if command -q doas
@@ -1701,6 +1714,7 @@ else
     if git -C $repo_active rev-parse --verify -q origin/$hpm_branch >/dev/null 2>&1
         set hpm_branch origin/$hpm_branch
     end
+    rm -f $plug_root/hyprpm-managed
     set -l use_hpm 1
     if set -q _flag_plugin_local
         set use_hpm 0
@@ -1747,10 +1761,7 @@ else
     else
         test $use_hpm -eq 1; and msg "    hyprpm indisponible ou en echec : compilation locale du plugin"
         run_logged "plugin (cmake)" env LICKINTOSH_REPO=$repo_active sh $src/tools/lickintosh-plugin rebuild --no-restart
-        if test $status -eq 0
-            rm -f $plug_root/hyprpm-managed
-            set plug_ok 1
-        end
+        test $status -eq 0; and set plug_ok 1
     end
     if test $plug_ok -eq 1
         set plugin_changed 1
@@ -1758,6 +1769,21 @@ else
     else
         msg "    echec de la compilation : le verre utilisera la capture classique"
         set -a warnings "plugin du verre : compilation echouee (relance setup.fish apres avoir installe les dependances de developpement de Hyprland)"
+    end
+end
+
+say "Module presse-papiers natif (Lickintosh.Clipboard)"
+if not test -f $src/modules/clipboard/CMakeLists.txt
+    msg "    module presse-papiers absent, etape ignoree"
+else if not command -q cmake; or not command -q ninja; or not command -q wayland-scanner; or not pkg-config --exists wayland-client Qt6Qml
+    msg "    prerequis manquants pour le presse-papiers natif, etape ignoree"
+else
+    set -l clip_build ~/.local/share/lickintosh/build/clipboard
+    rm -rf $clip_build
+    if run_logged "presse-papiers (cmake)" sh -c 'cmake -S "$1" -B "$2" -G Ninja -DCMAKE_BUILD_TYPE=Release -DLICKINTOSH_QML_INSTALL_DIR="$3" && cmake --build "$2" && cmake --install "$2"' sh $src/modules/clipboard $clip_build $plug_qml
+        msg "    module QML installe dans $plug_qml/Lickintosh/Clipboard"
+    else
+        msg "    echec de la compilation du presse-papiers natif (wl-copy reste utilise)"
     end
 end
 
@@ -1966,4 +1992,25 @@ else
             set -a warnings "lancement de Quickshell non confirme (voir "(shell_log_path)")"
         end
     end
+end
+
+if set -q _flag_agent
+    say "Debug agent"
+    msg "    depot : $repo (branche "(git -C $repo rev-parse --abbrev-ref HEAD 2>/dev/null)", commit "(git -C $repo rev-parse --short HEAD 2>/dev/null)")"
+    msg "    shell : $qs_dst"
+    test -n "$shell_backup_dir"; and msg "    sauvegarde : $shell_backup_dir"
+    msg "    journal : "(shell_log_path)" (verdict : $launch_verdict)"
+    if test -f (shell_log_path)
+        msg "    dernier lancement (shell.log) :"
+        for l in (shell_log_last_session | tail -n 25)
+            msg "      $l"
+        end
+    end
+    if test -n "$HYPRLAND_INSTANCE_SIGNATURE"; and command -q hyprctl
+        msg "    plugins Hyprland :"
+        for l in (hyprctl plugin list 2>/dev/null | grep -E 'Plugin |no plugins')
+            msg "      $l"
+        end
+    end
+    run_doctor
 end

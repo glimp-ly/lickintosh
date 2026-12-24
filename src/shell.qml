@@ -9,6 +9,8 @@ import qs.ui.topbar.statusarea
 import qs.ui.topbar.statusarea.ai
 import qs.ui.topbar.statusarea.battery
 import qs.ui.topbar.statusarea.volume
+import qs.ui.topbar.statusarea.display
+import qs.ui.topbar.statusarea.clipboard
 import qs.ui.topbar.statusarea.controlcenter.panels
 import qs.ui.topbar.statusarea.notifcenter
 import qs.ui.topbar
@@ -41,6 +43,11 @@ ShellRoot {
     property int  batteryX:          0
     property bool volumeOpened:      false
     property int  volumeX:           0
+    property bool displayOpened:     false
+    property int  displayX:          0
+    property bool mirrorOpened:      false
+    property int  mirrorX:           0
+    property int  clipboardX:        0
     property bool interfaceShown:    false
     property bool startupDecided:    false
 
@@ -57,13 +64,16 @@ ShellRoot {
             appRoot.bluetoothOpened   = false
             appRoot.batteryOpened     = false
             appRoot.volumeOpened      = false
+            appRoot.displayOpened     = false
+            appRoot.mirrorOpened      = false
+            ClipboardState.opened     = false
             NotchState.close()
         }
     }
 
     readonly property bool anySubmenuOpened: ccOpened || appleMenuOpened || aboutOpened ||
         spotlightOpened || aiOpened || notifCenterOpened || wifiOpened || bluetoothOpened ||
-        batteryOpened || volumeOpened || NotchState.expanded
+        batteryOpened || volumeOpened || displayOpened || mirrorOpened || ClipboardState.opened || NotchState.expanded
 
     // One focus grab shared by every top bar. Each screen's bar used to carry its
     // own grab whitelisting only its own window; Hyprland keeps a single grab, so
@@ -83,9 +93,9 @@ ShellRoot {
             required property var modelData
             property bool _revealed: true
             readonly property int barHeight: 32
-            readonly property int barTopOffset: ShellConfig.options.topbar.floating ? 6 : 0
+            readonly property int barTopOffset: StatusLayout.topBarOffset
             screen: modelData
-            anchors { top: true; left: true; right: true }
+            anchors { top: !StatusLayout.isBottomBar; bottom: StatusLayout.isBottomBar; left: true; right: true }
             implicitHeight: 420
             color: "transparent"
             exclusionMode: ExclusionMode.Normal
@@ -138,7 +148,7 @@ ShellRoot {
 
             MouseArea {
                 id: _topBarTriggerZone
-                anchors { top: parent.top; left: parent.left; right: parent.right }
+                anchors { top: StatusLayout.isBottomBar ? undefined : parent.top; bottom: StatusLayout.isBottomBar ? parent.bottom : undefined; left: parent.left; right: parent.right }
                 height: 4
                 hoverEnabled: true
                 visible: ShellConfig.options.menuBar.autoHide && !topBarWindow._revealed
@@ -166,9 +176,14 @@ ShellRoot {
                 id: _topBarItem
                 hostWindow:       topBarWindow
                 notifServer:      _globalNotifServer
-                anchors.topMargin: (ShellConfig.options.menuBar.autoHide && !topBarWindow._revealed) ? -(topBarWindow.barHeight + topBarWindow.barTopOffset) : topBarWindow.barTopOffset
+                anchors.topMargin: StatusLayout.isBottomBar ? 0 : ((ShellConfig.options.menuBar.autoHide && !topBarWindow._revealed) ? -(topBarWindow.barHeight + topBarWindow.barTopOffset) : topBarWindow.barTopOffset)
+                anchors.bottomMargin: !StatusLayout.isBottomBar ? 0 : ((ShellConfig.options.menuBar.autoHide && !topBarWindow._revealed) ? -(topBarWindow.barHeight + topBarWindow.barTopOffset) : topBarWindow.barTopOffset)
                 Behavior on anchors.topMargin {
-                    enabled: ShellConfig.options.menuBar.autoHide
+                    enabled: ShellConfig.options.menuBar.autoHide && !StatusLayout.isBottomBar
+                    NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+                }
+                Behavior on anchors.bottomMargin {
+                    enabled: ShellConfig.options.menuBar.autoHide && StatusLayout.isBottomBar
                     NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
                 }
 
@@ -196,6 +211,9 @@ ShellRoot {
                 onToggleBluetooth:    (x) => { appRoot.bluetoothX = x; appRoot.bluetoothOpened = !appRoot.bluetoothOpened }
                 onToggleBattery:      (x) => { appRoot.batteryX = x; appRoot.batteryOpened = !appRoot.batteryOpened }
                 onToggleVolume:       (x) => { appRoot.volumeX = x; appRoot.volumeOpened = !appRoot.volumeOpened }
+                onToggleDisplay:      (x) => { appRoot.displayX = x; appRoot.displayOpened = !appRoot.displayOpened }
+                onToggleMirror:       (x) => { appRoot.mirrorX = x; appRoot.mirrorOpened = !appRoot.mirrorOpened }
+                onToggleClipboard:    (x) => { appRoot.clipboardX = x; ClipboardState.opened = !ClipboardState.opened }
             }
         }
     }
@@ -237,6 +255,7 @@ ShellRoot {
     LazyLoader { active: appRoot.interfaceShown && !GameMode.enabled; DesktopLayer {} }
     LazyLoader { active: appRoot.interfaceShown && ScreenshotState.active; ScreenshotOverlay {} }
     LazyLoader { active: ScreenshotState.thumbVisible; ScreenshotThumb {} }
+    LazyLoader { active: appRoot.interfaceShown && ScreenshotState.annotateOpen; ScreenshotAnnotate {} }
     LazyLoader { active: appRoot.interfaceShown && OskState.opened; OskWindow {} }
     WidgetGallery {}
     LazyLoader { active: appRoot.interfaceShown && ShellConfig.options.dockAppearance.enabled; Dock {} }
@@ -359,6 +378,33 @@ ShellRoot {
         onCloseRequested: appRoot.volumeOpened = false
         contentComponent: Component {
             VolumePanel {}
+        }
+    }
+
+    StatusSubMenuWindow {
+        opened: appRoot.displayOpened
+        xPos: appRoot.displayX
+        onCloseRequested: appRoot.displayOpened = false
+        contentComponent: Component {
+            DisplayPanel {}
+        }
+    }
+
+    StatusSubMenuWindow {
+        opened: appRoot.mirrorOpened
+        xPos: appRoot.mirrorX
+        onCloseRequested: appRoot.mirrorOpened = false
+        contentComponent: Component {
+            MirrorPanel {}
+        }
+    }
+
+    StatusSubMenuWindow {
+        opened: ClipboardState.opened
+        xPos: appRoot.clipboardX > 0 ? appRoot.clipboardX : 960
+        onCloseRequested: ClipboardState.opened = false
+        contentComponent: Component {
+            ClipboardPanel {}
         }
     }
 }

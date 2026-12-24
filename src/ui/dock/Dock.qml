@@ -21,6 +21,16 @@ Scope {
     readonly property real magScale2:    ShellConfig.options.dockAppearance.magnificationEnabled ? (1.0 + (ShellConfig.options.dockAppearance.magnification - 1.0) * 0.5) : 1.0
     readonly property real magScale3:    ShellConfig.options.dockAppearance.magnificationEnabled ? (1.0 + (ShellConfig.options.dockAppearance.magnification - 1.0) * 0.16) : 1.0
     readonly property int  hoverRegionH: 4
+    readonly property string dockPosition: ShellConfig.options.dockAppearance.position || "bottom"
+    onDockPositionChanged: {
+        _dockWinLoader.active = false
+        Qt.callLater(function() { _dockWinLoader.active = true })
+    }
+    readonly property bool isVertical:   dockPosition === "left" || dockPosition === "right"
+    readonly property bool isTop:        dockPosition === "top"
+    readonly property bool isLeft:       dockPosition === "left"
+    readonly property bool isRight:      dockPosition === "right"
+    readonly property bool isBottom:     !isVertical && !isTop
 
     property bool pinned:         !ShellConfig.options.dockAppearance.hoverToReveal
     property var  clientList:     []
@@ -29,6 +39,7 @@ Scope {
     property var  cycleIndex:     ({})
     property string tooltipText:    ""
     property real   tooltipCenterX: 0
+    property real   tooltipCenterY: 0
     property bool   tooltipVisible: false
 
     property bool   menuVisible:    false
@@ -635,6 +646,7 @@ Scope {
     }
 
     Loader {
+        id: _dockWinLoader
         active: true
         sourceComponent: Component {
             PanelWindow {
@@ -653,8 +665,14 @@ Scope {
                 WlrLayershell.namespace:     "quickshell:dock"
                 WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
-                anchors { bottom: true; left: true; right: true }
-                implicitHeight: dockRoot.dockHeight + 80
+                anchors {
+                    bottom: dockRoot.isBottom || dockRoot.isVertical
+                    top:    dockRoot.isTop || dockRoot.isVertical
+                    left:   dockRoot.isLeft || !dockRoot.isVertical
+                    right:  dockRoot.isRight || !dockRoot.isVertical
+                }
+                implicitWidth:  dockRoot.isVertical ? (dockRoot.dockHeight + 80) : screen.width
+                implicitHeight: dockRoot.isVertical ? screen.height : (dockRoot.dockHeight + 80)
                 exclusiveZone:  dockRoot.pinned ? (dockRoot.dockHeight + 8) : 0
                 color:          "transparent"
 
@@ -664,7 +682,9 @@ Scope {
                     id: dockBackdrop
                     wallpaperPath: GlassWallpaper.path
                     screenSize: Qt.size(dockWin.screen.width, dockWin.screen.height)
-                    windowPosition: Qt.point(0, dockWin.screen.height - dockWin.height)
+                    windowPosition: dockRoot.isBottom ? Qt.point(0, dockWin.screen.height - dockWin.height)
+                                  : dockRoot.isRight  ? Qt.point(dockWin.screen.width - dockWin.width, 0)
+                                  : Qt.point(0, 0)
                     captureWindows: ShellConfig.options.glass.captureWindows
                     captureInterval: ShellConfig.options.glass.captureIntervalMs
                     windowOpacity: ShellConfig.options.glass.windowOpacity
@@ -676,22 +696,24 @@ Scope {
 
                 MouseArea {
                     id: dockMouseArea
-                    height: parent.height
-                    anchors {
-                        horizontalCenter: parent.horizontalCenter
-                        top:              parent.top
-                        topMargin: {
-                            var revealed = dockRoot.pinned
-                                           ? !dockRoot.fullscreenActive
-                                           : dockRoot._dockReveal
-                            return revealed ? 0
-                                            : (dockWin.implicitHeight - dockRoot.hoverRegionH)
-                        }
-                    }
-                    implicitWidth: dockContainer.width
+                    readonly property bool revealed: dockRoot.pinned ? !dockRoot.fullscreenActive : dockRoot._dockReveal
+                    width:  dockRoot.isVertical ? parent.width : dockContainer.width
+                    height: dockRoot.isVertical ? dockContainer.height : parent.height
+                    x: dockRoot.isLeft  ? (revealed ? 0 : -(dockWin.implicitWidth - dockRoot.hoverRegionH))
+                     : dockRoot.isRight ? (revealed ? 0 : (dockWin.implicitWidth - dockRoot.hoverRegionH))
+                     : (parent.width - width) / 2
+                    y: dockRoot.isBottom ? (revealed ? 0 : (dockWin.implicitHeight - dockRoot.hoverRegionH))
+                     : dockRoot.isTop    ? (revealed ? 0 : -(dockWin.implicitHeight - dockRoot.hoverRegionH))
+                     : (parent.height - height) / 2
                     hoverEnabled:  true
 
-                    Behavior on anchors.topMargin {
+                    Behavior on x {
+                        enabled: dockRoot.isVertical
+                        NumberAnimation { duration: 380; easing.type: Easing.OutQuart }
+                    }
+
+                    Behavior on y {
+                        enabled: !dockRoot.isVertical
                         NumberAnimation { duration: 380; easing.type: Easing.OutQuart }
                     }
 
@@ -724,15 +746,16 @@ Scope {
 
                     Item {
                         id: dockContainer
-                        anchors {
-                            horizontalCenter: parent.horizontalCenter
-                            bottom:           parent.bottom
-                            bottomMargin:     8
-                        }
-                        width:  dockRow.implicitWidth + dockRoot.dockPadH * 2
-                        height: dockRoot.dockHeight
+                        x: dockRoot.isLeft ? 8 : (dockRoot.isRight ? parent.width - width - 8 : 0)
+                        y: dockRoot.isTop  ? 8 : (dockRoot.isBottom ? parent.height - height - 8 : 0)
+                        width:  dockRoot.isVertical ? dockRoot.dockHeight : (dockRow.implicitWidth + dockRoot.dockPadH * 2)
+                        height: dockRoot.isVertical ? (dockRow.implicitHeight + dockRoot.dockPadH * 2) : dockRoot.dockHeight
 
                         Behavior on width {
+                            NumberAnimation { duration: 90; easing.type: Easing.OutQuad }
+                        }
+
+                        Behavior on height {
                             NumberAnimation { duration: 90; easing.type: Easing.OutQuad }
                         }
 
@@ -773,13 +796,10 @@ Scope {
                             visible:      Theme.plainSurfaces
                         }
 
-                        Row {
+                        Grid {
                             id: dockRow
-                            anchors {
-                                verticalCenter: parent.verticalCenter
-                                left:           parent.left
-                                leftMargin:     dockRoot.dockPadH
-                            }
+                            columns: dockRoot.isVertical ? 1 : 999
+                            anchors.centerIn: parent
                             spacing: dockRoot.iconSpacing
 
                             Repeater {
@@ -801,10 +821,11 @@ Scope {
                                     iconIndex:     index
                                     totalIcons:    _pinnedRepeater.count + 1 + _activeRepeater.count
                                     dockHovered:   _magArea.containsMouse
-                                    mouseXInDock:  _magArea.mouseX
+                                    mouseXInDock:  dockRoot.isVertical ? _magArea.mouseY : _magArea.mouseX
                                     tooltipTarget: dockContainer
                                     menuTarget:    dockContainer
-                                    menuYOffset:   dockWin.screen.height - (dockRoot.dockHeight + 80)
+                                    menuXOffset:   dockBackdrop.windowPosition.x
+                                    menuYOffset:   dockBackdrop.windowPosition.y
                                     groupKey:      _groupKey
                                     isPinnedApp:   true
                                     instances:     _inst
@@ -864,10 +885,11 @@ Scope {
                                     iconIndex:     _pinnedRepeater.count + 1 + index
                                     totalIcons:    _pinnedRepeater.count + 1 + _activeRepeater.count
                                     dockHovered:   _magArea.containsMouse
-                                    mouseXInDock:  _magArea.mouseX
+                                    mouseXInDock:  dockRoot.isVertical ? _magArea.mouseY : _magArea.mouseX
                                     tooltipTarget: dockContainer
                                     menuTarget:    dockContainer
-                                    menuYOffset:   dockWin.screen.height - (dockRoot.dockHeight + 80)
+                                    menuXOffset:   dockBackdrop.windowPosition.x
+                                    menuYOffset:   dockBackdrop.windowPosition.y
                                     groupKey:      modelData.key
                                     isPinnedApp:   false
                                     instances:     modelData.instances
@@ -877,12 +899,12 @@ Scope {
                             }
 
                             Item {
-                                width:  12
-                                height: dockRoot.baseIconSize * 0.75
-                                anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+                                width:  dockRoot.isVertical ? dockRoot.baseIconSize * 0.75 : 12
+                                height: dockRoot.isVertical ? 12 : dockRoot.baseIconSize * 0.75
                                 Rectangle {
                                     anchors.centerIn: parent
-                                    width: 1; height: parent.height
+                                    width:  dockRoot.isVertical ? parent.width : 1
+                                    height: dockRoot.isVertical ? 1 : parent.height
                                     color: "#55ffffff"; radius: 1
                                 }
                             }
@@ -900,10 +922,11 @@ Scope {
                                     appIconPath:   dockRoot.fileIconPath(modelData)
                                     instanceCount: 0
                                     dockHovered:   _magArea.containsMouse
-                                    mouseXInDock:  _magArea.mouseX
+                                    mouseXInDock:  dockRoot.isVertical ? _magArea.mouseY : _magArea.mouseX
                                     tooltipTarget: dockContainer
                                     menuTarget:    dockContainer
-                                    menuYOffset:   dockWin.screen.height - (dockRoot.dockHeight + 80)
+                                    menuXOffset:   dockBackdrop.windowPosition.x
+                                    menuYOffset:   dockBackdrop.windowPosition.y
                                     groupKey:      modelData.path
                                     isPinnedApp:   false
                                     instances:     []
@@ -927,10 +950,11 @@ Scope {
                                 appIconPath:   IconResolver.byName("user-trash")
                                 instanceCount: 0
                                 dockHovered:   _magArea.containsMouse
-                                mouseXInDock:  _magArea.mouseX
+                                mouseXInDock:  dockRoot.isVertical ? _magArea.mouseY : _magArea.mouseX
                                 tooltipTarget: dockContainer
                                 menuTarget:    dockContainer
-                                menuYOffset:   dockWin.screen.height - (dockRoot.dockHeight + 80)
+                                menuXOffset:   dockBackdrop.windowPosition.x
+                                menuYOffset:   dockBackdrop.windowPosition.y
                                 groupKey:      "__trash__"
                                 isPinnedApp:   false
                                 instances:     []
@@ -941,16 +965,12 @@ Scope {
 
                             Item {
                                 id: _pinIconWrap
-                                width:  dockRoot.baseIconSize
-                                height: dockRoot.baseIconSize + 14
+                                width:  dockRoot.isVertical ? (dockRoot.baseIconSize + 14) : dockRoot.baseIconSize
+                                height: dockRoot.isVertical ? dockRoot.baseIconSize : (dockRoot.baseIconSize + 14)
 
                                 Item {
                                     id: _pinIconContainer
-                                    anchors {
-                                        bottom:           parent.bottom
-                                        bottomMargin:     12
-                                        horizontalCenter: parent.horizontalCenter
-                                    }
+                                    anchors.centerIn: parent
                                     width:  dockRoot.baseIconSize
                                     height: dockRoot.baseIconSize
 
@@ -1023,10 +1043,12 @@ Scope {
                             id: _globalTip
                             visible:      dockRoot.tooltipVisible
                             z:            9999
-                            x:            Math.max(4, Math.min(
-                                              dockRoot.tooltipCenterX - width / 2,
-                                              parent.width - width - 4))
-                            y:            -height - 10
+                            x:            dockRoot.isLeft  ? (parent.width + 10)
+                                        : dockRoot.isRight ? (-width - 10)
+                                        : Math.max(4, Math.min(dockRoot.tooltipCenterX - width / 2, parent.width - width - 4))
+                            y:            dockRoot.isBottom ? (-height - 10)
+                                        : dockRoot.isTop    ? (parent.height + 10)
+                                        : Math.max(4, Math.min(dockRoot.tooltipCenterY - height / 2, parent.height - height - 4))
                             width:        _globalTipText.implicitWidth + 20
                             height:       28
                             radius:       8
@@ -1045,6 +1067,7 @@ Scope {
                             }
 
                             Canvas {
+                                visible: dockRoot.isBottom
                                 anchors {
                                     top:              parent.bottom
                                     horizontalCenter: parent.horizontalCenter
@@ -1431,6 +1454,7 @@ Scope {
         property bool   isPinnedApp:   false
         property var    instances:     []
         property string menuMode:      "app"
+        property real   menuXOffset:   0
         property real   menuYOffset:   0
         property bool   reorderable:   false
         property int    orderIndex:    -1
@@ -1450,7 +1474,8 @@ Scope {
         }
 
         transform: Translate {
-            x: iconItem._visualShiftSlots * (dockRoot.baseIconSize + dockRoot.iconSpacing)
+            x: dockRoot.isVertical ? 0 : iconItem._visualShiftSlots * (dockRoot.baseIconSize + dockRoot.iconSpacing)
+            y: dockRoot.isVertical ? iconItem._visualShiftSlots * (dockRoot.baseIconSize + dockRoot.iconSpacing) : 0
         }
 
         z: (iconItem.reorderable && dockRoot.dragListId === iconItem.dragGroupId &&
@@ -1459,7 +1484,7 @@ Scope {
         signal clicked()
         signal reorderRequested(int fromIndex, int toIndex)
 
-        readonly property real iconCenterX: x + dockRoot.baseIconSize / 2
+        readonly property real iconCenterX: (dockRoot.isVertical ? y : x) + dockRoot.baseIconSize / 2
         readonly property real slotWidth:   dockRoot.baseIconSize + dockRoot.iconSpacing
         readonly property real distSlots: {
             if (!dockHovered) return 999
@@ -1476,31 +1501,49 @@ Scope {
             return 1.0 + falloff * (dockRoot.magScale1 - 1.0)
         }
 
-        width:  dockRoot.baseIconSize * magFactor
-        height: dockRoot.baseIconSize + 14
+        width:  dockRoot.isVertical ? (dockRoot.baseIconSize + 14) : (dockRoot.baseIconSize * magFactor)
+        height: dockRoot.isVertical ? (dockRoot.baseIconSize * magFactor) : (dockRoot.baseIconSize + 14)
 
         Behavior on width {
             NumberAnimation { duration: 90; easing.type: Easing.OutQuad }
         }
 
+        Behavior on height {
+            NumberAnimation { duration: 90; easing.type: Easing.OutQuad }
+        }
+
         Behavior on x {
-            enabled: !_iconMa.pressed
+            enabled: !_iconMa.pressed && !dockRoot.isVertical
+            NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+        }
+
+        Behavior on y {
+            enabled: !_iconMa.pressed && dockRoot.isVertical
             NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
         }
 
         Item {
             id: _iconContainer
-            anchors {
-                bottom:           parent.bottom
-                bottomMargin:     12 + (iconItem.magFactor - 1) * 34
-                horizontalCenter: parent.horizontalCenter
-            }
+            readonly property real popShift: (iconItem.magFactor - 1) * 34
+            x: dockRoot.isLeft  ? (12 + popShift)
+             : dockRoot.isRight ? (parent.width - width - 12 - popShift)
+             : (parent.width - width) / 2
+            y: dockRoot.isBottom ? (parent.height - height - 12 - popShift)
+             : dockRoot.isTop    ? (12 + popShift)
+             : (parent.height - height) / 2
             width:           dockRoot.baseIconSize
             height:          dockRoot.baseIconSize
-            transformOrigin: Item.Bottom
+            transformOrigin: dockRoot.isBottom ? Item.Bottom
+                           : dockRoot.isTop    ? Item.Top
+                           : dockRoot.isLeft   ? Item.Left
+                           : Item.Right
             scale:           iconItem.magFactor
 
-            Behavior on anchors.bottomMargin {
+            Behavior on x {
+                NumberAnimation { duration: 90; easing.type: Easing.OutQuad }
+            }
+
+            Behavior on y {
                 NumberAnimation { duration: 90; easing.type: Easing.OutQuad }
             }
 
@@ -1576,7 +1619,7 @@ Scope {
                 onClicked: iconItem.clicked()
                 onPressed: function(mouse) {
                     _dragArmed       = false
-                    _pressLocalX     = mouse.x
+                    _pressLocalX     = dockRoot.isVertical ? mouse.y : mouse.x
                     _dragStartIndex  = iconItem.orderIndex
                     _appliedOffsetPx = 0
                 }
@@ -1589,15 +1632,16 @@ Scope {
                 }
                 onPositionChanged: function(mouse) {
                     if (!iconItem.reorderable || !pressed) return
+                    var coord = dockRoot.isVertical ? mouse.y : mouse.x
                     if (!_dragArmed) {
-                        if (Math.abs(mouse.x - _pressLocalX) < 6) return
+                        if (Math.abs(coord - _pressLocalX) < 6) return
                         _dragArmed = true
                         dockRoot.reorderDragActive = true
                         dockRoot.dragListId        = iconItem.dragGroupId
                         dockRoot.dragFromIndex      = _dragStartIndex
                         dockRoot.dragToIndex        = _dragStartIndex
                     }
-                    var correctedX  = mouse.x + _appliedOffsetPx
+                    var correctedX  = coord + _appliedOffsetPx
                     var deltaX      = correctedX - _pressLocalX
                     var rawSlots    = deltaX / iconItem.slotWidth
                     var currentSlots = dockRoot.dragToIndex - _dragStartIndex
@@ -1643,8 +1687,8 @@ Scope {
                 acceptedButtons: Qt.RightButton
                 cursorShape:     Qt.PointingHandCursor
                 onClicked: {
-                    var pt = iconItem.mapToItem(null, iconItem.width / 2, 0)
-                    dockRoot.openContextMenu(pt.x, pt.y + iconItem.menuYOffset, iconItem.appName, iconItem.groupKey,
+                    var pt = iconItem.mapToItem(null, iconItem.width / 2, iconItem.height / 2)
+                    dockRoot.openContextMenu(pt.x + iconItem.menuXOffset, pt.y + iconItem.menuYOffset, iconItem.appName, iconItem.groupKey,
                                               iconItem.isPinnedApp, iconItem.instances, iconItem.appIconPath,
                                               iconItem.menuMode)
                 }
@@ -1657,8 +1701,9 @@ Scope {
                 onTriggered: {
                     if (iconItem.tooltipTarget) {
                         var pt = iconItem.mapToItem(iconItem.tooltipTarget,
-                                                    iconItem.width / 2, 0)
+                                                    iconItem.width / 2, iconItem.height / 2)
                         dockRoot.tooltipCenterX = pt.x
+                        dockRoot.tooltipCenterY = pt.y
                     }
                     dockRoot.tooltipText = iconItem.instanceCount > 1
                         ? iconItem.appName + "  (" + iconItem.instanceCount + ")"
@@ -1668,12 +1713,14 @@ Scope {
             }
         }
 
-        Row {
-            anchors {
-                bottom:           parent.bottom
-                horizontalCenter: parent.horizontalCenter
-                bottomMargin:     1
-            }
+        Grid {
+            columns: dockRoot.isVertical ? 1 : 4
+            x: dockRoot.isLeft  ? 1
+             : dockRoot.isRight ? (parent.width - width - 1)
+             : (parent.width - width) / 2
+            y: dockRoot.isTop    ? 1
+             : dockRoot.isBottom ? (parent.height - height - 1)
+             : (parent.height - height) / 2
             spacing: 3
             visible: iconItem.instanceCount > 0
             Repeater {

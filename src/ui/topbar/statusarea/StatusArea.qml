@@ -11,6 +11,7 @@ import qs.ui.topbar.statusarea.battery
 import qs.ui.topbar.statusarea.bluetooth
 import qs.ui.topbar.statusarea.wifi
 import qs.ui.topbar.statusarea.clock
+import qs.ui.topbar.statusarea.notifcenter
 
 RowLayout {
     id: root
@@ -23,6 +24,9 @@ RowLayout {
     signal toggleBluetooth(int xPos)
     signal toggleBattery(int xPos)
     signal toggleVolume(int xPos)
+    signal toggleDisplay(int xPos)
+    signal toggleMirror(int xPos)
+    signal toggleClipboard(int xPos)
 
     property var hostWindow: null
     property int notifUnreadCount: 0
@@ -48,6 +52,7 @@ RowLayout {
         switch (id) {
         case "tray":          return trayComp
         case "btdevices":     return btDevicesComp
+        case "display":       return displayComp
         case "volume":        return volumeComp
         case "battery":       return batteryComp
         case "bluetooth":     return bluetoothComp
@@ -60,6 +65,7 @@ RowLayout {
         case "focus":         return focusComp
         case "record":        return recordComp
         case "mirror":        return mirrorComp
+        case "clipboard":     return clipboardComp
         default:              return id.indexOf("qc:") === 0 ? controlComp : null
         }
     }
@@ -76,18 +82,49 @@ RowLayout {
         root.otherWidth = w + n * root.spacing
     }
 
+    ListModel {
+        id: statusModel
+    }
+
+    function syncStatusModel() {
+        var target = StatusLayout.visibleIds
+        for (var r = statusModel.count - 1; r >= 0; r--) {
+            var cur = statusModel.get(r).statusId
+            if (target.indexOf(cur) === -1) statusModel.remove(r, 1)
+        }
+        for (var i = 0; i < target.length; i++) {
+            var id = target[i]
+            var found = -1
+            for (var j = i; j < statusModel.count; j++) {
+                if (statusModel.get(j).statusId === id) {
+                    found = j
+                    break
+                }
+            }
+            if (found === -1) statusModel.insert(i, { statusId: id })
+            else if (found !== i) statusModel.move(found, i, 1)
+        }
+        root.recalcOther()
+    }
+
+    Component.onCompleted: root.syncStatusModel()
+
+    Connections {
+        target: StatusLayout
+        function onVisibleIdsChanged() { root.syncStatusModel() }
+    }
+
     Repeater {
         id: rep
-        model: StatusLayout.visibleIds
+        model: statusModel
         onItemAdded: root.recalcOther()
         onItemRemoved: root.recalcOther()
 
         delegate: Loader {
-            required property string modelData
-            readonly property string statusId: modelData
+            required property string statusId
             Layout.alignment: Qt.AlignVCenter
-            sourceComponent: root.componentFor(modelData)
-            visible: status === Loader.Ready && root.enabledFor(modelData) && implicitWidth > 0
+            sourceComponent: root.componentFor(statusId)
+            visible: status === Loader.Ready && root.enabledFor(statusId) && implicitWidth > 0
             onImplicitWidthChanged: root.recalcOther()
             onVisibleChanged: root.recalcOther()
             onLoaded: {
@@ -327,6 +364,31 @@ RowLayout {
     }
 
     Component {
+        id: displayComp
+
+        Item {
+            id: _dispItem
+            implicitWidth: 16
+            implicitHeight: 16
+
+            StatusGlyph {
+                anchors.centerIn: parent
+                icon: "notch/sun.svg"
+                size: 15
+                color: _dispMouse.containsMouse ? "#AAAAAA" : "#FFFFFF"
+            }
+
+            MouseArea {
+                id: _dispMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.toggleDisplay(_dispItem.mapToItem(null, _dispItem.width, 0).x)
+            }
+        }
+    }
+
+    Component {
         id: keyboardComp
 
         Item {
@@ -337,20 +399,13 @@ RowLayout {
                 anchors.centerIn: parent
                 icon: "devices/keyboard.svg"
                 size: 15
+                color: OskState.opened ? "#0a84ff" : "#FFFFFF"
             }
 
             MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    var opts = KeyboardState.layoutOptions
-                    var idx = 0
-                    for (var i = 0; i < opts.length; i++) {
-                        if (opts[i].id === KeyboardState.selectedLayout) idx = i
-                    }
-                    ShellConfig.options.general.keyboardLayout = opts[(idx + 1) % opts.length].id
-                    KeyboardState.apply()
-                }
+                onClicked: OskState.toggle()
             }
         }
     }
@@ -366,7 +421,13 @@ RowLayout {
                 anchors.centerIn: parent
                 icon: "notch/moon.svg"
                 size: 14
-                color: NotchState.focusActive ? "#FFFFFF" : "#7d7d82"
+                color: NotifService.dndEnabled ? "#0a84ff" : "#FFFFFF"
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: NotifService.dndEnabled = !NotifService.dndEnabled
             }
         }
     }
@@ -384,7 +445,13 @@ RowLayout {
                 anchors.centerIn: parent
                 icon: "notch/monitor.svg"
                 size: 14
-                color: _mir.active ? "#0a84ff" : "#7d7d82"
+                color: _mir.active ? "#0a84ff" : "#FFFFFF"
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.toggleMirror(_mir.mapToItem(null, _mir.width, 0).x)
             }
 
             Process {
@@ -407,22 +474,49 @@ RowLayout {
         id: recordComp
 
         Item {
-            implicitWidth: ScreenshotState.recording ? 16 : 0
+            implicitWidth: 16
             implicitHeight: 16
 
             StatusGlyph {
                 anchors.centerIn: parent
-                visible: ScreenshotState.recording
-                icon: "notch/stop-circle.svg"
+                icon: ScreenshotState.recording ? "notch/stop-circle.svg" : "notch/video.svg"
                 size: 15
-                color: "#FF453A"
+                color: ScreenshotState.recording ? "#FF453A" : "#FFFFFF"
             }
 
             MouseArea {
                 anchors.fill: parent
-                enabled: ScreenshotState.recording
                 cursorShape: Qt.PointingHandCursor
-                onClicked: ScreenshotState.stopRecording()
+                onClicked: {
+                    if (ScreenshotState.recording) ScreenshotState.stopRecording()
+                    else {
+                        ScreenshotState.kind = "video"
+                        ScreenshotState.open("region")
+                    }
+                }
+            }
+        }
+    }
+
+    Component {
+        id: clipboardComp
+
+        Item {
+            id: _clipItem
+            implicitWidth: 16
+            implicitHeight: 16
+
+            StatusGlyph {
+                anchors.centerIn: parent
+                icon: "notch/clipboard.svg"
+                size: 15
+                color: ClipboardState.opened ? "#0a84ff" : "#FFFFFF"
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.toggleClipboard(_clipItem.mapToItem(null, _clipItem.width, 0).x)
             }
         }
     }

@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
 import qs.components
@@ -20,7 +21,7 @@ PanelWindow {
 
     Timer {
         id: _hide
-        interval: 6000
+        interval: 7000
         running: ScreenshotState.thumbVisible && !_hover.hovered && !_drag.active
         onTriggered: ScreenshotState.thumbVisible = false
     }
@@ -32,6 +33,10 @@ PanelWindow {
         y: 6
         x: 6
 
+        Drag.active: _fileDrag.active
+        Drag.dragType: Drag.Automatic
+        Drag.supportedActions: Qt.CopyAction
+        Drag.mimeData: ({ "text/uri-list": "file://" + ScreenshotState.lastPath + "\r\n" })
 
         CFClippingRect {
             anchors.fill: parent
@@ -70,10 +75,69 @@ PanelWindow {
             }
         }
 
+        DragHandler {
+            id: _fileDrag
+            target: null
+            acceptedModifiers: Qt.ShiftModifier | Qt.ControlModifier
+        }
+
         TapHandler {
-            onTapped: {
-                Quickshell.execDetached(["xdg-open", ScreenshotState.lastPath])
-                ScreenshotState.thumbVisible = false
+            onTapped: ScreenshotState.openAnnotate()
+        }
+
+        Row {
+            visible: _hover.hovered
+            anchors.top: parent.top
+            anchors.right: parent.right
+            anchors.margins: 8
+            spacing: 6
+            z: 5
+
+            Rectangle {
+                width: 26
+                height: 26
+                radius: 13
+                color: "#c0141416"
+                border.width: 1
+                border.color: "#40ffffff"
+
+                CFVI {
+                    anchors.centerIn: parent
+                    size: 13
+                    icon: "notch/edit-2.svg"
+                    color: "#ffffff"
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: ScreenshotState.openAnnotate()
+                }
+            }
+
+            Rectangle {
+                width: 26
+                height: 26
+                radius: 13
+                color: "#c0141416"
+                border.width: 1
+                border.color: "#40ffffff"
+
+                CFVI {
+                    anchors.centerIn: parent
+                    size: 13
+                    icon: "notch/external-link.svg"
+                    color: "#ffffff"
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        Quickshell.execDetached(["xdg-open", ScreenshotState.lastPath])
+                        ScreenshotState.thumbVisible = false
+                    }
+                }
             }
         }
     }
