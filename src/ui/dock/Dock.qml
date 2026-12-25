@@ -11,7 +11,12 @@ import qs.components.glass
 Scope {
     id: dockRoot
 
-    readonly property int  baseIconSize: Math.round(ShellConfig.options.dockAppearance.iconSize * ShellConfig.options.dockAppearance.iconScale)
+    readonly property int  _rawBaseIconSize: Math.round(ShellConfig.options.dockAppearance.iconSize * ShellConfig.options.dockAppearance.iconScale)
+    readonly property int  _estimatedSlotCount: dockRoot.pinnedApps.length + dockRoot.groupedClients.length + dockRoot.pinnedFiles.length + 3
+    readonly property int  _screenShortSpan: Quickshell.screens.length > 0 ? Quickshell.screens[0].height : 768
+    readonly property int  baseIconSize: dockRoot.isVertical
+        ? Math.min(dockRoot._rawBaseIconSize, Math.max(26, Math.floor((dockRoot._screenShortSpan - 110) / Math.max(1, dockRoot._estimatedSlotCount) - dockRoot.iconSpacing)))
+        : dockRoot._rawBaseIconSize
     readonly property int  dockPadH:     14
     readonly property int  dockPadV:     10
     readonly property int  dockHeight:   baseIconSize + dockPadV * 2 + 12

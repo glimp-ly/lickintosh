@@ -249,7 +249,7 @@ Item {
         id: subPanel
         visible: root.subEntries.length > 0
         items: root.subEntries
-        x: panel.x + panel.width + subPanel.width + 8 > root.width ? panel.x - subPanel.width + 2 : panel.x + panel.width - 2
+        x: panel.x + panel.width + subPanel.width + 14 > root.width ? panel.x - subPanel.width - 6 : panel.x + panel.width + 6
         y: Math.max(8, Math.min(root.subY, root.height - subPanel.height - 8))
         onPicked: function(action) {
             root.close()

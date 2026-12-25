@@ -21,6 +21,7 @@ Singleton {
     property var infoTarget: null
     property var customizeTarget: null
     property var quickLookTarget: null
+    property var renameConflict: null
     property var folderStyles: ({})
 
     readonly property var tagColors: ["#ff453a", "#ff9f0a", "#ffd60a", "#30d158", "#0a84ff", "#bf5af2", "#8e8e93"]
@@ -231,7 +232,18 @@ Singleton {
             entry.execute()
             return
         }
-        Quickshell.execDetached(["xdg-open", path])
+        root.run(
+            'if [ -d "$1" ]; then ' +
+            '  def=$(xdg-mime query default inode/directory 2>/dev/null); ' +
+            '  if [ "$def" = "lickintosh-finder.desktop" ] && [ ! -x "$HOME/.config/quickshell/lickintosh/tools/lickintosh-finder" ]; then ' +
+            '    for fm in dolphin nautilus thunar pcmanfm-qt pcmanfm nemo caja; do ' +
+            '      command -v "$fm" >/dev/null 2>&1 && exec "$fm" "$1"; ' +
+            '    done; ' +
+            '  fi; ' +
+            'fi; ' +
+            'xdg-open "$1" >/dev/null 2>&1 || gio open "$1" >/dev/null 2>&1',
+            [path]
+        )
     }
 
     Process {
@@ -318,22 +330,69 @@ Singleton {
     }
 
     function reveal(path) {
-        Quickshell.execDetached(["xdg-open", path.slice(0, path.lastIndexOf("/"))])
+        root.open(path.slice(0, path.lastIndexOf("/")), "")
+    }
+
+    Process {
+        id: _renameCheck
+        property string srcPath: ""
+        property string dstPath: ""
+        property string oldName: ""
+        property string newName: ""
+        onExited: function(code) {
+            if (code === 0) {
+                root.renameConflict = {
+                    srcPath: _renameCheck.srcPath,
+                    dstPath: _renameCheck.dstPath,
+                    oldName: _renameCheck.oldName,
+                    newName: _renameCheck.newName
+                }
+            } else {
+                root._commitRename(_renameCheck.srcPath, _renameCheck.dstPath, _renameCheck.oldName, _renameCheck.newName, false)
+            }
+        }
+    }
+
+    function _commitRename(srcPath, dstPath, oldName, newName, replace) {
+        if (replace) {
+            root.run('rm -rf -- "$2" && mv -T -- "$1" "$2"', [srcPath, dstPath])
+        } else {
+            root.run('mv -T -- "$1" "$2"', [srcPath, dstPath])
+        }
+        WidgetState.renameIcon(oldName, newName)
+        if (root.folderStyles[oldName]) {
+            var next = Object.assign({}, root.folderStyles)
+            next[newName] = next[oldName]
+            delete next[oldName]
+            root.folderStyles = next
+            root.saveStyles()
+        }
+    }
+
+    function confirmReplaceRename() {
+        var c = root.renameConflict
+        root.renameConflict = null
+        if (!c) return
+        root._commitRename(c.srcPath, c.dstPath, c.oldName, c.newName, true)
+    }
+
+    function cancelRenameConflict() {
+        root.renameConflict = null
     }
 
     function rename(path, newName) {
         var name = newName.trim()
         if (name === "" || name.indexOf("/") >= 0) return
         var oldName = path.slice(path.lastIndexOf("/") + 1)
-        root.run('mv -n -- "$1" "$2"', [path, path.slice(0, path.lastIndexOf("/") + 1) + name])
-        WidgetState.renameIcon(oldName, name)
-        if (root.folderStyles[oldName]) {
-            var next = Object.assign({}, root.folderStyles)
-            next[name] = next[oldName]
-            delete next[oldName]
-            root.folderStyles = next
-            root.saveStyles()
-        }
+        if (name === oldName) return
+        var dst = path.slice(0, path.lastIndexOf("/") + 1) + name
+        if (_renameCheck.running) return
+        _renameCheck.srcPath = path
+        _renameCheck.dstPath = dst
+        _renameCheck.oldName = oldName
+        _renameCheck.newName = name
+        _renameCheck.command = ["sh", "-c", '[ -e "$1" ] || [ -L "$1" ]', "sh", dst]
+        _renameCheck.running = true
     }
 
     function cleanUp() {

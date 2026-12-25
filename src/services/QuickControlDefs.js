@@ -8,7 +8,7 @@ function defs(tr) {
     var kbd = "brightnessctl -d '*kbd_backlight*'"
     return {
         airplaneWidget: {
-            title: "Mode avion", icon: "notch/send.svg", category: "connectivity",
+            title: "Mode avion", icon: "notch/airplane-mode.svg", category: "connectivity",
             avail: "command -v rfkill",
             state: "rfkill list wifi 2>/dev/null | grep -q 'Soft blocked: yes' && rfkill list bluetooth 2>/dev/null | grep -q 'Soft blocked: yes'",
             on: "rfkill block all", off: "rfkill unblock all"

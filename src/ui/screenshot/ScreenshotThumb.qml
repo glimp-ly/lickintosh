@@ -21,7 +21,7 @@ PanelWindow {
 
     Timer {
         id: _hide
-        interval: 7000
+        interval: 3000
         running: ScreenshotState.thumbVisible && !_hover.hovered && !_drag.active
         onTriggered: ScreenshotState.thumbVisible = false
     }

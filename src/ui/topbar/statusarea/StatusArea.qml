@@ -13,9 +13,12 @@ import qs.ui.topbar.statusarea.wifi
 import qs.ui.topbar.statusarea.clock
 import qs.ui.topbar.statusarea.notifcenter
 
-RowLayout {
+GridLayout {
     id: root
-    spacing: 15
+    property bool vertical: false
+    columns: root.vertical ? 1 : 99
+    columnSpacing: root.vertical ? 0 : 15
+    rowSpacing: root.vertical ? 12 : 0
     signal toggleCC()
     signal toggleSpotlight()
     signal toggleAI()
@@ -26,7 +29,6 @@ RowLayout {
     signal toggleVolume(int xPos)
     signal toggleDisplay(int xPos)
     signal toggleMirror(int xPos)
-    signal toggleClipboard(int xPos)
 
     property var hostWindow: null
     property int notifUnreadCount: 0
@@ -65,7 +67,6 @@ RowLayout {
         case "focus":         return focusComp
         case "record":        return recordComp
         case "mirror":        return mirrorComp
-        case "clipboard":     return clipboardComp
         default:              return id.indexOf("qc:") === 0 ? controlComp : null
         }
     }
@@ -79,7 +80,7 @@ RowLayout {
             w += l.implicitWidth
             n++
         }
-        root.otherWidth = w + n * root.spacing
+        root.otherWidth = w + n * root.columnSpacing
     }
 
     ListModel {
@@ -122,9 +123,9 @@ RowLayout {
 
         delegate: Loader {
             required property string statusId
-            Layout.alignment: Qt.AlignVCenter
+            Layout.alignment: root.vertical ? Qt.AlignHCenter : Qt.AlignVCenter
             sourceComponent: root.componentFor(statusId)
-            visible: status === Loader.Ready && root.enabledFor(statusId) && implicitWidth > 0
+            visible: status === Loader.Ready && root.enabledFor(statusId) && (root.vertical ? implicitHeight > 0 : implicitWidth > 0)
             onImplicitWidthChanged: root.recalcOther()
             onVisibleChanged: root.recalcOther()
             onLoaded: {
@@ -322,23 +323,71 @@ RowLayout {
 
         Item {
             id: _clockWrap
-            implicitWidth:  _clock.implicitWidth + (_badge.visible ? _badge.width + 4 : 0)
-            implicitHeight: _clock.implicitHeight
+            readonly property bool showBadge: root.notifUnreadCount > 0 && ShellConfig.options.topbar.clockBadgeVisible
+            readonly property real badgeW: Math.max(16, _badgeTxt.implicitWidth + 8)
+            implicitWidth:  root.vertical ? 36 : (_clock.implicitWidth + (_clockWrap.showBadge ? _clockWrap.badgeW + 4 : 0))
+            implicitHeight: root.vertical ? (_vClockCol.implicitHeight + (_clockWrap.showBadge ? 18 : 0)) : _clock.implicitHeight
 
             Clock {
                 id: _clock
+                visible: !root.vertical
+            }
+
+            Column {
+                id: _vClockCol
+                visible: root.vertical
+                anchors.top: parent.top
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: 0
+
+                property string hh: Qt.formatDateTime(new Date(), "HH")
+                property string mm: Qt.formatDateTime(new Date(), "mm")
+
+                Timer {
+                    interval: 15000
+                    repeat: true
+                    running: root.vertical
+                    onTriggered: {
+                        var now = new Date()
+                        _vClockCol.hh = Qt.formatDateTime(now, "HH")
+                        _vClockCol.mm = Qt.formatDateTime(now, "mm")
+                    }
+                }
+
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: _vClockCol.hh
+                    color: "#FFFFFF"
+                    font.family: "SF Pro Text"
+                    font.pixelSize: 11
+                    font.weight: Font.Bold
+                    renderType: Text.NativeRendering
+                }
+
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: _vClockCol.mm
+                    color: "#CCFFFFFF"
+                    font.family: "SF Pro Text"
+                    font.pixelSize: 11
+                    font.weight: Font.Medium
+                    renderType: Text.NativeRendering
+                }
             }
 
             Rectangle {
                 id: _badge
-                anchors.left:           _clock.right
-                anchors.leftMargin:     4
-                anchors.verticalCenter: _clock.verticalCenter
+                anchors.left:             root.vertical ? undefined : _clock.right
+                anchors.leftMargin:       4
+                anchors.verticalCenter:   root.vertical ? undefined : _clock.verticalCenter
+                anchors.top:              root.vertical ? _vClockCol.bottom : undefined
+                anchors.topMargin:        root.vertical ? 2 : 0
+                anchors.horizontalCenter: root.vertical ? parent.horizontalCenter : undefined
                 width:   Math.max(16, _badgeTxt.implicitWidth + 8)
                 height:  16
                 radius:  8
                 color:   "#FF453A"
-                visible: root.notifUnreadCount > 0 && ShellConfig.options.topbar.clockBadgeVisible
+                visible: _clockWrap.showBadge
 
                 Text {
                     id: _badgeTxt
@@ -494,29 +543,6 @@ RowLayout {
                         ScreenshotState.open("region")
                     }
                 }
-            }
-        }
-    }
-
-    Component {
-        id: clipboardComp
-
-        Item {
-            id: _clipItem
-            implicitWidth: 16
-            implicitHeight: 16
-
-            StatusGlyph {
-                anchors.centerIn: parent
-                icon: "notch/clipboard.svg"
-                size: 15
-                color: ClipboardState.opened ? "#0a84ff" : "#FFFFFF"
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.toggleClipboard(_clipItem.mapToItem(null, _clipItem.width, 0).x)
             }
         }
     }

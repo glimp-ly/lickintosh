@@ -131,6 +131,7 @@ Singleton {
 
         function stop(): void {
             root.stopRecording()
+            root.close()
         }
     }
 }

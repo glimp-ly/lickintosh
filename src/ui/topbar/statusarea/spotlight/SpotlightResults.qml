@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.VectorImage
 import QtQuick.Effects
 import Quickshell
+import qs.components
 import qs.components.glass
 import qs.services
 
@@ -72,6 +73,13 @@ ListView {
                 root.itemClicked(row.modelData)
             } else if (row.modelData.isWeb) {
                 Quickshell.execDetached(["xdg-open", "https://search.brave.com/search?q=" + encodeURIComponent(row.modelData.query)])
+                root.itemClicked(row.modelData)
+            } else if (row.modelData.clearClipboard) {
+                ClipboardState.clearAll()
+                if (row.modelData.cmd) Quickshell.execDetached(["sh", "-c", row.modelData.cmd])
+                root.itemClicked(row.modelData)
+            } else if (row.modelData.clipId) {
+                ClipboardState.selectItem(row.modelData.clipId)
                 root.itemClicked(row.modelData)
             } else if (row.modelData.clipImage) {
                 Quickshell.execDetached(["bash", "-c", "wl-copy --type image/png < '" + row.modelData.clipImage + "'"])
@@ -206,7 +214,7 @@ ListView {
             anchors.left:        iconBg.right
             anchors.leftMargin:  10
             anchors.right:       parent.right
-            anchors.rightMargin: 12
+            anchors.rightMargin: row.modelData.clipId ? 68 : 12
             text:           I18n.tr(row.modelData.name || row.modelData.title || "")
             color:          row.modelData.isTodoItem && row.modelData.todoDone ? "#80ffffff" : "#ffffff"
             font.family:    root.fontFamilyMedium
@@ -248,6 +256,65 @@ ListView {
                     searchField.applyPrefix(row.modelData.targetPrefix)
                 } else {
                     row.activate()
+                }
+            }
+        }
+
+        Row {
+            visible: !!row.modelData.clipId
+            anchors.right: parent.right
+            anchors.rightMargin: 10
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 6
+            z: 5
+
+            Rectangle {
+                width: 24
+                height: 24
+                radius: 7
+                color: row.modelData.clipPinned ? "#350a84ff" : (_spPinMa.containsMouse ? "#28ffffff" : "#14ffffff")
+
+                CFVI {
+                    anchors.centerIn: parent
+                    size: 13
+                    icon: "notch/star.svg"
+                    color: row.modelData.clipPinned ? "#0a84ff" : "#ccffffff"
+                }
+
+                MouseArea {
+                    id: _spPinMa
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: function(e) {
+                        e.accepted = true
+                        ClipboardState.togglePin(row.modelData.clipId)
+                    }
+                }
+            }
+
+            Rectangle {
+                width: 24
+                height: 24
+                radius: 7
+                color: _spDelMa.containsMouse ? "#35ff453a" : "#14ffffff"
+
+                CFVI {
+                    anchors.centerIn: parent
+                    size: 13
+                    icon: "notch/x.svg"
+                    color: _spDelMa.containsMouse ? "#ff6961" : "#ccffffff"
+                }
+
+                MouseArea {
+                    id: _spDelMa
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: function(e) {
+                        e.accepted = true
+                        ClipboardState.removeItem(row.modelData.clipId)
+                    }
                 }
             }
         }

@@ -342,16 +342,20 @@ Scope {
 
                 Item {
                     id: panelViewport
-                    anchors.top:         parent.top
-                    anchors.right:       parent.right
-                    anchors.topMargin:   37 + StatusLayout.topBarOffset
-                    anchors.rightMargin: 10
+                    anchors.top:          StatusLayout.isBottomBar ? undefined : parent.top
+                    anchors.bottom:       StatusLayout.isBottomBar ? parent.bottom : undefined
+                    anchors.left:         StatusLayout.isLeftBar ? parent.left : undefined
+                    anchors.right:        StatusLayout.isLeftBar ? undefined : parent.right
+                    anchors.topMargin:    StatusLayout.isTopBar ? (37 + StatusLayout.topBarOffset) : (StatusLayout.isVerticalBar ? 14 : 0)
+                    anchors.bottomMargin: StatusLayout.isBottomBar ? (StatusLayout.edgeInset + 8) : 0
+                    anchors.leftMargin:   StatusLayout.isLeftBar ? (StatusLayout.edgeInset + 10) : 0
+                    anchors.rightMargin:  StatusLayout.isRightBar ? (StatusLayout.edgeInset + 10) : (StatusLayout.isLeftBar ? 0 : 10)
                     width: 320
-                    height: Math.min(panelCol.implicitHeight, parent.height - anchors.topMargin - 10)
+                    height: Math.min(panelCol.implicitHeight, parent.height - (StatusLayout.edgeInset + 24))
                     z: 1
                     opacity: win.showProgress
                     scale: 0.95 + 0.05 * win.showProgress
-                    transformOrigin: Item.TopRight
+                    transformOrigin: StatusLayout.isBottomBar ? Item.BottomRight : (StatusLayout.isLeftBar ? Item.TopLeft : Item.TopRight)
 
                     MouseArea {
                         anchors.fill: parent

@@ -43,8 +43,12 @@ Scope {
 
                 AppleMenu {
                     id: appleMenu
-                    x: 12
-                    y: StatusLayout.isBottomBar ? Math.max(10, screen.height - height - 36 - StatusLayout.topBarOffset) : (36 + StatusLayout.topBarOffset)
+                    x: StatusLayout.isLeftBar  ? (StatusLayout.edgeInset + 8)
+                     : StatusLayout.isRightBar ? Math.max(10, screen.width - width - StatusLayout.edgeInset - 8)
+                     : 12
+                    y: StatusLayout.isBottomBar ? Math.max(10, screen.height - height - StatusLayout.edgeInset - 6)
+                     : StatusLayout.isVerticalBar ? 12
+                     : (StatusLayout.edgeInset + 6)
                     z: 1
                     opened: root.opened && panel.entered
                     onCloseRequested: root.closeRequested()

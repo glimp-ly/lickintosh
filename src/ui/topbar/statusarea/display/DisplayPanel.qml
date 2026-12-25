@@ -209,6 +209,50 @@ Item {
                     gray: true
                 }
             }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 6
+
+                Rectangle {
+                    Layout.alignment: Qt.AlignHCenter
+                    width: 48
+                    height: 48
+                    radius: 24
+                    color: Theme.isGlass ? "#ffffff" : "#26ffffff"
+
+                    CFVI {
+                        anchors.centerIn: parent
+                        size: 22
+                        icon: "settings/appearance.svg"
+                        color: Theme.isGlass ? Theme.accent : "#ffffff"
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            var order = ["glass", "dark", "light"]
+                            var idx = order.indexOf(Theme.mode)
+                            Theme.setMode(order[(idx + 1) % order.length])
+                        }
+                    }
+                }
+
+                CFText {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: I18n.tr("Thème")
+                    font.pixelSize: 12
+                    font.weight: Font.DemiBold
+                }
+
+                CFText {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: Theme.isGlass ? "Liquid Glass" : (Theme.isLight ? I18n.tr("Clair") : I18n.tr("Sombre"))
+                    font.pixelSize: 11
+                    gray: true
+                }
+            }
         }
 
         Rectangle {

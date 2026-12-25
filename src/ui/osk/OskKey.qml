@@ -23,8 +23,12 @@ Rectangle {
     implicitHeight: root.shape === "fn" ? root.baseSize * 0.7 : root.baseSize
     Layout.fillWidth: root.shape === "space" || root.shape === "expand"
     radius: 9
-    opacity: root.shape === "empty" ? 0.3 : 1
-    color: root.toggled ? "#0a84ff" : (root.down ? "#40ffffff" : "#24ffffff")
+    opacity: root.shape === "empty" ? 0.25 : 1
+    color: root.toggled ? Theme.accent
+         : (root.down ? (Theme.isLight ? "#45000000" : "#40ffffff")
+                      : (Theme.isLight ? "#ccffffff" : "#20ffffff"))
+    border.width: 1
+    border.color: root.toggled ? "transparent" : (Theme.isLight ? "#1c000000" : "#18ffffff")
 
     function pressed() {
         if (root.keycode < 0) return
@@ -79,7 +83,7 @@ Rectangle {
         anchors.centerIn: parent
         font.family: "SF Pro Text"
         font.pixelSize: root.shape === "fn" ? 12 : 17
-        color: "#FFFFFF"
+        color: root.toggled ? "#ffffff" : (Theme.isLight ? "#1c1c1e" : "#ffffff")
         renderType: Text.NativeRendering
         text: root.isBackspace ? "\u232b"
             : root.isEnter ? "\u21b5"

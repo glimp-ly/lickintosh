@@ -1077,5 +1077,12 @@
  "Traduction": "Translate",
  "Audio Bluetooth": "Bluetooth Audio",
  "Caméra et micro actifs": "Camera & Mic Active",
- "Micro actif": "Microphone Active"
+ "Micro actif": "Microphone Active",
+ "Vider tout l'historique du presse-papiers": "Clear all clipboard history",
+ "Image épinglée": "Pinned Image",
+ "Presse-papier · Épinglé": "Clipboard · Pinned",
+ "Modifié": "Modified",
+ "Emplacement": "Where",
+ "Nom déjà utilisé": "Name Already Exists",
+ "Un élément nommé « %1 » existe déjà sur le bureau. Voulez-vous le remplacer ?": "An item named \"%1\" already exists on the desktop. Do you want to replace it?"
 }

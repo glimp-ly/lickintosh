@@ -1355,5 +1355,12 @@
  "Traduction": "Traducción",
  "Audio Bluetooth": "Audio Bluetooth",
  "Caméra et micro actifs": "Cámara y micrófono activos",
- "Micro actif": "Micrófono activo"
+ "Micro actif": "Micrófono activo",
+ "Vider tout l'historique du presse-papiers": "Borrar todo el historial del portapapeles",
+ "Image épinglée": "Imagen fijada",
+ "Presse-papier · Épinglé": "Portapapeles · Fijado",
+ "Modifié": "Modificado",
+ "Emplacement": "Ubicación",
+ "Nom déjà utilisé": "El nombre ya existe",
+ "Un élément nommé « %1 » existe déjà sur le bureau. Voulez-vous le remplacer ?": "Ya existe un elemento llamado « %1 » en el escritorio. ¿Quieres reemplazarlo?"
 }

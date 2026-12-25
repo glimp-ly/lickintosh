@@ -100,11 +100,18 @@ PanelWindow {
         ScreenshotState.close()
     }
 
+    function unlockSubmap() {
+        Quickshell.execDetached(["hyprctl", "dispatch", "hl.dsp.submap(\"reset\")"])
+    }
+
     Component.onCompleted: {
+        Quickshell.execDetached(["hyprctl", "dispatch", "hl.dsp.submap(\"lickintosh_capture\")"])
         Hyprland.refreshToplevels()
         _winLoad.restart()
         stage.forceActiveFocus()
     }
+
+    Component.onDestruction: win.unlockSubmap()
 
     Timer {
         id: _winLoad

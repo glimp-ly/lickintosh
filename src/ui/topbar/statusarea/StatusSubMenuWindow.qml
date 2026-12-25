@@ -63,8 +63,12 @@ Scope {
 
                 BoxGlass {
                     id: menuContainer
-                    x:      Math.min(Math.max(root.xPos - 20, 10), screen.width - width - 10)
-                    y:      StatusLayout.isBottomBar ? Math.max(10, screen.height - height - 36 - StatusLayout.topBarOffset) : (36 + StatusLayout.topBarOffset)
+                    x:      StatusLayout.isLeftBar  ? (StatusLayout.edgeInset + 8)
+                          : StatusLayout.isRightBar ? Math.max(10, screen.width - width - StatusLayout.edgeInset - 8)
+                          : Math.min(Math.max(root.xPos - 20, 10), screen.width - width - 10)
+                    y:      StatusLayout.isBottomBar   ? Math.max(10, screen.height - height - StatusLayout.edgeInset - 6)
+                          : StatusLayout.isVerticalBar ? Math.max(12, screen.height - height - 16)
+                          : (StatusLayout.edgeInset + 6)
                     width:  320
                     height: loader.item ? loader.item.implicitHeight : 0
                     z:      1
@@ -74,7 +78,10 @@ Scope {
                     light:       "#20ffffff"
                     opacity:         (root.opened && panel.entered) ? 1 : 0
                     scale:           (root.opened && panel.entered) ? 1 : 0.95
-                    transformOrigin: StatusLayout.isBottomBar ? Item.Bottom : Item.Top
+                    transformOrigin: StatusLayout.isBottomBar ? Item.Bottom
+                                   : StatusLayout.isLeftBar   ? Item.Left
+                                   : StatusLayout.isRightBar  ? Item.Right
+                                   : Item.Top
                     Behavior on opacity { NumberAnimation { duration: ShellMotion.fade(); easing.type: Easing.BezierSpline; easing.bezierCurve: ShellMotion.effectsCurve } }
                     Behavior on scale { NumberAnimation { duration: ShellMotion.fade(); easing.type: Easing.BezierSpline; easing.bezierCurve: ShellMotion.effectsCurve } }
 

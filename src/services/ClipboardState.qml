@@ -67,7 +67,7 @@ Singleton {
     }
 
     function toggle() {
-        root.opened = !root.opened
+        LauncherState.openClipboard()
     }
 
     GlobalShortcut {

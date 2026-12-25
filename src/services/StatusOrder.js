@@ -1,8 +1,8 @@
 .pragma library
 
-var DEFAULT_ORDER = ["tray", "record", "clipboard", "focus", "mirror", "btdevices", "display", "volume", "battery", "bluetooth", "wifi", "keyboard", "spotlight", "controlcenter", "ai", "clock"]
+var DEFAULT_ORDER = ["tray", "record", "focus", "mirror", "btdevices", "display", "volume", "battery", "bluetooth", "wifi", "keyboard", "spotlight", "controlcenter", "ai", "clock"]
 
-var DEFAULT_HIDDEN = ["focus", "mirror", "keyboard", "record", "display", "clipboard"]
+var DEFAULT_HIDDEN = ["focus", "mirror", "keyboard", "record", "display"]
 
 function isKnown(id) {
     return DEFAULT_ORDER.indexOf(id) !== -1 || (id.indexOf("qc:") === 0 && id.length > 3)
@@ -25,11 +25,16 @@ function normalize(order) {
     for (var j = 0; j < DEFAULT_ORDER.length; j++) {
         var defId = DEFAULT_ORDER[j]
         if (out.indexOf(defId) === -1) {
-            var pos = out.indexOf("spotlight")
+            var pos = defId === "display" ? out.indexOf("volume") : out.indexOf("spotlight")
             if (pos === -1) pos = out.indexOf("clock")
             if (pos === -1 || defId === "clock") out.push(defId)
             else out.splice(pos, 0, defId)
         }
+    }
+    var clkIdx = out.indexOf("clock")
+    if (clkIdx !== -1 && clkIdx !== out.length - 1) {
+        out.splice(clkIdx, 1)
+        out.push("clock")
     }
     return out
 }

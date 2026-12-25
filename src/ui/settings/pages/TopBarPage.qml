@@ -25,7 +25,6 @@ ContentPage {
         case "focus":         return I18n.tr("Focus")
         case "mirror":        return I18n.tr("Recopie d'écran")
         case "record":        return I18n.tr("Enregistrement d'écran")
-        case "clipboard":     return I18n.tr("Presse-papiers")
         default:
             if (id.indexOf("qc:") === 0 && QuickControls.table[id.slice(3)])
                 return I18n.tr(QuickControls.table[id.slice(3)].title)
@@ -53,7 +52,9 @@ ContentPage {
             Repeater {
                 model: [
                     { id: "top",    name: I18n.tr("Haut") },
-                    { id: "bottom", name: I18n.tr("Bas") }
+                    { id: "bottom", name: I18n.tr("Bas") },
+                    { id: "left",   name: I18n.tr("Gauche") },
+                    { id: "right",  name: I18n.tr("Droite") }
                 ]
 
                 Rectangle {

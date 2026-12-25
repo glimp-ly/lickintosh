@@ -154,7 +154,7 @@ Item {
             Item {
                 id: fly
                 readonly property bool subHovered: sub.item && sub.item.anyHovered ? true : false
-                readonly property real wantedX: root.flyoutLeft ? -width - 4 : root.width + 4
+                readonly property real wantedX: root.flyoutLeft ? -width - 6 : root.width + 6
                 readonly property real winH: root.Window.window ? root.Window.window.height : 0
                 readonly property real baseY: root.mapToItem(null, 0, 0).y
                 readonly property real rawY: root.flyoutY - 8

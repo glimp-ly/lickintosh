@@ -557,13 +557,15 @@ Scope {
                     Behavior on height {
                         NumberAnimation { duration: ShellMotion.spatial(); easing.type: Easing.BezierSpline; easing.bezierCurve: ShellMotion.spatialCurve }
                     }
-                    anchors.top: StatusLayout.isBottomBar ? undefined : parent.top
-                    anchors.bottom: StatusLayout.isBottomBar ? parent.bottom : undefined
-                    anchors.right: parent.right
-                    anchors.topMargin: StatusLayout.isBottomBar ? 0 : (30 + StatusLayout.topBarOffset)
-                    anchors.bottomMargin: StatusLayout.isBottomBar ? (36 + StatusLayout.topBarOffset) : 0
-                    anchors.rightMargin: 10
-                    transformOrigin: StatusLayout.isBottomBar ? Item.BottomRight : Item.TopRight
+                    anchors.top:    StatusLayout.isTopBar ? parent.top : undefined
+                    anchors.bottom: StatusLayout.isTopBar ? undefined : parent.bottom
+                    anchors.left:   StatusLayout.isLeftBar ? parent.left : undefined
+                    anchors.right:  StatusLayout.isLeftBar ? undefined : parent.right
+                    anchors.topMargin:    StatusLayout.isTopBar ? (30 + StatusLayout.topBarOffset) : 0
+                    anchors.bottomMargin: StatusLayout.isBottomBar ? (StatusLayout.edgeInset + 48) : (StatusLayout.isVerticalBar ? 50 : 0)
+                    anchors.leftMargin:   StatusLayout.isLeftBar ? (StatusLayout.edgeInset + 10) : 0
+                    anchors.rightMargin:  StatusLayout.isRightBar ? (StatusLayout.edgeInset + 10) : (StatusLayout.isLeftBar ? 0 : 10)
+                    transformOrigin: StatusLayout.isTopBar ? Item.TopRight : (StatusLayout.isLeftBar ? Item.BottomLeft : Item.BottomRight)
                     scale: 0.95 + 0.05 * showProgress
                     opacity: showProgress
 
@@ -1636,14 +1638,15 @@ Scope {
                                 }
                                 CFText {
                                     anchors.left: focusCircle.right
-                                    anchors.leftMargin: 9
+                                    anchors.leftMargin: 6
                                     anchors.right: parent.right
-                                    anchors.rightMargin: 11
+                                    anchors.rightMargin: 8
                                     anchors.verticalCenter: parent.verticalCenter
-                                    elide: Text.ElideRight
+                                    wrapMode: Text.Wrap
+                                    maximumLineCount: 2
                                     text: I18n.tr("Focus")
                                     font.family: "SF Pro Text"
-                                    font.pixelSize: 13
+                                    font.pixelSize: 12
                                     font.weight: Font.DemiBold
                                     color: root.focusOn ? "#000" : "#fff"
                                 }
