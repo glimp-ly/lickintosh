@@ -13,7 +13,7 @@ Scope {
 
     property var notifServer: null
 
-    readonly property int popupWidth:  344
+    readonly property int popupWidth:  340
     readonly property int topOffset:   52
     readonly property int rightMargin: 10
     readonly property int gap:         8

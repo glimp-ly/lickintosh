@@ -10,8 +10,8 @@ Singleton {
 
     reloadableId: "controlCatalog"
 
-    readonly property int box: 64
-    readonly property int boxMargin: 12
+    readonly property int box: 65
+    readonly property int boxMargin: 10
     readonly property int cell: root.box + root.boxMargin
     readonly property int gridW: 4
     readonly property int editExtraRows: 2

@@ -12,7 +12,7 @@ Scope {
     signal lockRequested()
     signal powerRequested(string action)
 
-    Presence { id: presence; exitDuration: 240; wanted: root.opened }
+    Presence { id: presence; wanted: root.opened }
 
     Loader {
         active: presence.present

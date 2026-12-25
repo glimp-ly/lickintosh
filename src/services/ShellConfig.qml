@@ -43,7 +43,7 @@ Singleton {
             property JsonObject dock: JsonObject {
                 property list<var> pinnedApps: [
                     { "name": "Launchpad", "cmd": "__launchpad__", "icon": "", "iconPath": "", "autostart": false },
-                    { "name": "Finder",   "cmd": "lickintosh-finder", "icon": "system-file-manager", "iconPath": "", "autostart": false },
+                    { "name": "Finder",   "cmd": "dolphin", "icon": "system-file-manager", "iconPath": "", "autostart": false },
                     { "name": "Terminal", "cmd": "kitty",   "icon": "kitty",               "iconPath": "", "autostart": false },
                     { "name": "Browser",  "cmd": "brave",   "icon": "brave-browser",       "iconPath": "", "autostart": false },
                     { "name": "Settings", "cmd": "",        "icon": "preferences-system",  "iconPath": "", "autostart": false }

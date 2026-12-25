@@ -29,7 +29,6 @@
 - **Le shell** (`src/`) : le bureau Quickshell (barre de menu, dock, Centre de contrôle, écran de verrouillage, réglages), écrit en QML.
 - **Le plugin** (`plugin/`) : un plugin Hyprland, utilisable seul, qui donne aux clients l'image de ce qui est derrière leurs fenêtres. Le shell s'en sert pour ses effets de verre et d'eau ; sa documentation, son protocole et une démo de shaders de verre d'eau sont dans `plugin/capture/README.md`.
 - **Les barres de titre** (`plugin/bars/`) : boutons façon macOS et barre à la couleur de la fenêtre. Ce plugin est basé sur [hyprbars](https://github.com/hyprwm/hyprland-plugins) de Vaxry (BSD-3).
-- **Finder** (`finder/`) : gestionnaire de fichiers en Rust, repris de [LiquidNix](https://github.com/LiquidNix/liquidnix) (GPL-3.0).
 
 ## • fonctionnalités •
 

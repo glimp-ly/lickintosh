@@ -1040,7 +1040,6 @@ function run_uninstall
         test -L $xdg_rm/$t; and rm -f $xdg_rm/$t
     end
     rmdir $qs_root 2>/dev/null
-    rm -f ~/.local/bin/lickintosh-finder ~/.local/share/applications/lickintosh-finder.desktop
     if command -q hyprpm
         hpm_prepare
         yes | hpm remove lickintosh >/dev/null 2>&1
@@ -1713,41 +1712,6 @@ else
     else
         msg "    echec de la compilation : le verre utilisera la capture classique"
         set -a warnings "plugin du verre : compilation echouee (relance setup.fish apres avoir installe les dependances de developpement de Hyprland)"
-    end
-end
-
-say "Finder"
-set -l cargo_bin (command -s cargo; or echo ~/.cargo/bin/cargo)
-if contains -- $family arch debian fedora
-    set -l finder_pkgs
-    switch $family
-        case arch
-            set finder_pkgs cairo pango libxkbcommon librsvg
-            test -x $cargo_bin; or set -a finder_pkgs rust
-        case debian
-            set finder_pkgs libcairo2-dev libpango1.0-dev libxkbcommon-dev librsvg2-bin
-            test -x $cargo_bin; or set -a finder_pkgs cargo
-        case fedora
-            set finder_pkgs cairo-devel pango-devel libxkbcommon-devel librsvg2-tools
-            test -x $cargo_bin; or set -a finder_pkgs cargo
-    end
-    set -l finder_missing
-    for p in $finder_pkgs
-        pkg_installed $family $p; or set -a finder_missing $p
-    end
-    test (count $finder_missing) -gt 0; and pkg_install $family $finder_missing
-    set cargo_bin (command -s cargo; or echo ~/.cargo/bin/cargo)
-end
-if not test -x $cargo_bin
-    set -a warnings "Finder : cargo introuvable, il n'a pas ete compile"
-else
-    set -l finder_target ~/.cache/lickintosh/finder
-    if run_logged "compilation du Finder" env CARGO_TARGET_DIR=$finder_target $cargo_bin build --release --locked --manifest-path $repo/finder/Cargo.toml
-        mkdir -p ~/.local/bin ~/.local/share/applications
-        install -m755 $finder_target/release/lickintosh-finder ~/.local/bin/lickintosh-finder
-        printf '%s\n' '[Desktop Entry]' Type=Application Name=Finder "Exec=$HOME/.local/bin/lickintosh-finder %F" Icon=system-file-manager 'MimeType=inode/directory;' 'Categories=System;FileManager;' StartupWMClass=lickintosh-finder >~/.local/share/applications/lickintosh-finder.desktop
-    else
-        set -a warnings "Finder : la compilation a echoue, dolphin reste utilise"
     end
 end
 

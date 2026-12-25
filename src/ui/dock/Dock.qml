@@ -57,7 +57,7 @@ Scope {
 
     property var pinnedApps: [
         { name: "Launchpad", cmd: "__launchpad__", icon: "", iconPath: "", autostart: false },
-        { name: "Finder",   cmd: "lickintosh-finder", icon: "system-file-manager", iconPath: "", autostart: false },
+        { name: "Finder",   cmd: "dolphin",   icon: "system-file-manager", iconPath: "", autostart: false },
         { name: "Terminal", cmd: "kitty",      icon: "kitty",               iconPath: "", autostart: false },
         { name: "Browser",  cmd: "brave",      icon: "brave-browser",      iconPath: "", autostart: false },
         { name: "Settings", cmd: "__settings-app__", icon: "preferences-system", iconPath: "", autostart: false }
@@ -316,13 +316,6 @@ Scope {
                     needSave = true
                 }
             }
-            var moved = dockRoot.pinnedApps.map(function(a) {
-                return a.name === "Finder" && a.cmd === "dolphin" ? { name: a.name, cmd: "lickintosh-finder", icon: a.icon, iconPath: a.iconPath, autostart: a.autostart } : a
-            })
-            if (moved.some(function(a, i) { return a !== dockRoot.pinnedApps[i] })) {
-                dockRoot.pinnedApps = moved
-                needSave = true
-            }
             dockRoot._stateLoaded = true
             if (needSave) dockRoot.saveState()
             dockRoot._syncAutostartFile()
@@ -436,12 +429,7 @@ Scope {
 
     function launchDetached(cmd) {
         if (!cmd || cmd === "") return
-        if (cmd === "lickintosh-finder") cmd = dockRoot.finderCommand("", "")
         dockRoot.dispatchLua('hl.dsp.exec_cmd("' + cmd.replace(/"/g, '\\"') + '")')
-    }
-
-    function finderCommand(arg, fallbackArg) {
-        return 'f="$HOME/.local/bin/lickintosh-finder"; if [ -x "$f" ]; then exec "$f" ' + arg + '; else exec dolphin ' + fallbackArg + '; fi'
     }
 
     function launchSettingsApp() {
@@ -538,7 +526,7 @@ Scope {
         for (var i = 0; i < dockRoot.pinnedApps.length; i++) {
             var e = dockRoot.pinnedApps[i]
             if (e.autostart && e.cmd)
-                cmdLines.push('    hl.exec_cmd("' + (e.cmd === "lickintosh-finder" ? dockRoot.finderCommand("", "") : e.cmd).replace(/"/g, '\\"') + '")')
+                cmdLines.push('    hl.exec_cmd("' + e.cmd.replace(/"/g, '\\"') + '")')
         }
         var content = '-- Généré automatiquement par le Dock — ne pas éditer à la main\n' +
                       'hl.on("hyprland.start", function()\n' +
@@ -874,10 +862,6 @@ Scope {
                             }
                             spacing: dockRoot.iconSpacing
 
-                            property real pointer: 0
-                            property real amount: _magArea.containsMouse && !dockRoot.reorderDragActive ? 1 : 0
-                            Behavior on amount { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
-
                             Repeater {
                                 id: _pinnedRepeater
                                 model: dockRoot.pinnedApps
@@ -897,6 +881,7 @@ Scope {
                                     iconIndex:     index
                                     totalIcons:    _pinnedRepeater.count + 1 + _activeRepeater.count
                                     dockHovered:   _magArea.containsMouse
+                                    mouseXInDock:  _magArea.mouseX
                                     tooltipTarget: dockContainer
                                     menuTarget:    dockContainer
                                     menuYOffset:   dockWin.screen.height - (dockRoot.dockHeight + 80)
@@ -962,6 +947,7 @@ Scope {
                                     iconIndex:     _pinnedRepeater.count + 1 + index
                                     totalIcons:    _pinnedRepeater.count + 1 + _activeRepeater.count
                                     dockHovered:   _magArea.containsMouse
+                                    mouseXInDock:  _magArea.mouseX
                                     tooltipTarget: dockContainer
                                     menuTarget:    dockContainer
                                     menuYOffset:   dockWin.screen.height - (dockRoot.dockHeight + 80)
@@ -997,6 +983,7 @@ Scope {
                                     appIconPath:   dockRoot.fileIconPath(modelData)
                                     instanceCount: 0
                                     dockHovered:   _magArea.containsMouse
+                                    mouseXInDock:  _magArea.mouseX
                                     tooltipTarget: dockContainer
                                     menuTarget:    dockContainer
                                     menuYOffset:   dockWin.screen.height - (dockRoot.dockHeight + 80)
@@ -1023,6 +1010,7 @@ Scope {
                                 appIconPath:   IconResolver.byName("user-trash")
                                 instanceCount: 0
                                 dockHovered:   _magArea.containsMouse
+                                mouseXInDock:  _magArea.mouseX
                                 tooltipTarget: dockContainer
                                 menuTarget:    dockContainer
                                 menuYOffset:   dockWin.screen.height - (dockRoot.dockHeight + 80)
@@ -1031,7 +1019,7 @@ Scope {
                                 instances:     []
                                 menuMode:      "trash"
 
-                                onClicked: Quickshell.execDetached(["sh", "-c", dockRoot.finderCommand("--trash", "trash:/")])
+                                onClicked: Quickshell.execDetached(["dolphin", "trash:/"])
                             }
 
                             Item {
@@ -1112,8 +1100,6 @@ Scope {
                             hoverEnabled:    true
                             acceptedButtons: Qt.NoButton
                             propagateComposedEvents: true
-                            onPositionChanged: dockRow.pointer = mouseX - width / 2
-                            onEntered: dockRow.pointer = mouseX - width / 2
                         }
 
                         Rectangle {
@@ -1328,7 +1314,7 @@ Scope {
                             label:   I18n.tr("Ouvrir la corbeille")
                             onHoveredIn: dockRoot.submenuVisible = false
                             onActivated: {
-                                Quickshell.execDetached(["sh", "-c", dockRoot.finderCommand("--trash", "trash:/")])
+                                Quickshell.execDetached(["dolphin", "trash:/"])
                                 dockRoot.closeContextMenu()
                             }
                         }
@@ -1527,6 +1513,7 @@ Scope {
         property int    iconIndex:     0
         property int    totalIcons:    1
         property bool   dockHovered:   false
+        property real   mouseXInDock:  0
         property Item   tooltipTarget: null
         property Item   menuTarget:    null
         property string groupKey:      ""
@@ -1573,36 +1560,33 @@ Scope {
             PauseAnimation { duration: 80 }
         }
 
-        readonly property real restWidth: dockRoot.baseIconSize
-        readonly property real slotWidth: dockRoot.baseIconSize + dockRoot.iconSpacing
-        readonly property real restCenter: {
-            var row = parent
-            if (!row) return 0
-            var total = 0, mine = 0
-            for (var i = 0; i < row.children.length; i++) {
-                var c = row.children[i]
-                if (!c.visible) continue
-                var w = c.restWidth !== undefined ? c.restWidth : c.width
-                if (w <= 0) continue
-                if (c === iconItem) mine = total + w / 2
-                total += w + dockRoot.iconSpacing
-            }
-            return mine - (total - dockRoot.iconSpacing) / 2
+        readonly property real iconCenterX: x + dockRoot.baseIconSize / 2
+        readonly property real slotWidth:   dockRoot.baseIconSize + dockRoot.iconSpacing
+        readonly property real distSlots: {
+            if (!dockHovered) return 999
+            return Math.abs(mouseXInDock - iconCenterX) / slotWidth
         }
         readonly property real magFactor: {
-            var row = parent
-            if (!row || !row.amount) return 1.0
-            var t = Math.abs(row.pointer - restCenter) / ((dockRoot.baseIconSize + dockRoot.iconSpacing) * 2.6)
-            if (t >= 1) return 1.0
-            return 1.0 + (Math.cos(t * Math.PI) + 1) / 2 * (dockRoot.magScale1 - 1.0) * row.amount
+            if (dockRoot.reorderDragActive) return 1.0
+            if (!dockHovered) return 1.0
+            var d       = distSlots
+            var maxDist = 2.6
+            if (d >= maxDist) return 1.0
+            var t       = d / maxDist
+            var falloff = (Math.cos(t * Math.PI) + 1) / 2
+            return 1.0 + falloff * (dockRoot.magScale1 - 1.0)
         }
 
         width:  dockRoot.baseIconSize * magFactor
         height: dockRoot.baseIconSize + 14
 
+        Behavior on width {
+            NumberAnimation { duration: 90; easing.type: Easing.OutQuad }
+        }
+
         Behavior on x {
-            enabled: !_iconMa.pressed && iconItem.parent !== null && iconItem.parent.amount === 0
-            NumberAnimation { duration: 270; easing.type: Easing.OutCubic }
+            enabled: !_iconMa.pressed
+            NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
         }
 
         Item {
@@ -1617,6 +1601,14 @@ Scope {
             transformOrigin: Item.Bottom
             scale:           iconItem.magFactor
             transform: Translate { y: iconItem.bounce }
+
+            Behavior on anchors.bottomMargin {
+                NumberAnimation { duration: 90; easing.type: Easing.OutQuad }
+            }
+
+            Behavior on scale {
+                NumberAnimation { duration: 90; easing.type: Easing.OutQuad }
+            }
 
             Image {
                 id: _iconImg
