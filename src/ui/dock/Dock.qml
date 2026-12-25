@@ -193,15 +193,107 @@ Scope {
                 if (fromEntry !== "") return fromEntry
             }
         }
-        var own = ({ "installer-app": "system-software-install", "settings-app": "preferences-system" })[resolveAppId(c).toLowerCase()]
+        var appId = resolveAppId(c)
+        var own = ({ "installer-app": "system-software-install", "settings-app": "preferences-system" })[appId.toLowerCase()]
         if (own) {
             var ownPath = IconResolver.byName(own)
             if (ownPath !== "") return ownPath
         }
-        return resolveIcon(resolveAppId(c))
+        var fromLookup = resolveIcon(appId)
+        if (fromLookup !== "") return fromLookup
+        var direct = IconResolver.byName(appId)
+        if (direct !== "") return direct
+        var directLow = IconResolver.byName(appId.toLowerCase())
+        if (directLow !== "") return directLow
+        if (c.cls && c.cls !== appId) {
+            var fromCls = IconResolver.byName(c.cls) || IconResolver.byName(c.cls.toLowerCase())
+            if (fromCls !== "") return fromCls
+        }
+        var cached = dockRoot._appImageIcons[appId.toLowerCase()]
+        return cached ? cached : ""
     }
 
     property var groupedClients: []
+    property var _appImageIcons: ({})
+    property var _appImageProbed: ({})
+    property var _appImageQueue: []
+
+    function _sanitizeIconKey(key) {
+        return String(key || "").replace(/[^a-zA-Z0-9._-]/g, "_")
+    }
+
+    function _enqueueAppImageProbe(key, pid) {
+        var pidStr = String(pid || "")
+        if (!key || !/^\d+$/.test(pidStr) || dockRoot._appImageProbed[key]) return
+        dockRoot._appImageProbed[key] = true
+        dockRoot._appImageQueue.push({ key: key, pid: pidStr })
+        dockRoot._pumpAppImageProbe()
+    }
+
+    function _pumpAppImageProbe() {
+        if (_appImageProbe.running || dockRoot._appImageQueue.length === 0) return
+        var item = dockRoot._appImageQueue.shift()
+        _appImageProbe.pendingKey = item.key
+        _appImageProbe.command = [
+            "sh", "-c",
+            "pid=\"$1\"; safe=\"$2\"; cache=\"${XDG_CACHE_HOME:-$HOME/.cache}/lickintosh/appimage-icons\"; " +
+            "exe=$(readlink -f \"/proc/$pid/exe\" 2>/dev/null || true); " +
+            "mount=\"\"; " +
+            "case \"$exe\" in /tmp/.mount_*/*) mount=\"/tmp/$(printf '%s' \"${exe#/tmp/}\" | cut -d/ -f1)\" ;; esac; " +
+            "if [ -z \"$mount\" ] && [ -r \"/proc/$pid/environ\" ]; then " +
+            "  ad=$(tr '\\0' '\\n' < \"/proc/$pid/environ\" 2>/dev/null | sed -n 's/^APPDIR=//p' | head -n1); " +
+            "  case \"$ad\" in /tmp/.mount_*) [ -d \"$ad\" ] && mount=\"$ad\" ;; esac; " +
+            "fi; " +
+            "[ -n \"$mount\" ] && [ -d \"$mount\" ] || exit 0; " +
+            "find_icon() { " +
+            "  if [ -e \"$mount/.DirIcon\" ]; then r=$(readlink -f \"$mount/.DirIcon\" 2>/dev/null || true); [ -f \"$r\" ] && { printf '%s' \"$r\"; return; }; fi; " +
+            "  df=$(find \"$mount\" -maxdepth 1 -type f -name '*.desktop' 2>/dev/null | head -n1); " +
+            "  if [ -n \"$df\" ]; then " +
+            "    ic=$(sed -n 's/^Icon=//p' \"$df\" | head -n1 | tr -d '\\r'); " +
+            "    if [ -n \"$ic\" ]; then " +
+            "      for p in \"$mount/$ic\" \"$mount/$ic.svg\" \"$mount/$ic.png\" " +
+            "               \"$mount/usr/share/icons/hicolor/scalable/apps/$ic.svg\" " +
+            "               \"$mount/usr/share/icons/hicolor/512x512/apps/$ic.png\" " +
+            "               \"$mount/usr/share/icons/hicolor/256x256/apps/$ic.png\" " +
+            "               \"$mount/usr/share/icons/hicolor/128x128/apps/$ic.png\"; do " +
+            "        [ -e \"$p\" ] && { r=$(readlink -f \"$p\" 2>/dev/null || true); [ -f \"$r\" ] && { printf '%s' \"$r\"; return; }; }; " +
+            "      done; " +
+            "    fi; " +
+            "  fi; " +
+            "  cand=$(find \"$mount\" -maxdepth 1 \\( -type f -o -type l \\) \\( -name '*.svg' -o -name '*.png' \\) 2>/dev/null | head -n1); " +
+            "  if [ -n \"$cand\" ]; then r=$(readlink -f \"$cand\" 2>/dev/null || true); [ -f \"$r\" ] && printf '%s' \"$r\"; fi; " +
+            "}; " +
+            "src=$(find_icon); [ -n \"$src\" ] && [ -f \"$src\" ] || exit 0; " +
+            "case \"$src\" in " +
+            "  *.svg|*.SVG) ext=svg ;; " +
+            "  *.png|*.PNG) ext=png ;; " +
+            "  *.webp|*.WEBP) ext=webp ;; " +
+            "  *.jpg|*.JPG|*.jpeg|*.JPEG) ext=jpg ;; " +
+            "  *.xpm|*.XPM) ext=xpm ;; " +
+            "  *) if head -c 256 \"$src\" 2>/dev/null | grep -qiE '<svg|xmlns.*svg'; then ext=svg; else ext=png; fi ;; " +
+            "esac; " +
+            "mkdir -p \"$cache\" && dst=\"$cache/$safe.$ext\" && cp -f \"$src\" \"$dst\" && printf 'file://%s' \"$dst\"",
+            "_", item.pid, dockRoot._sanitizeIconKey(item.key)
+        ]
+        _appImageProbe.running = true
+    }
+
+    Process {
+        id: _appImageProbe
+        property string pendingKey: ""
+        stdout: StdioCollector { id: _appImageOut }
+        onExited: {
+            var url = _appImageOut.text.trim()
+            if (url.indexOf("file://") === 0 && _appImageProbe.pendingKey !== "") {
+                var next = {}
+                for (var k in dockRoot._appImageIcons) next[k] = dockRoot._appImageIcons[k]
+                next[_appImageProbe.pendingKey] = url
+                dockRoot._appImageIcons = next
+                dockRoot._rebuildGroupedClients()
+            }
+            dockRoot._pumpAppImageProbe()
+        }
+    }
 
     function _rebuildGroupedClients() {
         var groups = {}
@@ -211,10 +303,15 @@ Scope {
             var appId = resolveAppId(c)
             var key   = appId.toLowerCase()
             if (!groups[key]) {
+                var resolved = resolveIconForClient(c)
+                if (resolved === "" || resolved.indexOf("/tmp/.mount_") !== -1) {
+                    dockRoot._enqueueAppImageProbe(key, c.pid)
+                    if (dockRoot._appImageIcons[key]) resolved = dockRoot._appImageIcons[key]
+                }
                 groups[key] = {
                     key:         key,
                     displayName: dockRoot.ownWindowName(appId) || appId,
-                    iconPath:    resolveIconForClient(c),
+                    iconPath:    resolved,
                     instances:   []
                 }
                 order.push(key)
