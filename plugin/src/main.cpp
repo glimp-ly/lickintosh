@@ -379,72 +379,87 @@ static bool ensureBuffers(SScene& s, int w, int h) {
         uint64_t modifier = 0;
     } meta[BUF_COUNT];
 
-    bool ok = true;
-    for (int i = 0; i < BUF_COUNT && ok; i++) {
-        auto&          b         = s.bufs[i];
-        const uint64_t modLinear = DRM_FORMAT_MOD_LINEAR;
-        b.bo = gbm_bo_create_with_modifiers2(g_gbm, w, h, GBM_FORMAT_XRGB8888, &modLinear, 1, GBM_BO_USE_RENDERING);
-        if (!b.bo)
-            b.bo = gbm_bo_create(g_gbm, w, h, GBM_FORMAT_XRGB8888, GBM_BO_USE_RENDERING | GBM_BO_USE_LINEAR);
-        if (!b.bo) {
-            BERR("gbm_bo_create {}x{} a échoué", w, h);
-            ok = false;
-            break;
-        }
-        if (gbm_bo_get_plane_count(b.bo) != 1) {
-            BERR("{} plans : seul un plan est géré", gbm_bo_get_plane_count(b.bo));
-            ok = false;
-            break;
-        }
-        b.fd = gbm_bo_get_fd(b.bo);
-        const uint32_t STRIDE   = gbm_bo_get_stride(b.bo);
-        const uint32_t OFFSET   = gbm_bo_get_offset(b.bo, 0);
-        const uint32_t FOURCC   = gbm_bo_get_format(b.bo);
-        const uint64_t MODIFIER = gbm_bo_get_modifier(b.bo);
-        if (b.fd < 0) {
-            BERR("gbm_bo_get_fd a échoué");
-            ok = false;
-            break;
-        }
+    auto allocSet = [&](bool linear) -> bool {
+        bool setOk = true;
+        for (int i = 0; i < BUF_COUNT && setOk; i++) {
+            auto& b = s.bufs[i];
+            if (linear) {
+                const uint64_t modLinear = DRM_FORMAT_MOD_LINEAR;
+                b.bo = gbm_bo_create_with_modifiers2(g_gbm, w, h, GBM_FORMAT_XRGB8888, &modLinear, 1, GBM_BO_USE_RENDERING);
+                if (!b.bo)
+                    b.bo = gbm_bo_create(g_gbm, w, h, GBM_FORMAT_XRGB8888, GBM_BO_USE_RENDERING | GBM_BO_USE_LINEAR);
+            } else {
+                b.bo = gbm_bo_create(g_gbm, w, h, GBM_FORMAT_XRGB8888, GBM_BO_USE_RENDERING);
+            }
+            if (!b.bo) {
+                BERR("gbm_bo_create {}x{} ({}) a échoué", w, h, linear ? "linear" : "driver modifier");
+                setOk = false;
+                break;
+            }
+            if (gbm_bo_get_plane_count(b.bo) != 1) {
+                BERR("{} plans : seul un plan est géré", gbm_bo_get_plane_count(b.bo));
+                setOk = false;
+                break;
+            }
+            b.fd = gbm_bo_get_fd(b.bo);
+            const uint32_t STRIDE   = gbm_bo_get_stride(b.bo);
+            const uint32_t OFFSET   = gbm_bo_get_offset(b.bo, 0);
+            const uint32_t FOURCC   = gbm_bo_get_format(b.bo);
+            const uint64_t MODIFIER = gbm_bo_get_modifier(b.bo);
+            if (b.fd < 0) {
+                BERR("gbm_bo_get_fd a échoué");
+                setOk = false;
+                break;
+            }
 
-        std::vector<EGLint> attrs = {EGL_WIDTH, w, EGL_HEIGHT, h, EGL_LINUX_DRM_FOURCC_EXT, (EGLint)FOURCC, EGL_DMA_BUF_PLANE0_FD_EXT, b.fd, EGL_DMA_BUF_PLANE0_OFFSET_EXT,
-                                     (EGLint)OFFSET, EGL_DMA_BUF_PLANE0_PITCH_EXT, (EGLint)STRIDE};
-        if (hasModifiers && MODIFIER != DRM_FORMAT_MOD_INVALID) {
-            attrs.insert(attrs.end(), {EGL_DMA_BUF_PLANE0_MODIFIER_LO_EXT, (EGLint)(MODIFIER & 0xffffffff), EGL_DMA_BUF_PLANE0_MODIFIER_HI_EXT, (EGLint)(MODIFIER >> 32)});
+            std::vector<EGLint> attrs = {EGL_WIDTH, w, EGL_HEIGHT, h, EGL_LINUX_DRM_FOURCC_EXT, (EGLint)FOURCC, EGL_DMA_BUF_PLANE0_FD_EXT, b.fd, EGL_DMA_BUF_PLANE0_OFFSET_EXT,
+                                         (EGLint)OFFSET, EGL_DMA_BUF_PLANE0_PITCH_EXT, (EGLint)STRIDE};
+            if (hasModifiers && MODIFIER != DRM_FORMAT_MOD_INVALID) {
+                attrs.insert(attrs.end(), {EGL_DMA_BUF_PLANE0_MODIFIER_LO_EXT, (EGLint)(MODIFIER & 0xffffffff), EGL_DMA_BUF_PLANE0_MODIFIER_HI_EXT, (EGLint)(MODIFIER >> 32)});
+            }
+            attrs.push_back(EGL_NONE);
+            b.img = pEglCreateImage(dpy, EGL_NO_CONTEXT, EGL_LINUX_DMA_BUF_EXT, nullptr, attrs.data());
+            if (b.img == EGL_NO_IMAGE_KHR) {
+                BERR("import EGL du dmabuf impossible (0x{:x})", eglGetError());
+                setOk = false;
+                break;
+            }
+
+            glGenTextures(1, &b.tex);
+            glBindTexture(GL_TEXTURE_2D, b.tex);
+            pImageTarget(GL_TEXTURE_2D, (GLeglImageOES)b.img);
+
+            glGenFramebuffers(1, &b.fbo);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, b.fbo);
+            glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, b.tex, 0);
+            const bool COMPLETE = glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+            if (!COMPLETE) {
+                BERR("framebuffer incomplet ({}x{})", w, h);
+                setOk = false;
+                break;
+            }
+
+            // Initialisation à (0,0,0,1) pour ne jamais exposer de VRAM non initialisée
+            if (prevScissor)
+                glDisable(GL_SCISSOR_TEST);
+            glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+            glClear(GL_COLOR_BUFFER_BIT);
+            glClearColor(prevClear[0], prevClear[1], prevClear[2], prevClear[3]);
+            if (prevScissor)
+                glEnable(GL_SCISSOR_TEST);
+
+            meta[i] = {STRIDE, OFFSET, FOURCC, MODIFIER};
         }
-        attrs.push_back(EGL_NONE);
-        b.img = pEglCreateImage(dpy, EGL_NO_CONTEXT, EGL_LINUX_DMA_BUF_EXT, nullptr, attrs.data());
-        if (b.img == EGL_NO_IMAGE_KHR) {
-            BERR("import EGL du dmabuf impossible (0x{:x})", eglGetError());
-            ok = false;
-            break;
+        if (!setOk) {
+            for (auto& b : s.bufs)
+                freeBuf(b);
         }
+        return setOk;
+    };
 
-        glGenTextures(1, &b.tex);
-        glBindTexture(GL_TEXTURE_2D, b.tex);
-        pImageTarget(GL_TEXTURE_2D, (GLeglImageOES)b.img);
-
-        glGenFramebuffers(1, &b.fbo);
-        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, b.fbo);
-        glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, b.tex, 0);
-        const bool COMPLETE = glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
-        if (!COMPLETE) {
-            BERR("framebuffer incomplet ({}x{})", w, h);
-            ok = false;
-            break;
-        }
-
-        // Initialisation à (0,0,0,1) pour ne jamais exposer de VRAM non initialisée
-        if (prevScissor)
-            glDisable(GL_SCISSOR_TEST);
-        glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-        glClear(GL_COLOR_BUFFER_BIT);
-        glClearColor(prevClear[0], prevClear[1], prevClear[2], prevClear[3]);
-        if (prevScissor)
-            glEnable(GL_SCISSOR_TEST);
-
-        meta[i] = {STRIDE, OFFSET, FOURCC, MODIFIER};
-    }
+    // Linear first; otherwise let the driver pick the modifier (NVIDIA refuses to render into linear)
+    const bool usedLinear = allocSet(true);
+    const bool ok         = usedLinear || allocSet(false);
 
     glBindFramebuffer(GL_READ_FRAMEBUFFER, prevRead);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, prevDraw);
@@ -468,7 +483,7 @@ static bool ensureBuffers(SScene& s, int w, int h) {
     s.w         = w;
     s.h         = h;
     s.announced = true;
-    BLOG("scène {} niveau {} : buffers {}x{} annoncés", s.monitor, s.level, w, h);
+    BLOG("scène {} niveau {} : buffers {}x{} annoncés ({})", s.monitor, s.level, w, h, usedLinear ? "linear" : "driver modifier");
     return true;
 }
 
