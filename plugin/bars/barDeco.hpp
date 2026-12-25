@@ -78,7 +78,11 @@ class CHyprBar : public IHyprWindowDecoration {
     std::optional<CHyprColor>  m_autoBarColor;
     Time::steady_tp            m_lastSample{};
     Time::steady_tp            m_openedAt   = Time::steadyNow();
-    bool                       m_fromMemory = false;
+    Time::steady_tp            m_unlockedSince = Time::steadyNow();
+    Time::steady_tp            m_candidateSince{};
+    std::optional<CHyprColor>  m_candidate;
+    bool                       m_colorLocked = false;
+    bool                       m_wasFocused  = false;
 
     Time::steady_tp            m_lastMouseDown = Time::steadyNow();
 

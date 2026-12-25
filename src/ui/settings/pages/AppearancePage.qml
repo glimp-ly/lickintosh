@@ -198,7 +198,6 @@ ContentPage {
 
         ConfigSwitch {
             text: I18n.tr("Boutons à droite")
-            description: I18n.tr("Désactivé : à gauche, comme sur macOS.")
             enabled: ShellConfig.options.windowBars.enabled
             checked: ShellConfig.options.windowBars.buttonsRight
             onToggled: function(v) {

@@ -598,42 +598,61 @@ void CHyprBar::sampleBarColor() {
     const auto PWINDOW = m_pWindow.lock();
     if (!PWINDOW)
         return;
-    const auto  NOW   = Time::steadyNow();
-    const bool  YOUNG = NOW - m_openedAt < std::chrono::milliseconds(700);
-    const auto  NAME  = PWINDOW->metadata().initialAppID();
+    const auto NOW     = Time::steadyNow();
+    const auto AGE     = NOW - m_openedAt;
+    const auto NAME    = PWINDOW->metadata().initialAppID();
+    const bool FOCUSED = PWINDOW == Desktop::focusState()->window();
 
-    if (YOUNG && !m_autoBarColor && !NAME.empty()) {
+    if (FOCUSED && !m_wasFocused && m_colorLocked) {
+        m_colorLocked   = false;
+        m_unlockedSince = NOW;
+        m_candidate.reset();
+    }
+    m_wasFocused = FOCUSED;
+
+    if (!m_autoBarColor && !NAME.empty()) {
         readColorMemory();
         if (const auto IT = g_colorMemory.find(NAME); IT != g_colorMemory.end()) {
             m_cRealBarColor->setValueAndWarp(IT->second);
             m_autoBarColor       = IT->second;
-            m_fromMemory         = true;
             m_bTitleColorChanged = true;
         }
     }
-    if (YOUNG)
-        scheduleResample();
-    if (YOUNG && m_fromMemory)
+    if (m_colorLocked)
         return;
-    if (!YOUNG && m_autoBarColor && NOW - m_lastSample < std::chrono::milliseconds(400)) {
-        scheduleResample();
+    scheduleResample();
+    if (m_candidate && NOW - m_lastSample < std::chrono::milliseconds(150))
         return;
-    }
     const auto COLOR = sampleWindowTopColor(PWINDOW);
     if (!COLOR)
         return;
     m_lastSample = NOW;
-    if (!YOUNG && !NAME.empty()) {
+    if (AGE < std::chrono::milliseconds(1500) && COLOR->r + COLOR->g + COLOR->b < 0.06F)
+        return;
+    if (m_candidate != COLOR) {
+        m_candidate      = COLOR;
+        m_candidateSince = NOW;
+    }
+    const bool SETTLED = AGE >= std::chrono::milliseconds(1500) && NOW - m_candidateSince >= std::chrono::milliseconds(600);
+    const bool GIVE_UP = NOW - m_unlockedSince >= std::chrono::seconds(6);
+    if (!SETTLED && !GIVE_UP && m_autoBarColor)
+        return;
+    if (SETTLED || GIVE_UP)
+        m_colorLocked = true;
+    if (SETTLED && !NAME.empty()) {
         readColorMemory();
         const auto IT = g_colorMemory.find(NAME);
         if (IT == g_colorMemory.end() || IT->second != *COLOR) {
             g_colorMemory[NAME] = *COLOR;
             g_colorMemoryDirty  = true;
+            saveColorMemory();
         }
     }
+    if (GIVE_UP && !SETTLED && m_autoBarColor)
+        return;
     if (m_autoBarColor == COLOR)
         return;
-    if (YOUNG || !m_autoBarColor)
+    if (!m_autoBarColor || AGE < std::chrono::milliseconds(700))
         m_cRealBarColor->setValueAndWarp(*COLOR);
     else
         *m_cRealBarColor = *COLOR;

@@ -119,4 +119,4 @@ windowrule {
 }
 ```
 
-La couleur retenue par application est gardée dans `~/.local/state/lickintosh-bars/colors`, pour être appliquée dès la première image de la fenêtre suivante.
+La couleur retenue par application est gardée dans `~/.local/state/lickintosh-bars/colors`, pour être appliquée dès la première image de la fenêtre suivante. Une fois stable, la couleur est figée : un redimensionnement ne la recalcule pas, elle n'est revérifiée que quand la fenêtre reprend le focus.
