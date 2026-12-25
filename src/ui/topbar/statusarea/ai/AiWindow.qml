@@ -1289,8 +1289,9 @@ Scope {
                         }
                     } else if (format === "gemini") {
                         var base = cp ? cp.endpoint : "https://generativelanguage.googleapis.com/v1beta"
-                        xhr.open("POST", base + "/models/" + AiConfig.cloudModel + ":generateContent?key=" + key)
+                        xhr.open("POST", base + "/models/" + AiConfig.cloudModel + ":generateContent")
                         xhr.setRequestHeader("Content-Type", "application/json")
+                        xhr.setRequestHeader("x-goog-api-key", key)
                         xhr.send(JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }] }))
                         xhr.onreadystatechange = function() {
                             if (xhr.readyState !== XMLHttpRequest.DONE) return
@@ -1497,13 +1498,14 @@ Scope {
                     var key = AiConfig.getKey(pid)
                     if (key === "") { appendError(root.trf("Clé API %1 manquante — /key set %1 <ta clé>", pid)); return }
                     var base = win.currentProvider ? win.currentProvider.endpoint : "https://generativelanguage.googleapis.com/v1beta"
-                    var url = base + "/models/" + AiConfig.cloudModel + ":streamGenerateContent?alt=sse&key=" + key
+                    var url = base + "/models/" + AiConfig.cloudModel + ":streamGenerateContent?alt=sse"
                     var contents = win._translateMsgsForGemini(msgs)
                     startStreaming()
                     var xhr = new XMLHttpRequest()
                     win.activeXhr = xhr
                     xhr.open("POST", url)
                     xhr.setRequestHeader("Content-Type", "application/json")
+                    xhr.setRequestHeader("x-goog-api-key", key)
                     xhr.send(JSON.stringify({
                         contents: contents,
                         systemInstruction: { parts: [{ text: root.systemPrompt }] },

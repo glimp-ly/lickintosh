@@ -1386,5 +1386,6 @@
     "%1 élément(s)": "%1 elemento(s)",
     "Dossier vide": "Carpeta vacía",
     "Archive vide": "Archivo vacío",
-    "Chargement de l'aperçu…": "Cargando vista previa…"
+    "Chargement de l'aperçu…": "Cargando vista previa…",
+    "Trop de tentatives. Patientez %1 s": "Demasiados intentos. Espera %1 s"
 }
