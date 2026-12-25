@@ -13,3 +13,4 @@ dock-autostart/
 build/
 plugin/bars/build/
 finder/target/
+target/
