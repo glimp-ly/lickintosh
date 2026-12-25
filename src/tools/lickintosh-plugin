@@ -1,5 +1,5 @@
 #!/bin/sh
-# lickintosh-plugin : compile, installe et recharge le plugin Hyprland du verre (dossier plugin/ du depot).
+# lickintosh-plugin : compile, installe et recharge le plugin Hyprland du verre (dossier plugin/capture du depot).
 #
 #   lickintosh-plugin rebuild [--no-qml] [--qml-only] [--no-load] [--no-restart]
 #                                                      compile le plugin et le module QML, les installe, recharge le plugin
@@ -25,9 +25,9 @@ repo="${LICKINTOSH_REPO:-}"
 if [ -z "$repo" ] && [ -f "$DATA/repo" ]; then
     repo="$(cat "$DATA/repo")"
 fi
-if [ -z "$repo" ] || [ ! -f "$repo/plugin/CMakeLists.txt" ]; then
+if [ -z "$repo" ] || [ ! -f "$repo/plugin/capture/CMakeLists.txt" ]; then
     # copie installee avec le shell : plugin/ est a cote de tools/
-    [ -f "$SELF/../plugin/CMakeLists.txt" ] && repo="$(cd "$SELF/.." && pwd)"
+    [ -f "$SELF/../plugin/capture/CMakeLists.txt" ] && repo="$(cd "$SELF/.." && pwd)"
 fi
 
 usage() {
@@ -91,7 +91,7 @@ rebuild() {
         esac
     done
 
-    if [ -z "$repo" ] || [ ! -f "$repo/plugin/CMakeLists.txt" ]; then
+    if [ -z "$repo" ] || [ ! -f "$repo/plugin/capture/CMakeLists.txt" ]; then
         echo "lickintosh-plugin: dossier plugin/ introuvable (depot : ${repo:-inconnu}). Definis LICKINTOSH_REPO ou relance setup.fish." >&2
         exit 1
     fi
@@ -123,7 +123,7 @@ rebuild() {
     if [ "$plugin" -eq 1 ]; then
         rm -rf "$BUILD/plugin"
         echo "compilation du plugin..."
-        if ! { cmake -S "$repo/plugin" -B "$BUILD/plugin" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TEST_CLIENT=OFF >/dev/null &&
+        if ! { cmake -S "$repo/plugin/capture" -B "$BUILD/plugin" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TEST_CLIENT=OFF >/dev/null &&
             cmake --build "$BUILD/plugin" >/dev/null; } || [ ! -f "$BUILD/plugin/lickintosh_blur.so" ]; then
             echo "lickintosh-plugin: echec de la compilation du plugin (details : cmake --build $BUILD/plugin)" >&2
             exit 1
@@ -139,7 +139,7 @@ rebuild() {
     if [ "$qml" -eq 1 ]; then
         rm -rf "$BUILD/qml"
         echo "compilation du module QML..."
-        if cmake -S "$repo/plugin/qml" -B "$BUILD/qml" -G Ninja -DCMAKE_BUILD_TYPE=Release -DLICKINTOSH_QML_INSTALL_DIR="$QML" -DLICKINTOSH_BIN_DIR="$DATA/bin" >/dev/null &&
+        if cmake -S "$repo/plugin/capture/qml" -B "$BUILD/qml" -G Ninja -DCMAKE_BUILD_TYPE=Release -DLICKINTOSH_QML_INSTALL_DIR="$QML" -DLICKINTOSH_BIN_DIR="$DATA/bin" >/dev/null &&
             cmake --build "$BUILD/qml" >/dev/null && cmake --install "$BUILD/qml" >/dev/null &&
             [ -f "$QML/Lickintosh/Blur/qmldir" ] && [ -x "$DATA/bin/lickintosh-fxd" ]; then
             echo "module QML installe : $QML/Lickintosh/Blur"

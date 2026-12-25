@@ -6,3 +6,4 @@
 
 std::optional<CHyprColor> sampleWindowTopColor(PHLWINDOW window);
 void                      destroyAutoColor();
+void                      destroyResample();

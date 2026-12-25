@@ -80,7 +80,7 @@ if [ -z "${QS_ICON_THEME:-}" ]; then
         fi
     done
 fi
-# Module QML optionnel Lickintosh.Blur (scène du compositeur via le plugin Hyprland, voir plugin/qml)
+# Module QML optionnel Lickintosh.Blur (scène du compositeur via le plugin Hyprland, voir plugin/capture/qml)
 for blur_dir in "$HOME/.local/lib/$LK/qml"; do
     if [ -d "$blur_dir/Lickintosh/Blur" ]; then
         export QML_IMPORT_PATH="$blur_dir${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"

@@ -4,7 +4,7 @@ import Quickshell.Wayland
 import Lickintosh.Blur
 
 // Shell de test : affiche la scène exportée par le plugin lickintosh_blur derrière le niveau "top".
-// Lancer : QML_IMPORT_PATH=<build>/qml quickshell -p plugin/qml/test-shell
+// Lancer : QML_IMPORT_PATH=<build>/qml quickshell -p plugin/capture/qml/test-shell
 ShellRoot {
     Variants {
         model: Quickshell.screens

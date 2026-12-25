@@ -20,7 +20,8 @@
 ## • what is in this repository •
 
 - **The shell** (`src/`): the Quickshell desktop (menu bar, dock, Control Center, lockscreen, settings), written in QML.
-- **The plugin** (`plugin/`): a Hyprland plugin, usable on its own, that gives clients the image of what is behind their windows. The shell uses it for its glass and water effects; its documentation, protocol and a water-glass shader demo are in `plugin/README.md`.
+- **The plugin** (`plugin/`): a Hyprland plugin, usable on its own, that gives clients the image of what is behind their windows. The shell uses it for its glass and water effects; its documentation, protocol and a water-glass shader demo are in `plugin/capture/README.md`.
+- **The title bars** (`plugin/bars/`): macOS-style buttons and a bar that takes the window's color. This plugin is based on [hyprbars](https://github.com/hyprwm/hyprland-plugins) by Vaxry (BSD-3).
 
 ## • features •
 
@@ -72,7 +73,8 @@
 <img width="1366" height="768" alt="1" src="https://github.com/user-attachments/assets/6c98b03f-9987-4055-88e4-af598535ca06" />
 
 **Glass**
-- **Hyprland plugin** (`plugin/`): gives the shell the image of what is behind its windows for a more faithful glass effect. It is installed and loaded automatically with the shell, and can be used on its own in your projects (`plugin/README.md`).
+- **Hyprland plugin** (`plugin/`): gives the shell the image of what is behind its windows for a more faithful glass effect. It is installed and loaded automatically with the shell, and can be used on its own in your projects (`plugin/capture/README.md`).
+- **Title bars**: installed by default, built from [hyprbars](https://github.com/hyprwm/hyprland-plugins). Turn them off or move the buttons to the right in Settings → Appearance.
 - **Water glass**: a real simulated water surface on the glass (Settings → Appearance): Calm, Rain, Cascade, Whirlpool and Lagoon. The waves react to the pointer.
 - **Fallback**: without the plugin, the shell uses a classic capture and tells you with a notification.
 
@@ -198,7 +200,7 @@ Almost everything is set in the **Settings** app, opened from the Apple menu ("S
 | `src/services/` | Shared services and state (network, Bluetooth, theme, configuration, language, etc.) |
 | `src/assets/` | Icons, fonts, cursor, wallpapers, shaders, translations (`src/assets/i18n`) and Hyprland configuration |
 | `src/tools/` | Helper scripts (battery history, power, calculator, thumbnails, Liquid Glass shaders) |
-| `plugin/` | Hyprland plugin that exports the rendered scene to clients (used by the glass), its protocol, sample clients and QML module (`plugin/README.md`) |
+| `plugin/` | Two Hyprland plugins: title bars (`plugin/bars/`) and, in `plugin/capture/`, the one that exports the rendered scene to clients (used by the glass), its protocol, sample clients and QML module (`plugin/capture/README.md`) |
 | `setup.fish` | Installation script |
 | `setup.sh` | POSIX launcher: installs fish if needed, then runs `setup.fish` |
 

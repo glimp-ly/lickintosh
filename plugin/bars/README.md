@@ -1,3 +1,7 @@
+# lickintosh_bars
+
+Barres de titre de Lickintosh, basées sur [hyprbars](https://github.com/hyprwm/hyprland-plugins) de Vaxry (BSD-3, voir `LICENSE`), à partir du commit `2e03a09a` pour Hyprland 0.57. Ajout : `bar_color_auto`, la barre prend la couleur du haut de la fenêtre. Le reste de la configuration est celle de hyprbars, décrite ci-dessous.
+
 # hyprbars
 
 Adds simple title bars to windows.

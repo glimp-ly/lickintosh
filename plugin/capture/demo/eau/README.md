@@ -8,7 +8,7 @@ Les shaders sont dans `shaders/` (copie autonome, sans le reste du shell). Pour 
 
 ```fish
 git clone --depth 1 --filter=blob:none --sparse https://github.com/kelian-4/lickintosh
-cd lickintosh; and git sparse-checkout set plugin/demo/eau
+cd lickintosh; and git sparse-checkout set plugin/capture/demo/eau
 ```
 
 Les `.qsb` sont déjà compilés. Pour les recompiler après modification (Qt 6 ≥ 6.5, `qsb` de Qt) :

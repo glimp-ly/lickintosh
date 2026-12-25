@@ -26,7 +26,7 @@ n'est pas disponible, `available` est faux et `error` en donne la raison. Dans L
 ## Compiler et installer (fish)
 
 ```fish
-cd plugin/qml
+cd plugin/capture/qml
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 sudo cmake --install build --prefix /usr    # dossier QML standard de Qt : aucun QML_IMPORT_PATH

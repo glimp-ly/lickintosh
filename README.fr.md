@@ -27,7 +27,8 @@
 ## • ce que contient ce dépôt •
 
 - **Le shell** (`src/`) : le bureau Quickshell (barre de menu, dock, Centre de contrôle, écran de verrouillage, réglages), écrit en QML.
-- **Le plugin** (`plugin/`) : un plugin Hyprland, utilisable seul, qui donne aux clients l'image de ce qui est derrière leurs fenêtres. Le shell s'en sert pour ses effets de verre et d'eau ; sa documentation, son protocole et une démo de shaders de verre d'eau sont dans `plugin/README.md`.
+- **Le plugin** (`plugin/`) : un plugin Hyprland, utilisable seul, qui donne aux clients l'image de ce qui est derrière leurs fenêtres. Le shell s'en sert pour ses effets de verre et d'eau ; sa documentation, son protocole et une démo de shaders de verre d'eau sont dans `plugin/capture/README.md`.
+- **Les barres de titre** (`plugin/bars/`) : boutons façon macOS et barre à la couleur de la fenêtre. Ce plugin est basé sur [hyprbars](https://github.com/hyprwm/hyprland-plugins) de Vaxry (BSD-3).
 
 ## • fonctionnalités •
 
@@ -77,7 +78,8 @@
 <img width="1366" height="768" alt="1" src="https://github.com/user-attachments/assets/6c98b03f-9987-4055-88e4-af598535ca06" />
 
 **Verre**
-- **Plugin Hyprland** (`plugin/`) : donne au shell l'image de ce qui se trouve derrière ses fenêtres pour un verre plus fidèle. Il est installé et chargé automatiquement avec le shell, et reste utilisable seul dans tes propres projets (`plugin/README.md`).
+- **Plugin Hyprland** (`plugin/`) : donne au shell l'image de ce qui se trouve derrière ses fenêtres pour un verre plus fidèle. Il est installé et chargé automatiquement avec le shell, et reste utilisable seul dans tes propres projets (`plugin/capture/README.md`).
+- **Barres de titre** : installées par défaut, basées sur [hyprbars](https://github.com/hyprwm/hyprland-plugins). Réglages → Apparence pour les désactiver ou mettre les boutons à droite.
 - **Verre d'eau** : une vraie surface d'eau simulée sur le verre (Réglages → Apparence) : Calme, Pluie, Cascade, Tourbillon et Lagon. Les vagues réagissent au pointeur.
 - **Repli** : sans le plugin, le shell utilise une capture classique et te le signale par une notification.
 
@@ -203,7 +205,7 @@ Presque tout se règle dans l'application **Réglages**, ouverte depuis le menu 
 | `src/services/` | Services et états partagés (réseau, Bluetooth, thème, configuration, langue, etc.) |
 | `src/assets/` | Icônes, polices, curseur, fonds d'écran, shaders, traductions (`src/assets/i18n`) et configuration Hyprland |
 | `src/tools/` | Scripts d'appoint (historique de batterie, énergie, calculatrice, vignettes, shaders Liquid Glass) |
-| `plugin/` | Plugin Hyprland qui exporte la scène rendue aux clients (utilisé par le verre), son protocole, ses clients d'exemple et son module QML (`plugin/README.md`) |
+| `plugin/` | Deux plugins Hyprland : barres de titre (`plugin/bars/`) et, dans `plugin/capture/`, celui qui exporte la scène rendue aux clients (utilisé par le verre), son protocole, ses clients d'exemple et son module QML (`plugin/capture/README.md`) |
 | `setup.fish` | Script d'installation |
 | `setup.sh` | Lanceur POSIX : installe fish si besoin, puis lance `setup.fish` |
 

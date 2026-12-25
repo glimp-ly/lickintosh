@@ -16,14 +16,22 @@ local function buttons(mode)
     hl.exec_cmd("sh '" .. script .. "app-buttons.sh' " .. mode)
 end
 
-if not exists(data .. "extras/hyprbars") then
-    buttons("on")
-    return
+local function settings()
+    local values = { enabled = "1", right = "0" }
+    local f = io.open(home .. "/.config/lickintosh/bars.conf", "r")
+    if f then
+        for line in f:lines() do
+            local key, value = line:match("^(%a+)=(%d)$")
+            if key then
+                values[key] = value
+            end
+        end
+        f:close()
+    end
+    return values
 end
 
-hl.on("hyprland.start", function()
-    hl.exec_cmd("sh -c 'sleep 15; hyprctl plugin list | grep -qi hyprbars || sh \"$0\" on' '" .. script .. "app-buttons.sh'")
-end)
+local options = settings()
 
 if not exists(data .. "hyprpm-managed") then
     hl.on("hyprland.start", function()
@@ -31,7 +39,17 @@ if not exists(data .. "hyprpm-managed") then
     end)
 end
 
+hl.on("hyprland.start", function()
+    hl.exec_cmd("sh -c 'sleep 15; hyprctl plugin list | grep -qi lickintosh_bars || sh \"$0\" on' '" .. script .. "app-buttons.sh'")
+end)
+
 if not (hl.plugin and hl.plugin.hyprbars) then
+    return
+end
+
+if options.enabled == "0" then
+    buttons("on")
+    hl.config({ plugin = { hyprbars = { enabled = false } } })
     return
 end
 
@@ -49,7 +67,8 @@ hl.config({
             bar_text_size = 11,
             bar_text_weight = "semibold",
             bar_text_align = "center",
-            bar_buttons_alignment = "left",
+            bar_buttons_alignment = options.right == "1" and "right" or "left",
+            enabled = true,
             bar_padding = 12,
             bar_button_padding = 8,
             bar_part_of_window = true,

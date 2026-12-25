@@ -176,6 +176,38 @@ ContentPage {
         }
     }
 
+    function applyWindowBars() {
+        const bars = ShellConfig.options.windowBars
+        Quickshell.execDetached(["sh", "-c",
+            "mkdir -p \"$HOME/.config/lickintosh\" && printf 'enabled=%s\\nright=%s\\n' \"$1\" \"$2\" > \"$HOME/.config/lickintosh/bars.conf\" && hyprctl reload",
+            "sh", bars.enabled ? "1" : "0", bars.buttonsRight ? "1" : "0"])
+    }
+
+    ContentSection {
+        title: I18n.tr("Barres de titre")
+
+        ConfigSwitch {
+            text: I18n.tr("Afficher les barres de titre")
+            description: I18n.tr("Les applications retrouvent leurs propres boutons quand c'est désactivé, après leur redémarrage.")
+            checked: ShellConfig.options.windowBars.enabled
+            onToggled: function(v) {
+                ShellConfig.options.windowBars.enabled = v
+                root.applyWindowBars()
+            }
+        }
+
+        ConfigSwitch {
+            text: I18n.tr("Boutons à droite")
+            description: I18n.tr("Désactivé : à gauche, comme sur macOS.")
+            enabled: ShellConfig.options.windowBars.enabled
+            checked: ShellConfig.options.windowBars.buttonsRight
+            onToggled: function(v) {
+                ShellConfig.options.windowBars.buttonsRight = v
+                root.applyWindowBars()
+            }
+        }
+    }
+
     ContentSection {
         title: I18n.tr("Style de l'interface")
 

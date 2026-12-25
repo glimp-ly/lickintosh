@@ -1569,7 +1569,7 @@ if set -q _flag_no_hypr
         set -a warnings "plugins : $user_cfg absent (configuration non Lua ?), ils ne seront pas charges automatiquement"
     else
         mkdir -p $hypr_dst/hyprlua
-        for name in plugins extras
+        for name in plugins bars
             set -l dst $hypr_dst/hyprlua/$name.lua
             if not cmp -s $hypr_src/hyprlua/$name.lua $dst
                 backup $dst
@@ -1581,6 +1581,7 @@ if set -q _flag_no_hypr
                 msg "    $user_cfg : chargement de hyprlua/$name.lua ajoute"
             end
         end
+        sed -i '/require("hyprlua\/extras") -- lickintosh/d' $user_cfg
         cp -f $hypr_src/hyprlua/app-buttons.sh $hypr_dst/hyprlua/app-buttons.sh
     end
 else if test (count $hypr_files) -eq 0
@@ -1632,13 +1633,13 @@ if test "$family" = unknown
     set family (detect_family (os_field /etc/os-release ID) (os_field /etc/os-release ID_LIKE))
 end
 set -l plug_missing (plugin_missing)
-if test (count $plug_missing) -gt 0; and test -f $repo/plugin/CMakeLists.txt; and contains -- $family arch debian fedora
+if test (count $plug_missing) -gt 0; and test -f $repo/plugin/capture/CMakeLists.txt; and contains -- $family arch debian fedora
     msg "    prerequis de compilation manquants : $plug_missing"
     refresh_index $family
     install_items $family plugin_build
     set plug_missing (plugin_missing)
 end
-if not test -f $repo/plugin/CMakeLists.txt; or not test -f $repo/plugin/qml/CMakeLists.txt
+if not test -f $repo/plugin/capture/CMakeLists.txt; or not test -f $repo/plugin/capture/qml/CMakeLists.txt
     msg "    $repo/plugin est absent, etape ignoree"
 else if test (count $plug_missing) -gt 0
     msg "    prerequis manquants : $plug_missing"
@@ -1714,58 +1715,38 @@ else
     end
 end
 
-say "Extras Hyprland"
-set -l extras_dir ~/.local/share/lickintosh/extras
-set -l want_bars 0
-mkdir -p $extras_dir
+say "Barres de titre"
 if test $dev_mode -eq 1
-    msg "    version de test : extras de la version stable inchanges"
-else if set -q _flag_no_hyprbars
-    test -f $extras_dir/hyprbars; and env PATH="$HOME/.local/share/lickintosh/hyprpm-bin:"(string join : $PATH) hyprpm disable lickintosh_bars >/dev/null 2>&1
-    rm -f $extras_dir/hyprbars
-    sh $src/assets/config/hypr/hyprlua/app-buttons.sh on >/dev/null 2>&1
-    touch $extras_dir/hyprbars.refuse
-    msg "    hyprbars non installe"
-else if set -q _flag_hyprbars; or test -f $extras_dir/hyprbars
-    set want_bars 1
-else if test -f $extras_dir/hyprbars.refuse
-    msg "    hyprbars refuse precedemment (setup.fish --hyprbars pour l'ajouter)"
-else if ask "    Installer hyprbars (barres de titre avec les boutons macOS) ?"
-    set want_bars 1
+    msg "    version de test : barres de la version stable inchangees"
 else
-    touch $extras_dir/hyprbars.refuse
-end
-if test $want_bars -eq 1
     if contains -- $family arch debian fedora
         install_items $family hyprpm_build
     end
     if not command -q hyprpm
-        set -a warnings "hyprbars : hyprpm introuvable"
+        set -a warnings "barres de titre : hyprpm introuvable"
     else
         hpm_prepare
         run_logged "hyprpm update" timeout 1800 env PATH=$hpm_path sh -c 'yes | hyprpm -v update'
         if not hpm list 2>/dev/null | string match -q '*lickintosh_bars*'
             hpm_source
-            if not git -C $repo_active cat-file -e $hpm_branch:extra/hyprbars 2>/dev/null
+            if not git -C $repo_active cat-file -e $hpm_branch:plugin/bars 2>/dev/null
                 set hpm_branch (git -C $repo_active rev-parse --abbrev-ref HEAD 2>/dev/null)
             end
-            if git -C $repo_active cat-file -e $hpm_branch:extra/hyprbars 2>/dev/null
+            if git -C $repo_active cat-file -e $hpm_branch:plugin/bars 2>/dev/null
                 yes | hpm remove lickintosh >/dev/null 2>&1
                 run_logged "hyprpm add" timeout 900 env PATH=$hpm_path GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new" sh -c 'yes | hyprpm -v add "$0" "$1"' $hpm_url $hpm_branch
                 hpm enable lickintosh_blur >/dev/null 2>&1
             else
-                set -a warnings "hyprbars : extra/hyprbars absent de la branche $hpm_branch"
+                set -a warnings "barres de titre : plugin/bars absent de la branche $hpm_branch"
             end
         end
         hpm disable hyprbars >/dev/null 2>&1
         if hpm enable lickintosh_bars >/dev/null 2>&1
-            rm -f $extras_dir/hyprbars.refuse
-            touch $extras_dir/hyprbars
             hyprctl plugin unload /var/cache/hyprpm/(id -un)/lickintosh/lickintosh_bars.so >/dev/null 2>&1
             hpm reload -n >/dev/null 2>&1
-            msg "    hyprbars active"
+            msg "    barres de titre actives"
         else
-            set -a warnings "hyprbars : installation echouee (hyprpm)"
+            set -a warnings "barres de titre : installation echouee (hyprpm)"
         end
     end
 end

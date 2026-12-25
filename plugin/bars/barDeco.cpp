@@ -30,6 +30,36 @@
 #include "BarPassElement.hpp"
 #include "autoColor.hpp"
 
+#include <hyprland/src/managers/eventLoop/EventLoopManager.hpp>
+#include <hyprland/src/managers/eventLoop/EventLoopTimer.hpp>
+
+static SP<CEventLoopTimer> g_resample;
+
+static void                scheduleResample() {
+    if (!g_resample) {
+        g_resample = makeShared<CEventLoopTimer>(
+            std::nullopt,
+            [](SP<CEventLoopTimer>, void*) {
+                for (auto& bar : g_pGlobalState->bars) {
+                    if (bar)
+                        bar->damageEntire();
+                }
+            },
+            nullptr);
+        g_pEventLoopManager->addTimer(g_resample);
+    }
+    if (!g_resample->armed())
+        g_resample->updateTimeout(std::chrono::milliseconds(420));
+}
+
+void destroyResample() {
+    if (!g_resample)
+        return;
+    g_resample->cancel();
+    g_pEventLoopManager->removeTimer(g_resample);
+    g_resample.reset();
+}
+
 #include <climits>
 
 using namespace Render::GL;
@@ -527,14 +557,18 @@ void CHyprBar::sampleBarColor() {
     if (!g_pGlobalState->config.barColorAuto->value() || m_bForcedBarColor)
         return;
     const auto NOW = Time::steadyNow();
-    if (m_autoBarColor && NOW - m_lastSample < std::chrono::milliseconds(400))
+    if (m_autoBarColor && NOW - m_lastSample < std::chrono::milliseconds(400)) {
+        scheduleResample();
         return;
+    }
     const auto COLOR = sampleWindowTopColor(m_pWindow.lock());
     if (!COLOR)
         return;
     m_lastSample = NOW;
     if (m_autoBarColor == COLOR)
         return;
+    if (!m_autoBarColor)
+        m_cRealBarColor->setValueAndWarp(*COLOR);
     m_autoBarColor       = COLOR;
     m_bTitleColorChanged = true;
     damageEntire();

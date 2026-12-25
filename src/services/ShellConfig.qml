@@ -75,6 +75,11 @@ Singleton {
                 property int    barHeight:    30
             }
 
+            property JsonObject windowBars: JsonObject {
+                property bool enabled:      true
+                property bool buttonsRight: false
+            }
+
             property JsonObject dockAppearance: JsonObject {
                 property bool enable:            true
                 property bool enabled:           true

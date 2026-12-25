@@ -25,7 +25,7 @@ cd ~/exemple-quickshell
 
 ## Étape 2 : créer `shell.qml`
 
-Crée le fichier `shell.qml` (avec ton éditeur : `nano shell.qml`) et colle ceci. Le même fichier est dans le dépôt : `plugin/docs/exemples/quickshell/shell.qml`.
+Crée le fichier `shell.qml` (avec ton éditeur : `nano shell.qml`) et colle ceci. Le même fichier est dans le dépôt : `plugin/capture/docs/exemples/quickshell/shell.qml`.
 
 ```qml
 import QtQuick

@@ -17,6 +17,7 @@
 
 #include <algorithm>
 
+#include <hyprland/src/layout/LayoutManager.hpp>
 #include "barDeco.hpp"
 #include "autoColor.hpp"
 #include "globals.hpp"
@@ -53,6 +54,10 @@ static void onConfigReloaded() {
             continue;
 
         b->onConfigReloaded();
+    }
+
+    for (auto& m : State::monitorState()->monitors()) {
+        g_layoutManager->recalculateMonitor(m);
     }
 }
 
@@ -236,10 +241,11 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
 
     HyprlandAPI::reloadConfig();
 
-    return {"hyprbars", "A plugin to add title bars to windows.", "Vaxry", "1.0"};
+    return {"lickintosh_bars", "Title bars for Lickintosh, based on hyprbars", "Vaxry, kelian-4", "1.0"};
 }
 
 APICALL EXPORT void PLUGIN_EXIT() {
+    destroyResample();
     destroyAutoColor();
     for (auto& m : State::monitorState()->monitors())
         m->m_scheduledRecalc = true;

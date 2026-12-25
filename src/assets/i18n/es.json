@@ -1270,8 +1270,9 @@
  "Désactivé : le Dock n'est pas lancé du tout.": "Desactivado: el Dock no se inicia en absoluto.",
   "Réduire avec l'effet d'échelle": "Minimizar con el efecto de escala",
   "Désactivé : effet génie.": "Desactivado: efecto genio.",
-  "Barres de titre avec les boutons fermer, réduire et agrandir façon macOS.": "Barras de título con botones de cerrar, minimizar y ampliar estilo macOS.",
-  "Ajouter l'extra hyprbars ?": "¿Añadir el extra hyprbars?",
-  "Ajouter hyprbars": "Añadir hyprbars",
-  "Sans extra": "Sin extra"
+  "Barres de titre": "Barras de título",
+  "Afficher les barres de titre": "Mostrar las barras de título",
+  "Les applications retrouvent leurs propres boutons quand c'est désactivé, après leur redémarrage.": "Si se desactiva, las aplicaciones recuperan sus botones al reiniciarse.",
+  "Boutons à droite": "Botones a la derecha",
+  "Désactivé : à gauche, comme sur macOS.": "Desactivado: a la izquierda, como en macOS."
 }

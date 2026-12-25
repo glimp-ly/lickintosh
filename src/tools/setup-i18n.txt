@@ -265,5 +265,8 @@ F|| retire|| removed|| eliminado||END
 F|| actif|| active|| activo||END
 F|| au lieu de || instead of || en lugar de ||END
 F||relance setup.fish||run setup.fish again||vuelve a ejecutar setup.fish||END
-E||Extras Hyprland||Hyprland extras||Extras de Hyprland||END
-F||Installer hyprbars (barres de titre avec les boutons macOS) ?||Install hyprbars (title bars with macOS buttons)?||¿Instalar hyprbars (barras de título con botones macOS)?||END
+E||Barres de titre||Title bars||Barras de título||END
+F||barres de titre actives||title bars enabled||barras de título activas||END
+F||version de test : barres de la version stable inchangees||test version: stable title bars unchanged||versión de prueba: barras estables sin cambios||END
+F||barres de titre : hyprpm introuvable||title bars: hyprpm not found||barras de título: no se encuentra hyprpm||END
+F||barres de titre : installation echouee||title bars: installation failed||barras de título: instalación fallida||END

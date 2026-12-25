@@ -6,17 +6,17 @@ commit_pins = []
 [lickintosh_blur]
 description = "Expose la scène rendue par Hyprland aux clients Wayland autorisés (verre du shell Lickintosh)"
 authors = ["kelian-4"]
-output = "plugin/build/lickintosh_blur.so"
+output = "plugin/capture/build/lickintosh_blur.so"
 build = [
-  "cmake -S plugin -B plugin/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TEST_CLIENT=OFF",
-  "cmake --build plugin/build"
+  "cmake -S plugin/capture -B plugin/capture/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TEST_CLIENT=OFF",
+  "cmake --build plugin/capture/build"
 ]
 
 [lickintosh_bars]
-description = "hyprbars figé (barres de titre avec les boutons macOS)"
+description = "Barres de titre façon macOS (basé sur hyprbars)"
 authors = ["Hypr Development"]
-output = "extra/hyprbars/build/libhyprbars.so"
+output = "plugin/bars/build/liblickintosh_bars.so"
 build = [
-  "cmake -S extra/hyprbars -B extra/hyprbars/build -DCMAKE_BUILD_TYPE=Release",
-  "cmake --build extra/hyprbars/build"
+  "cmake -S plugin/bars -B plugin/bars/build -DCMAKE_BUILD_TYPE=Release",
+  "cmake --build plugin/bars/build"
 ]

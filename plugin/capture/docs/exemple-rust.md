@@ -17,7 +17,7 @@ layer-shell.
 ```fish
 mkdir -p ~/exemple-rust/src
 cd ~/exemple-rust
-cp ~/lickintosh/plugin/protocol/lickintosh-blur-v1.xml .
+cp ~/lickintosh/plugin/capture/protocol/lickintosh-blur-v1.xml .
 ```
 
 Le fichier XML décrit le protocole du plugin : `wayland-scanner` le lit à la compilation et génère le code Rust
@@ -46,7 +46,7 @@ wayland-scanner = "0.31"
 ## Étape 3 : créer `src/main.rs`
 
 Crée le fichier `src/main.rs` et colle ceci. Le même fichier est dans le dépôt :
-`plugin/docs/exemples/rust/src/main.rs`.
+`plugin/capture/docs/exemples/rust/src/main.rs`.
 
 ```rust
 use std::env;
