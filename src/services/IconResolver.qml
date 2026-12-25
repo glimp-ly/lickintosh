@@ -42,7 +42,7 @@ Singleton {
     }
 
     function forApp(entry) {
-        return entry && entry.icon ? root.byName(entry.icon) : ""
+        return entry && entry.icon ? root.resolve(entry.icon) : ""
     }
 
     function forAppId(appId) {
