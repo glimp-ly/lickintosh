@@ -4,12 +4,15 @@ import QtQuick.VectorImage
 import Quickshell.Services.UPower
 import qs.services
 
-RowLayout {
+GridLayout {
     id: root
-    spacing: 4
+    property bool vertical: false
+    columns: root.vertical ? 1 : 2
+    columnSpacing: root.vertical ? 0 : 4
+    rowSpacing: root.vertical ? 2 : 0
     visible: ShellConfig.options.topbar.batteryVisible
 
-    signal toggleBattery(int xPos)
+    signal toggleBattery(int xPos, int yPos)
 
 
     readonly property bool onBattery:     UPower.onBattery
@@ -31,9 +34,11 @@ RowLayout {
 
     Item {
         id: _batBtn
-        width:  16
-        height: 16
-        Layout.alignment: Qt.AlignVCenter
+        implicitWidth:  16
+        implicitHeight: 16
+        Layout.preferredWidth:  16
+        Layout.preferredHeight: 16
+        Layout.alignment: Qt.AlignCenter
         visible: ShellConfig.options.topbar.batteryIconVisible
 
         VectorImage {
@@ -46,7 +51,10 @@ RowLayout {
             anchors.fill:    parent
             anchors.margins: -4
             cursorShape:     Qt.PointingHandCursor
-            onClicked:       root.toggleBattery(_batBtn.mapToItem(null, _batBtn.width / 2, 0).x)
+            onClicked: {
+                var p = _batBtn.mapToItem(null, _batBtn.width / 2, _batBtn.height / 2)
+                root.toggleBattery(p.x, p.y)
+            }
         }
     }
 
@@ -55,9 +63,18 @@ RowLayout {
         text:           Math.round(root.batPercentage * 100) + "%"
         color:          "#FFFFFF"
         font.family:    "SF Pro Text"
-        font.pixelSize: 13
+        font.pixelSize: root.vertical ? 10 : 13
         renderType:     Text.NativeRendering
-        Layout.alignment: Qt.AlignVCenter
+        Layout.alignment: Qt.AlignCenter
         visible: ShellConfig.options.topbar.batteryTextVisible
+
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: {
+                var p = _pctText.mapToItem(null, _pctText.width / 2, _pctText.height / 2)
+                root.toggleBattery(p.x, p.y)
+            }
+        }
     }
 }

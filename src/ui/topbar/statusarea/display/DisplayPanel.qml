@@ -126,10 +126,11 @@ Item {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 12
+            spacing: 0
 
             ColumnLayout {
-                Layout.fillWidth: true
+                Layout.preferredWidth: 86
+                Layout.alignment: Qt.AlignTop
                 spacing: 6
 
                 Rectangle {
@@ -168,8 +169,11 @@ Item {
                 }
             }
 
+            Item { Layout.fillWidth: true }
+
             ColumnLayout {
-                Layout.fillWidth: true
+                Layout.preferredWidth: 86
+                Layout.alignment: Qt.AlignTop
                 spacing: 6
                 opacity: NightShift.available ? 1 : 0.45
 
@@ -210,8 +214,11 @@ Item {
                 }
             }
 
+            Item { Layout.fillWidth: true }
+
             ColumnLayout {
-                Layout.fillWidth: true
+                Layout.preferredWidth: 86
+                Layout.alignment: Qt.AlignTop
                 spacing: 6
 
                 Rectangle {

@@ -12,6 +12,7 @@ Singleton {
     property bool opened: false
     property int shiftMode: 0
     property string detectedKeymap: ""
+    property bool _restoreCursorHide: false
     readonly property var shiftKeys: [42, 54]
 
     readonly property var layoutNames: Object.keys(L.byName)
@@ -31,12 +32,17 @@ Singleton {
 
     function open() {
         root.detectKeymap()
+        if (!_cursorHideProbe.running) _cursorHideProbe.running = true
         root.opened = true
     }
 
     function close() {
         root.opened = false
         root.releaseAll()
+        if (root._restoreCursorHide) {
+            root._restoreCursorHide = false
+            Quickshell.execDetached(["hyprctl", "eval", "hl.config({ cursor = { hide_on_key_press = true } })"])
+        }
     }
 
     function toggle() {
@@ -88,7 +94,24 @@ Singleton {
         }
     }
 
+    Process {
+        id: _cursorHideProbe
+        command: ["sh", "-c", "hyprctl getoption cursor:hide_on_key_press -j 2>/dev/null | grep -q '\"bool\": *true'"]
+        onExited: function(code) {
+            if (code === 0 && root.opened) {
+                root._restoreCursorHide = true
+                Quickshell.execDetached(["hyprctl", "eval", "hl.config({ cursor = { hide_on_key_press = false } })"])
+            }
+        }
+    }
+
     Component.onCompleted: root.detectKeymap()
+    Component.onDestruction: {
+        if (root._restoreCursorHide) {
+            root._restoreCursorHide = false
+            Quickshell.execDetached(["hyprctl", "eval", "hl.config({ cursor = { hide_on_key_press = true } })"])
+        }
+    }
 
     GlobalShortcut {
         appid: "lickintosh"

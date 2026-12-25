@@ -3,11 +3,14 @@ import QtQuick.Layouts
 import QtQuick.VectorImage
 import Quickshell.Services.Pipewire
 
-RowLayout {
+GridLayout {
     id: root
-    spacing: 6
+    property bool vertical: false
+    columns: root.vertical ? 1 : 2
+    columnSpacing: root.vertical ? 0 : 6
+    rowSpacing: root.vertical ? 2 : 0
 
-    signal toggleVolume(int xPos)
+    signal toggleVolume(int xPos, int yPos)
 
     readonly property var sink: Pipewire.defaultAudioSink
 
@@ -30,9 +33,11 @@ RowLayout {
 
     Item {
         id: _volBtn
-        width: 16
-        height: 16
-        Layout.alignment: Qt.AlignVCenter
+        implicitWidth: 16
+        implicitHeight: 16
+        Layout.preferredWidth: 16
+        Layout.preferredHeight: 16
+        Layout.alignment: Qt.AlignCenter
 
         VectorImage {
             anchors.fill: parent
@@ -44,16 +49,29 @@ RowLayout {
             anchors.fill: parent
             anchors.margins: -4
             cursorShape: Qt.PointingHandCursor
-            onClicked: root.toggleVolume(_volBtn.mapToItem(null, _volBtn.width / 2, 0).x)
+            onClicked: {
+                var p = _volBtn.mapToItem(null, _volBtn.width / 2, _volBtn.height / 2)
+                root.toggleVolume(p.x, p.y)
+            }
         }
     }
 
     Text {
+        id: _volPct
         text: Math.round(root.volume * 100) + "%"
         color: "#FFFFFF"
-        font.pixelSize: 13
+        font.pixelSize: root.vertical ? 10 : 13
         renderType: Text.NativeRendering
         visible: Pipewire.ready && !root.muted && root.volume > 0
-        Layout.alignment: Qt.AlignVCenter
+        Layout.alignment: Qt.AlignCenter
+
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: {
+                var p = _volPct.mapToItem(null, _volPct.width / 2, _volPct.height / 2)
+                root.toggleVolume(p.x, p.y)
+            }
+        }
     }
 }
