@@ -21,6 +21,10 @@ Singleton {
     property var infoTarget: null
     property var customizeTarget: null
     property var quickLookTarget: null
+    property string quickLookKind: ""
+    property string quickLookText: ""
+    property string quickLookImage: ""
+    property string quickLookMeta: ""
     property var renameConflict: null
     property var folderStyles: ({})
 
@@ -343,6 +347,138 @@ Singleton {
         return Qt.point(Math.round(x), Math.round(y))
     }
 
+    function isArchive(name) {
+        return /\.(zip|tar(\.(gz|xz|bz2|zst))?|tgz|tbz2|txz)$/i.test(name)
+    }
+
+    function isPdf(name) {
+        return /\.pdf$/i.test(name)
+    }
+
+    function isTextLike(name) {
+        return /\.(txt|md|markdown|json|ya?ml|toml|ini|conf|cfg|log|csv|tsv|xml|html?|css|scss|js|ts|tsx|jsx|py|sh|fish|lua|qml|c|cc|cpp|h|hpp|rs|go|java|rb|php|sql|desktop|service)$/i.test(name)
+    }
+
+    function openQuickLook(target) {
+        root.quickLookTarget = target
+        root.quickLookKind = "loading"
+        root.quickLookText = ""
+        root.quickLookImage = ""
+        root.quickLookMeta = ""
+        if (!target) return
+        if (!target.isDir && root.isImage(target.name)) {
+            root.quickLookKind = "image"
+            root.quickLookImage = "file://" + target.path
+            root.quickLookMeta = root.kindFor(target.name, false) + " · " + root.formatSize(target.size)
+            return
+        }
+        if (target.isDir) {
+            root.quickLookKind = "folder"
+            _qlProc.running = false
+            _qlProc.command = ["sh", "-c",
+                'd="$1"; total=$(ls -A "$d" 2>/dev/null | wc -l); ' +
+                'printf "ITEMS=%s\\n" "$total"; ' +
+                'ls -1Ap --group-directories-first "$d" 2>/dev/null | head -n 80',
+                "sh", target.path]
+            _qlProc.running = true
+            return
+        }
+        if (root.isPdf(target.name)) {
+            root.quickLookKind = "pdf"
+            root.quickLookMeta = "PDF · " + root.formatSize(target.size)
+            _qlPdf.running = false
+            _qlPdf.command = ["sh", "-c",
+                'out="/tmp/lickintosh-ql-$$"; ' +
+                'if command -v pdftoppm >/dev/null 2>&1 && pdftoppm -png -f 1 -l 1 -singlefile -scale-to 900 "$1" "$out" >/dev/null 2>&1; then ' +
+                'printf "%s.png" "$out"; fi',
+                "sh", target.path]
+            _qlPdf.running = true
+            return
+        }
+        if (root.isArchive(target.name)) {
+            root.quickLookKind = "archive"
+            root.quickLookMeta = root.kindFor(target.name, false) + " · " + root.formatSize(target.size)
+            _qlProc.running = false
+            _qlProc.command = ["sh", "-c",
+                'f="$1"; case "$f" in ' +
+                '*.zip) unzip -Z1 "$f" 2>/dev/null | head -n 80 ;; ' +
+                '*) tar -tf "$f" 2>/dev/null | head -n 80 ;; ' +
+                'esac',
+                "sh", target.path]
+            _qlProc.running = true
+            return
+        }
+        if (root.isTextLike(target.name)) {
+            root.quickLookKind = "text"
+            root.quickLookMeta = root.kindFor(target.name, false) + " · " + root.formatSize(target.size)
+            _qlProc.running = false
+            _qlProc.command = ["sh", "-c", 'head -c 24000 "$1" 2>/dev/null | head -n 200', "sh", target.path]
+            _qlProc.running = true
+            return
+        }
+        root.quickLookKind = "probe"
+        root.quickLookMeta = root.kindFor(target.name, false) + " · " + root.formatSize(target.size)
+        _qlProc.running = false
+        _qlProc.command = ["sh", "-c",
+            'if command -v file >/dev/null 2>&1 && file -b --mime-type "$1" 2>/dev/null | grep -q "^text/"; then ' +
+            'printf "__TEXT__\\n"; head -c 24000 "$1" 2>/dev/null | head -n 200; ' +
+            'else printf "__BIN__\\n"; file -b "$1" 2>/dev/null; fi',
+            "sh", target.path]
+        _qlProc.running = true
+    }
+
+    function closeQuickLook() {
+        root.quickLookTarget = null
+        root.quickLookKind = ""
+        root.quickLookText = ""
+        root.quickLookImage = ""
+        root.quickLookMeta = ""
+    }
+
+    Process {
+        id: _qlPdf
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var p = text.trim()
+                if (p !== "") {
+                    root.quickLookImage = "file://" + p
+                    root.quickLookKind = "image"
+                } else {
+                    root.quickLookKind = "meta"
+                }
+            }
+        }
+    }
+
+    Process {
+        id: _qlProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var out = text
+                if (root.quickLookKind === "folder") {
+                    var lines = out.split("\n")
+                    var countLine = lines[0] || ""
+                    var count = countLine.indexOf("ITEMS=") === 0 ? countLine.slice(6).trim() : "0"
+                    var body = lines.slice(1).filter(function(l) { return l.trim() !== "" }).join("\n")
+                    root.quickLookMeta = I18n.tr("%1 élément(s)").split("%1").join(count)
+                    root.quickLookText = body !== "" ? body : I18n.tr("Dossier vide")
+                } else if (root.quickLookKind === "probe") {
+                    if (out.indexOf("__TEXT__\n") === 0) {
+                        root.quickLookKind = "text"
+                        root.quickLookText = out.slice(9)
+                    } else {
+                        root.quickLookKind = "meta"
+                        root.quickLookText = out.replace(/^__BIN__\n/, "").trim()
+                    }
+                } else if (root.quickLookKind === "archive") {
+                    root.quickLookText = out.trim() !== "" ? out.trim() : I18n.tr("Archive vide")
+                } else {
+                    root.quickLookText = out
+                }
+            }
+        }
+    }
+
     Process {
         id: _renameCheck
         property string srcPath: ""
@@ -350,6 +486,7 @@ Singleton {
         property string oldName: ""
         property string newName: ""
         property bool isDir: false
+        property var rect: null
         onExited: function(code) {
             if (code === 0) {
                 root.renameConflict = {
@@ -357,7 +494,8 @@ Singleton {
                     dstPath: _renameCheck.dstPath,
                     oldName: _renameCheck.oldName,
                     newName: _renameCheck.newName,
-                    isDir: _renameCheck.isDir
+                    isDir: _renameCheck.isDir,
+                    rect: _renameCheck.rect
                 }
             } else {
                 root._commitRename(_renameCheck.srcPath, _renameCheck.dstPath, _renameCheck.oldName, _renameCheck.newName, false)
@@ -436,7 +574,7 @@ Singleton {
         root.renameConflict = null
     }
 
-    function rename(path, newName, isDir) {
+    function rename(path, newName, isDir, rect) {
         var name = newName.trim()
         if (name === "" || name.indexOf("/") >= 0) return
         var oldName = path.slice(path.lastIndexOf("/") + 1)
@@ -448,6 +586,7 @@ Singleton {
         _renameCheck.oldName = oldName
         _renameCheck.newName = name
         _renameCheck.isDir = !!isDir
+        _renameCheck.rect = rect || null
         _renameCheck.command = ["sh", "-c", '[ -e "$1" ] || [ -L "$1" ]', "sh", dst]
         _renameCheck.running = true
     }
@@ -548,7 +687,7 @@ Singleton {
         else if (action === "rename") root.renaming = target.path
         else if (action === "info") root.infoTarget = target
         else if (action === "customize") root.customizeTarget = target
-        else if (action === "quicklook") root.quickLookTarget = target
+        else if (action === "quicklook") root.openQuickLook(target)
         else if (action === "alias") root.targetsOf(target).forEach(function(p) { root.makeAlias(p) })
         else if (action === "copy") root.copyFiles(root.targetsOf(target))
         else if (action === "copy-path") root.copyPath(root.targetsOf(target).join("\n"))

@@ -79,8 +79,10 @@ ListView {
                 if (row.modelData.cmd) Quickshell.execDetached(["sh", "-c", row.modelData.cmd])
                 root.itemClicked(row.modelData)
             } else if (row.modelData.clipId) {
-                ClipboardState.selectItem(row.modelData.clipId)
-                root.itemClicked(row.modelData)
+                var clipData = row.modelData
+                var listRef = root
+                listRef.itemClicked(clipData)
+                ClipboardState.selectItem(clipData.clipId)
             } else if (row.modelData.clipImage) {
                 Quickshell.execDetached(["bash", "-c", "wl-copy --type image/png < '" + row.modelData.clipImage + "'"])
                 root.itemClicked(row.modelData)

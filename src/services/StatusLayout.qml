@@ -26,6 +26,7 @@ Singleton {
         return p === "auto" ? root.barPos : p
     }
     readonly property bool notchInBar: !root.isVerticalBar && root.notchPos === root.barPos
+    readonly property bool notchVerticalInBar: root.isVerticalBar && root.notchPos === root.barPos
     readonly property bool notchSide: root.notchPos === "left" || root.notchPos === "right"
     readonly property real notchEdgeOffset: (root.notchPos === root.barPos) ? (root.edgeInset + 6) : 6
 

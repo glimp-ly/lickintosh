@@ -74,16 +74,26 @@ ShellRoot {
         spotlightOpened || aiOpened || notifCenterOpened || wifiOpened || bluetoothOpened ||
         batteryOpened || volumeOpened || displayOpened || mirrorOpened || NotchState.expanded
 
+    property bool _recreatingBars: false
+    function recreateBars() {
+        if (appRoot._recreatingBars) return
+        appRoot._recreatingBars = true
+        appRoot.topBarsReady = false
+        _barsReloadTimer.restart()
+    }
+    Timer {
+        id: _barsReloadTimer
+        interval: 60
+        onTriggered: {
+            appRoot.topBarsReady = true
+            appRoot._recreatingBars = false
+        }
+    }
+
     Connections {
         target: StatusLayout
-        function onBarPosChanged() {
-            appRoot.topBarsReady = false
-            Qt.callLater(function() { appRoot.topBarsReady = true })
-        }
-        function onNotchPosChanged() {
-            appRoot.topBarsReady = false
-            Qt.callLater(function() { appRoot.topBarsReady = true })
-        }
+        function onBarPosChanged() { appRoot.recreateBars() }
+        function onNotchPosChanged() { appRoot.recreateBars() }
     }
 
     // One focus grab shared by every top bar. Each screen's bar used to carry its
@@ -98,12 +108,17 @@ ShellRoot {
 
     Variants {
         id: notchBars
-        model: (appRoot.interfaceShown && appRoot.topBarsReady && !StatusLayout.notchInBar) ? Quickshell.screens : []
+        model: (appRoot.interfaceShown && appRoot.topBarsReady && !StatusLayout.notchInBar && (!StatusLayout.notchVerticalInBar || NotchState.expanded || NotchState.visualState === "peek")) ? Quickshell.screens : []
 
         PanelWindow {
             required property var modelData
             screen: modelData
-            anchors { top: true; bottom: true; left: true; right: true }
+            anchors {
+                top:    true
+                bottom: true
+                left:   true
+                right:  true
+            }
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Top
@@ -147,19 +162,19 @@ ShellRoot {
             exclusiveZone: ShellConfig.options.menuBar.autoHide ? 0 : StatusLayout.edgeInset
             WlrLayershell.keyboardFocus: NotchState.expanded ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
-            mask: (StatusLayout.isVerticalBar || NotchState.visualState === "idle") ? _barMask : _fullMask
+            mask: StatusLayout.notchInBar ? _barWithNotchMask : _barOnlyMask
 
             Region {
-                id: _barMask
+                id: _barOnlyMask
                 item: _topBarItem
                 Region { item: _topBarTriggerZone }
             }
 
             Region {
-                id: _fullMask
+                id: _barWithNotchMask
                 item: _topBarItem
                 Region { item: _topBarTriggerZone }
-                Region { item: _topBarItem.notchExpandedPanel }
+                Region { item: _barNotchHost.pill }
             }
 
             Connections {
@@ -274,6 +289,18 @@ ShellRoot {
                 onToggleVolume:       (x) => { appRoot.volumeX = x; appRoot.volumeOpened = !appRoot.volumeOpened }
                 onToggleDisplay:      (x) => { appRoot.displayX = x; appRoot.displayOpened = !appRoot.displayOpened }
                 onToggleMirror:       (x) => { appRoot.mirrorX = x; appRoot.mirrorOpened = !appRoot.mirrorOpened }
+            }
+
+            NotchHost {
+                id: _barNotchHost
+                anchors.fill: parent
+                hostActive: StatusLayout.notchInBar
+                zoneLeft: _topBarItem.notchZoneLeft
+                zoneRight: _topBarItem.notchZoneRight
+                edge: StatusLayout.isBottomBar ? "bottom" : "top"
+                topOffset: StatusLayout.topBarOffset + 3
+                themeMargin: _topBarItem.themeMargin
+                notifServer: _globalNotifServer
             }
         }
     }

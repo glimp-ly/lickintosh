@@ -38,7 +38,6 @@ Singleton {
                     i++
                 }
             }
-            if (cp === 0xFE0F) continue
             codes.push(cp.toString(16))
         }
         return "https://cdn.jsdelivr.net/npm/emoji-datasource-apple@15.1.2/img/apple/64/" + codes.join("-") + ".png"

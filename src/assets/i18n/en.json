@@ -1104,5 +1104,9 @@
     "Format de raccourci invalide (ex. SUPER + ALT + T).": "Invalid keybinding format (e.g. SUPER + ALT + T).",
     "Aucun raccourci personnalisé pour le moment.": "No custom shortcuts yet.",
     "Position du notch": "Notch position",
-    "Automatique (suit la barre)": "Automatic (follows bar)"
+    "Automatique (suit la barre)": "Automatic (follows bar)",
+    "%1 élément(s)": "%1 item(s)",
+    "Dossier vide": "Empty folder",
+    "Archive vide": "Empty archive",
+    "Chargement de l'aperçu…": "Loading preview…"
 }

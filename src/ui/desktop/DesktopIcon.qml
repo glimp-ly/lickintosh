@@ -119,14 +119,6 @@ Item {
                 smooth: true
                 visible: status === Image.Ready
             }
-
-            Text {
-                anchors.centerIn: parent
-                visible: _embImg.status !== Image.Ready
-                text: root.emblem
-                font.pixelSize: 20
-                color: Qt.rgba(0, 0, 0, 0.55)
-            }
         }
     }
 
@@ -181,13 +173,15 @@ Item {
             font.family: "SF Pro Text"
             renderType: Text.NativeRendering
             onAccepted: {
-                DesktopFiles.rename(root.filePath, renameInput.text, root.fileIsDir)
+                var pt = root.mapToItem(null, 0, 0)
+                DesktopFiles.rename(root.filePath, renameInput.text, root.fileIsDir, { x: pt.x, y: pt.y, w: root.width, h: root.height })
                 DesktopFiles.renaming = ""
             }
             Keys.onEscapePressed: DesktopFiles.renaming = ""
             onActiveFocusChanged: {
                 if (renameInput.activeFocus || !root.editing) return
-                DesktopFiles.rename(root.filePath, renameInput.text, root.fileIsDir)
+                var pt = root.mapToItem(null, 0, 0)
+                DesktopFiles.rename(root.filePath, renameInput.text, root.fileIsDir, { x: pt.x, y: pt.y, w: root.width, h: root.height })
                 DesktopFiles.renaming = ""
             }
         }

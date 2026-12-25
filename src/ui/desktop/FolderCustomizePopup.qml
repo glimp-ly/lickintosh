@@ -296,10 +296,10 @@ Item {
 
                             Text {
                                 anchors.centerIn: parent
-                                visible: modelData === "" || _emIco.status !== Image.Ready
-                                text: modelData === "" ? "\u2205" : modelData
-                                font.pixelSize: modelData === "" ? 16 : 20
-                                color: modelData === "" ? "#99ffffff" : "#ffffff"
+                                visible: modelData === ""
+                                text: "\u2205"
+                                font.pixelSize: 16
+                                color: "#99ffffff"
                             }
 
                             MouseArea {

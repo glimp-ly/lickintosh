@@ -33,7 +33,7 @@ Rectangle {
     property bool spotlightOpened:  false
     property int  notifUnreadCount: 0
 
-    readonly property Item notchExpandedPanel: notchHost.pill
+    property Item notchExpandedPanel: null
 
     readonly property color themeBackground: "transparent"
     readonly property int   themeHeight:     32
@@ -199,6 +199,27 @@ Rectangle {
 
         Item { Layout.fillHeight: true }
 
+        Rectangle {
+            id: _vNotchPill
+            visible: StatusLayout.notchVerticalInBar && ShellConfig.options.topbar.notchVisible
+            Layout.alignment: Qt.AlignHCenter
+            Layout.preferredWidth: 22
+            Layout.preferredHeight: 80
+            radius: 11
+            color: "#0A0A0A"
+
+            MouseArea {
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onEntered: NotchState.setHovered(true)
+                onExited:  NotchState.setHovered(false)
+                onClicked: NotchState.toggleExpanded()
+            }
+        }
+
+        Item { Layout.fillHeight: true }
+
         StatusArea {
             visible: root.vertical
             vertical: true
@@ -217,17 +238,5 @@ Rectangle {
             onToggleDisplay:   (x) => root.toggleDisplay(x)
             onToggleMirror:    (x) => root.toggleMirror(x)
         }
-    }
-
-    NotchHost {
-        id: notchHost
-        anchors.fill: parent
-        hostActive: !root.vertical && StatusLayout.notchInBar
-        zoneLeft: root.notchZoneLeft
-        zoneRight: root.notchZoneRight
-        edge: StatusLayout.isBottomBar ? "bottom" : "top"
-        topOffset: (root.themeHeight - 26) / 2
-        themeMargin: root.themeMargin
-        notifServer: root.notifServer
     }
 }

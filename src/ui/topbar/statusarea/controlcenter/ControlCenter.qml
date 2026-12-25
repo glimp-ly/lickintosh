@@ -1401,13 +1401,14 @@ Scope {
                                         anchors.left: parent.left
                                         anchors.right: parent.right
                                         anchors.margins: 16
-                                        spacing: 14
+                                        spacing: 10
 
                                         CFClippingRect {
                                             id: expArt
-                                            width: parent.width
+                                            width: Math.min(parent.width, 160)
                                             height: width
-                                            radius: 20
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            radius: 18
                                             color: Qt.rgba(1,1,1,0.18)
 
                                             Image {
@@ -1482,7 +1483,7 @@ Scope {
 
                                         Item {
                                             width: parent.width
-                                            height: 44
+                                            height: 36
 
                                             Row {
                                                 anchors.centerIn: parent
@@ -1625,28 +1626,28 @@ Scope {
                                 CFClippingRect {
                                     id: focusCircle
                                     anchors.left: parent.left
-                                    anchors.leftMargin: 11
+                                    anchors.leftMargin: 8
                                     anchors.verticalCenter: parent.verticalCenter
-                                    width: 38; height: 38; radius: 19
+                                    width: 36; height: 36; radius: 18
                                     color: "transparent"
                                     CFVI {
                                         anchors.centerIn: parent
                                         icon: "dnd.svg"
-                                        size: 26
+                                        size: 24
                                         color: root.focusOn ? "#8E44AD" : "#fff"
                                     }
                                 }
                                 CFText {
                                     anchors.left: focusCircle.right
-                                    anchors.leftMargin: 6
+                                    anchors.leftMargin: 5
                                     anchors.right: parent.right
-                                    anchors.rightMargin: 8
+                                    anchors.rightMargin: 6
                                     anchors.verticalCenter: parent.verticalCenter
                                     wrapMode: Text.Wrap
                                     maximumLineCount: 2
                                     text: I18n.tr("Focus")
                                     font.family: "SF Pro Text"
-                                    font.pixelSize: 12
+                                    font.pixelSize: 11
                                     font.weight: Font.DemiBold
                                     color: root.focusOn ? "#000" : "#fff"
                                 }

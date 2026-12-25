@@ -15,7 +15,7 @@ Singleton {
     readonly property int cell: root.box + root.boxMargin
     readonly property int gridW: 4
     readonly property int editExtraRows: 2
-    readonly property int maxRows: 16
+    readonly property int maxRows: 8
 
     property bool galleryOpen: false
     property var preview: null

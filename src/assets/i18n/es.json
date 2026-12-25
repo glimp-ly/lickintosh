@@ -1382,5 +1382,9 @@
     "Format de raccourci invalide (ex. SUPER + ALT + T).": "Formato de atajo inválido (ej. SUPER + ALT + T).",
     "Aucun raccourci personnalisé pour le moment.": "Aún no hay atajos personalizados.",
     "Position du notch": "Posición del notch",
-    "Automatique (suit la barre)": "Automático (sigue a la barra)"
+    "Automatique (suit la barre)": "Automático (sigue a la barra)",
+    "%1 élément(s)": "%1 elemento(s)",
+    "Dossier vide": "Carpeta vacía",
+    "Archive vide": "Archivo vacío",
+    "Chargement de l'aperçu…": "Cargando vista previa…"
 }

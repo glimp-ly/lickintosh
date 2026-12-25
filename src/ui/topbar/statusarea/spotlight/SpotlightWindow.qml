@@ -880,7 +880,11 @@ Scope {
                     interval: 120
                     repeat: false
                     property string pendingPath: ""
-                    function trigger(path) { pendingPath = path; restart() }
+                    function trigger(path) {
+                        if (!path) return
+                        pendingPath = String(path)
+                        restart()
+                    }
                     onTriggered: root.setWallpaper(pendingPath, false)
                 }
 

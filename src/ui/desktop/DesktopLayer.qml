@@ -691,7 +691,9 @@ Scope {
             }
 
             Item {
-                anchors.centerIn: parent
+                readonly property point pos: DesktopFiles.popupPos(DesktopFiles.renameConflict, width, height, parent.width, parent.height)
+                x: pos.x
+                y: pos.y
                 width: 390
                 height: _confCol.implicitHeight + 36
 
@@ -823,24 +825,30 @@ Scope {
             id: quickLookLayer
             anchors.fill: parent
             visible: DesktopFiles.quickLookTarget !== null
+            focus: visible
             z: 920
+
+            Keys.onEscapePressed: DesktopFiles.closeQuickLook()
+            Keys.onSpacePressed: DesktopFiles.closeQuickLook()
 
             MouseArea {
                 anchors.fill: parent
-                onPressed: DesktopFiles.quickLookTarget = null
+                onPressed: DesktopFiles.closeQuickLook()
             }
 
             Item {
-                anchors.centerIn: parent
-                width: 460
-                height: 360
+                readonly property point pos: DesktopFiles.popupPos(DesktopFiles.quickLookTarget, width, height, parent.width, parent.height)
+                x: pos.x
+                y: pos.y
+                width: 520
+                height: 400
 
                 BoxGlass {
                     anchors.fill: parent
                     radius: 18
-                    color: Qt.rgba(0.11, 0.11, 0.13, 0.88)
+                    color: Theme.isLight ? Qt.rgba(0.95, 0.95, 0.97, 0.90) : Qt.rgba(0.11, 0.11, 0.13, 0.90)
                     rimStrength: 1.4
-                    light: "#24ffffff"
+                    light: Theme.isLight ? "#50ffffff" : "#24ffffff"
                 }
 
                 Rectangle {
@@ -848,7 +856,7 @@ Scope {
                     radius: 18
                     color: "transparent"
                     border.width: 1
-                    border.color: Qt.rgba(1, 1, 1, 0.14)
+                    border.color: Theme.isLight ? Qt.rgba(0, 0, 0, 0.12) : Qt.rgba(1, 1, 1, 0.14)
                 }
 
                 MouseArea { anchors.fill: parent }
@@ -856,33 +864,89 @@ Scope {
                 ColumnLayout {
                     anchors.fill: parent
                     anchors.margins: 16
-                    spacing: 12
+                    spacing: 10
 
                     RowLayout {
                         Layout.fillWidth: true
+                        spacing: 10
 
-                        Text {
+                        ColumnLayout {
                             Layout.fillWidth: true
-                            text: DesktopFiles.quickLookTarget ? DesktopFiles.labelFor(DesktopFiles.quickLookTarget.name) : ""
-                            color: "#ffffff"
-                            font.pixelSize: 15
-                            font.weight: Font.Bold
-                            font.family: "SF Pro Text"
-                            elide: Text.ElideMiddle
+                            spacing: 1
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: DesktopFiles.quickLookTarget ? DesktopFiles.labelFor(DesktopFiles.quickLookTarget.name) : ""
+                                color: Theme.isLight ? "#1c1c1e" : "#ffffff"
+                                font.pixelSize: 15
+                                font.weight: Font.Bold
+                                font.family: "SF Pro Text"
+                                elide: Text.ElideMiddle
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                visible: DesktopFiles.quickLookMeta !== ""
+                                text: DesktopFiles.quickLookMeta
+                                color: Theme.isLight ? Qt.rgba(0, 0, 0, 0.55) : Qt.rgba(1, 1, 1, 0.55)
+                                font.pixelSize: 11
+                                font.family: "SF Pro Text"
+                                elide: Text.ElideRight
+                            }
                         }
 
-                        Text {
-                            text: "\u2715"
-                            color: "#ccffffff"
-                            font.pixelSize: 14
+                        Rectangle {
+                            implicitWidth: _qlOpenTxt.implicitWidth + 18
+                            implicitHeight: 26
+                            radius: 8
+                            color: Theme.isLight ? "#16000000" : "#22ffffff"
+
+                            Text {
+                                id: _qlOpenTxt
+                                anchors.centerIn: parent
+                                text: I18n.tr("Ouvrir")
+                                color: Theme.isLight ? "#1c1c1e" : "#ffffff"
+                                font.pixelSize: 12
+                                font.weight: Font.Medium
+                                font.family: "SF Pro Text"
+                            }
 
                             MouseArea {
                                 anchors.fill: parent
-                                anchors.margins: -6
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: DesktopFiles.quickLookTarget = null
+                                onClicked: {
+                                    var t = DesktopFiles.quickLookTarget
+                                    DesktopFiles.closeQuickLook()
+                                    if (t) DesktopFiles.open(t.path, t.name)
+                                }
                             }
                         }
+
+                        Rectangle {
+                            width: 24
+                            height: 24
+                            radius: 12
+                            color: Theme.isLight ? "#18000000" : "#22ffffff"
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: "\u2715"
+                                color: Theme.isLight ? "#1c1c1e" : "#ccffffff"
+                                font.pixelSize: 12
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: DesktopFiles.closeQuickLook()
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        height: 1
+                        color: Theme.isLight ? Qt.rgba(0, 0, 0, 0.10) : Qt.rgba(1, 1, 1, 0.12)
                     }
 
                     Item {
@@ -891,15 +955,43 @@ Scope {
 
                         Image {
                             anchors.fill: parent
-                            visible: DesktopFiles.quickLookTarget !== null && !DesktopFiles.quickLookTarget.isDir && DesktopFiles.isImage(DesktopFiles.quickLookTarget.name)
-                            source: visible ? "file://" + DesktopFiles.quickLookTarget.path : ""
+                            visible: DesktopFiles.quickLookKind === "image" && DesktopFiles.quickLookImage !== ""
+                            source: visible ? DesktopFiles.quickLookImage : ""
                             fillMode: Image.PreserveAspectFit
                             asynchronous: true
                         }
 
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: 10
+                            color: Theme.isLight ? Qt.rgba(0, 0, 0, 0.04) : Qt.rgba(0, 0, 0, 0.28)
+                            visible: DesktopFiles.quickLookKind === "text" || DesktopFiles.quickLookKind === "folder" || DesktopFiles.quickLookKind === "archive"
+                            clip: true
+
+                            Flickable {
+                                anchors.fill: parent
+                                anchors.margins: 12
+                                contentWidth: width
+                                contentHeight: _qlBody.implicitHeight
+                                boundsBehavior: Flickable.StopAtBounds
+                                clip: true
+
+                                Text {
+                                    id: _qlBody
+                                    width: parent.width
+                                    text: DesktopFiles.quickLookText
+                                    color: Theme.isLight ? "#1c1c1e" : "#e8e8ed"
+                                    font.family: DesktopFiles.quickLookKind === "text" ? "SF Mono" : "SF Pro Text"
+                                    font.pixelSize: 12
+                                    wrapMode: DesktopFiles.quickLookKind === "text" ? Text.Wrap : Text.NoWrap
+                                    textFormat: Text.PlainText
+                                }
+                            }
+                        }
+
                         ColumnLayout {
                             anchors.centerIn: parent
-                            visible: DesktopFiles.quickLookTarget !== null && (DesktopFiles.quickLookTarget.isDir || !DesktopFiles.isImage(DesktopFiles.quickLookTarget.name))
+                            visible: DesktopFiles.quickLookKind === "meta" || DesktopFiles.quickLookKind === "loading" || DesktopFiles.quickLookKind === "pdf"
                             spacing: 10
 
                             Image {
@@ -913,8 +1005,13 @@ Scope {
 
                             Text {
                                 Layout.alignment: Qt.AlignHCenter
-                                text: DesktopFiles.quickLookTarget ? DesktopFiles.kindFor(DesktopFiles.quickLookTarget.name, DesktopFiles.quickLookTarget.isDir) + (DesktopFiles.quickLookTarget.isDir ? "" : " · " + DesktopFiles.formatSize(DesktopFiles.quickLookTarget.size)) : ""
-                                color: "#ccffffff"
+                                Layout.maximumWidth: 440
+                                wrapMode: Text.WordWrap
+                                horizontalAlignment: Text.AlignHCenter
+                                text: DesktopFiles.quickLookKind === "loading" || DesktopFiles.quickLookKind === "pdf"
+                                    ? I18n.tr("Chargement de l'aperçu…")
+                                    : (DesktopFiles.quickLookText !== "" ? DesktopFiles.quickLookText : DesktopFiles.quickLookMeta)
+                                color: Theme.isLight ? Qt.rgba(0, 0, 0, 0.72) : "#ccffffff"
                                 font.pixelSize: 13
                                 font.family: "SF Pro Text"
                             }
