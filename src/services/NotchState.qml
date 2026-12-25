@@ -36,6 +36,7 @@ Singleton {
     }
 
     readonly property var  _battery: UPower.displayDevice
+    readonly property bool batteryReady: root._battery !== null && root._battery.ready
     readonly property bool batteryCharging: root._battery !== null
                                              && root._battery.isLaptopBattery
                                              && root._battery.state === UPowerDeviceState.Charging
