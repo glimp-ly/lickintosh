@@ -1470,5 +1470,6 @@
   "Overlay de jeu": "Superposición de juego",
   "Événement": "Evento",
   "Envoyer avec LocalSend": "Enviar con LocalSend",
-  "Aucun texte reconnu dans la zone.": "No se reconoció texto en la zona."
+  "Aucun texte reconnu dans la zone.": "No se reconoció texto en la zona.",
+  "Trop de tentatives. Patientez %1 s": "Demasiados intentos. Espera %1 s"
 }

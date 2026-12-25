@@ -79,9 +79,10 @@ Scope {
     Process {
         id: wallpaperCacheCheckProc
         command: ["sh", "-c",
-            "mkdir -p '" + root.wallpaperCacheDir.replace(/'/g, "'\\''") + "'; " +
-            "F='" + root.wallpaperCachePath.replace(/'/g, "'\\''") + "'; " +
-            "echo \"$F\"; if [ -f \"$F\" ]; then echo exists; stat -c %Y \"$F\"; else echo missing; fi"]
+            "mkdir -p -- \"$1\"; " +
+            "F=\"$2\"; " +
+            "printf '%s\\n' \"$F\"; if [ -f \"$F\" ]; then echo exists; stat -c %Y -- \"$F\"; else echo missing; fi",
+            "--", root.wallpaperCacheDir, root.wallpaperCachePath]
         stdout: StdioCollector {
             onStreamFinished: {
                 const lines = text.trim().split("\n")
@@ -105,18 +106,18 @@ Scope {
     Process {
         id: wallpaperConvertProc
         command: ["sh", "-c",
-            "SRC=" + JSON.stringify(root.wallpaperRawPath) + "; " +
-            "DST=" + JSON.stringify(root.wallpaperCachePath) + "; " +
-            "echo \"$DST\"; " +
+            "SRC=\"$1\"; DST=\"$2\"; SIZE=\"${3}x${4}^\"; EXT=\"${3}x${4}\"; " +
+            "printf '%s\\n' \"$DST\"; " +
             "TMP=\"$DST.tmp.$$\"; " +
             "if command -v magick >/dev/null 2>&1; then " +
-            "  magick \"$SRC\" -resize " + root.wallpaperTargetWidth + "x" + root.wallpaperTargetHeight + "^ -gravity center -extent " + root.wallpaperTargetWidth + "x" + root.wallpaperTargetHeight + " \"$TMP\" && mv \"$TMP\" \"$DST\"; " +
+            "  magick \"$SRC\" -resize \"$SIZE\" -gravity center -extent \"$EXT\" \"$TMP\" && mv -f -- \"$TMP\" \"$DST\"; " +
             "elif command -v convert >/dev/null 2>&1; then " +
-            "  convert \"$SRC\" -resize " + root.wallpaperTargetWidth + "x" + root.wallpaperTargetHeight + "^ -gravity center -extent " + root.wallpaperTargetWidth + "x" + root.wallpaperTargetHeight + " \"$TMP\" && mv \"$TMP\" \"$DST\"; " +
+            "  convert \"$SRC\" -resize \"$SIZE\" -gravity center -extent \"$EXT\" \"$TMP\" && mv -f -- \"$TMP\" \"$DST\"; " +
             "else " +
             "  echo 'NO_IMAGEMAGICK' >&2; exit 42; " +
             "fi; " +
-            "[ -f \"$DST\" ] && stat -c %Y \"$DST\""]
+            "[ -f \"$DST\" ] && stat -c %Y -- \"$DST\"",
+            "--", root.wallpaperRawPath, root.wallpaperCachePath, String(root.wallpaperTargetWidth), String(root.wallpaperTargetHeight)]
         stdout: StdioCollector { id: wallpaperConvertOut }
         onExited: code => {
             const out = wallpaperConvertOut.text.trim().split("\n")
@@ -154,11 +155,9 @@ Scope {
         id: avatarDetectProc
         running: root._home.length > 0
         command: ["sh", "-c",
-            "for f in " +
-            "\"" + root._home + "/.face\" " +
-            "\"" + root._home + "/.face.icon\" " +
-            "\"/var/lib/AccountsService/icons/" + root._user + "\"" +
-            "; do [ -r \"$f\" ] && echo \"$f\" && break; done"]
+            "for f in \"$1/.face\" \"$1/.face.icon\" \"/var/lib/AccountsService/icons/$2\"; do " +
+            "[ -r \"$f\" ] && printf '%s\\n' \"$f\" && break; done",
+            "--", root._home, root._user]
         stdout: StdioCollector {
             onStreamFinished: {
                 const path = text.trim()
@@ -175,6 +174,9 @@ Scope {
     property string lockMessage: ""
 
     property int failCount: 0
+    property bool lockoutActive: false
+    property int lockoutRemaining: 0
+    readonly property int lockoutThreshold: 5
 
     property bool fprintEnabled: true
     readonly property int fprintMaxTries: 3
@@ -194,7 +196,7 @@ Scope {
     }
 
     function tryUnlock() {
-        if (root.unlockInProgress) return
+        if (root.unlockInProgress || root.lockoutActive) return
         if (root.currentText.length === 0) return
 
         root.abortFprint()
@@ -247,6 +249,9 @@ Scope {
 
             if (result === PamResult.Success) {
                 root.failCount = 0
+                root.lockoutActive = false
+                root.lockoutRemaining = 0
+                lockoutTimer.stop()
                 root.currentText = ""
                 root.lockMessage = ""
                 root.unlocking()
@@ -256,7 +261,32 @@ Scope {
             root.failCount += 1
             root.showFailure = true
             root.currentText = ""
+            if (root.failCount >= root.lockoutThreshold) {
+                const exp = Math.min(root.failCount - root.lockoutThreshold, 4)
+                const seconds = Math.min(30, 3 * Math.pow(2, exp))
+                root.lockoutRemaining = seconds
+                root.lockoutActive = true
+                root.lockMessage = I18n.tr("Trop de tentatives. Patientez %1 s").replace("%1", seconds)
+                lockoutTimer.restart()
+            }
             root.failed()
+        }
+    }
+
+    Timer {
+        id: lockoutTimer
+        interval: 1000
+        repeat: true
+        onTriggered: {
+            root.lockoutRemaining -= 1
+            if (root.lockoutRemaining <= 0) {
+                lockoutTimer.stop()
+                root.lockoutActive = false
+                root.lockoutRemaining = 0
+                root.lockMessage = ""
+            } else {
+                root.lockMessage = I18n.tr("Trop de tentatives. Patientez %1 s").replace("%1", root.lockoutRemaining)
+            }
         }
     }
 

@@ -22,12 +22,37 @@ Scope {
 
     property string capturePath: ""
 
+    function _isAllowedCapturePath(path) {
+        if (typeof path !== "string" || path.length === 0) return false
+        if (path.charAt(0) !== "/" || path.charAt(0) === "-") return false
+        if (path.indexOf("\0") !== -1) return false
+        var parts = path.split("/")
+        for (var i = 0; i < parts.length; i++) {
+            if (parts[i] === "..") return false
+        }
+        var allowed = []
+        var rt = Quickshell.env("XDG_RUNTIME_DIR") || ""
+        if (rt !== "" && rt.charAt(0) === "/") {
+            allowed.push(rt.replace(/\/+$/, "") + "/")
+        }
+        var home = Quickshell.env("HOME") || ""
+        if (home !== "" && home.charAt(0) === "/") {
+            allowed.push(home.replace(/\/+$/, "") + "/.cache/quickshell/")
+        }
+        for (var j = 0; j < allowed.length; j++) {
+            if (path.indexOf(allowed[j]) === 0) return true
+        }
+        return false
+    }
+
     Timer {
         id: captureTimer
         interval: 2500
         onTriggered: {
-            Quickshell.execDetached(["grim", root.capturePath])
-            root.capturePath = ""
+            if (root.capturePath !== "") {
+                Quickshell.execDetached(["grim", root.capturePath])
+                root.capturePath = ""
+            }
         }
     }
 
@@ -71,7 +96,7 @@ Scope {
     Timer {
         id: lockTimeoutTimer
 
-        interval: 1500
+        interval: 300
         onTriggered: {
             if (root.lockPending) {
                 root.commitLock()
@@ -165,6 +190,10 @@ Scope {
         }
 
         function capture(path: string): void {
+            if (!root._isAllowedCapturePath(path)) {
+                console.warn("LockScreen.capture: rejected disallowed path:", path)
+                return
+            }
             root.capturePath = path
             if (lock.locked) {
                 captureTimer.restart()

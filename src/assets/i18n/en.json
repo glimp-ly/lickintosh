@@ -1193,5 +1193,6 @@
   "Overlay de jeu": "Game overlay",
   "Événement": "Event",
   "Envoyer avec LocalSend": "Send with LocalSend",
-  "Aucun texte reconnu dans la zone.": "No text recognised in the region."
+  "Aucun texte reconnu dans la zone.": "No text recognised in the region.",
+  "Trop de tentatives. Patientez %1 s": "Too many attempts. Wait %1s"
 }

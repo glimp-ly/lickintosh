@@ -362,5 +362,6 @@
   "Ajouter": "Ajouter",
   "Supprimer": "Supprimer",
   "Aucun texte reconnu dans la zone.": "Aucun texte reconnu dans la zone.",
-  "Désactivé": "Désactivé"
+  "Désactivé": "Désactivé",
+  "Trop de tentatives. Patientez %1 s": "Trop de tentatives. Patientez %1 s"
 }
