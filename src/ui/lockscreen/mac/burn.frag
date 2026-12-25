@@ -45,7 +45,7 @@ void main()
     float cov = clamp(0.5 - roundBox(p - itemSize * 0.5, itemSize * 0.5, radius), 0.0, 1.0);
 
     // burn map: large ragged blobs (fbm) where the paper goes first, plus fine fibres along the edge
-    vec2 np = uv * vec2(itemSize.x / itemSize.y, 1.0) * 3.2 + seed * 17.0;
+    vec2 np = uv * vec2(itemSize.x / max(itemSize.y, 1.0), 1.0) * 3.2 + seed * 17.0;
     float m = fbm(np) * 0.82 + noise(np * 9.0) * 0.18;
     // spread the range so 0 → nothing burned, 1 → everything burned
     float t = progress * 1.25 - 0.12;

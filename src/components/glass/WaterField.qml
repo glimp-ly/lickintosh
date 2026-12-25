@@ -22,7 +22,12 @@ Item {
     readonly property int simHeight: Math.max(64, Math.round(root.simWidth * root.screenSize.height / Math.max(1, root.screenSize.width)))
     readonly property Item heightMap: simSource
     property real time: 0
-    readonly property bool running: root.backdrop !== null && root.backdrop.glassRegion.width > 0 && root.backdrop.ready
+    readonly property bool running: root.backdrop !== null && root.backdrop.glassRegion.width > 0 && root.backdrop.ready && !GameMode.enabled && !GlassTracker.sessionLocked
+    property int _clearFrames: 2
+
+    onSimWidthChanged: root._clearFrames = 2
+    onSimHeightChanged: root._clearFrames = 2
+    Component.onCompleted: root._clearFrames = 2
 
     property var queue: []
     property real accumulator: 0
@@ -84,7 +89,7 @@ Item {
         var qs = root.backdrop.quads
         for (var i = 0; i < qs.length; i++) {
             var q = qs[i]
-            if (!q.visible || q.effectiveWidth <= 0 || q.effectiveHeight <= 0)
+            if (!q || !q.visible || q.effectiveWidth <= 0 || q.effectiveHeight <= 0)
                 continue
             out.push({
                 x: q.screenPosition.x / root.screenSize.width,
@@ -132,6 +137,17 @@ Item {
     }
 
     function advanceStep() {
+        if (root._clearFrames > 0) {
+            root._clearFrames--
+            var zero = Qt.vector4d(0, 0, 0.01, 0)
+            sim.drop0 = zero
+            sim.drop1 = zero
+            sim.drop2 = zero
+            sim.drop3 = zero
+            sim.advance = 0
+            simSource.scheduleUpdate()
+            return
+        }
         root.emit(root.stepSeconds)
         var keep = []
         for (var j = 0; j < root.pending.length; j++) {
@@ -152,6 +168,7 @@ Item {
         sim.drop3 = d[3]
         root.stepCounter = root.stepCounter >= 1000000 ? 1 : root.stepCounter + 1
         sim.advance = root.stepCounter
+        simSource.scheduleUpdate()
     }
 
     Timer {
@@ -203,7 +220,7 @@ Item {
     ShaderEffectSource {
         id: simSource
         visible: false
-        live: root.running
+        live: false
         recursive: true
         hideSource: true
         smooth: true
