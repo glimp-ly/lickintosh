@@ -815,57 +815,6 @@ Item {
                         font.pixelSize: 13
                     }
                 }
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-
-                    CFText {
-                        text: I18n.tr("Disposition clavier")
-                        font.pixelSize: 14
-                        color: Theme.textPrimary
-                        elide: Text.ElideRight
-                        Layout.fillWidth: true
-                    }
-
-                    Flow {
-                        Layout.fillWidth: true
-                        spacing: 8
-
-                        Repeater {
-                            model: KeyboardState.layoutOptions
-
-                            Rectangle {
-                                id: kbChip
-                                required property var modelData
-                                readonly property bool active: KeyboardState.selectedLayout === modelData.id
-                                implicitWidth: kbLabel.implicitWidth + 24
-                                implicitHeight: 28
-                                radius: 8
-                                color: active ? Theme.accent : (kbArea.containsMouse ? Theme.fillHover : Theme.fillControl)
-
-                                CFText {
-                                    id: kbLabel
-                                    anchors.centerIn: parent
-                                    text: I18n.tr(kbChip.modelData.label)
-                                    font.pixelSize: 13
-                                    color: kbChip.active ? Theme.onAccent : Theme.textPrimary
-                                }
-
-                                MouseArea {
-                                    id: kbArea
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        ShellConfig.options.general.keyboardLayout = kbChip.modelData.id
-                                        KeyboardState.apply()
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
             }
 
             ContentSection {

@@ -20,8 +20,7 @@ Singleton {
         if (chosen !== "" && L.byName[chosen]) return chosen
         var fromHypr = L.detectFromKeymap(root.detectedKeymap)
         if (fromHypr !== "" && L.byName[fromHypr]) return fromHypr
-        var auto = L.autoByXkb[KeyboardState.selectedLayout]
-        return auto ? auto : L.defaultLayout
+        return L.defaultLayout
     }
     readonly property var currentLayout: L.byName[root.layoutName]
 
