@@ -77,7 +77,7 @@ Singleton {
     readonly property var visibleIds: O.visibleOrder(ShellConfig.options.topbar.statusOrder, ShellConfig.options.topbar.statusHidden)
 
     readonly property var flagKeys: ({
-        tray: "showSystemTray", bluetooth: "showBluetooth", wifi: "showWifi",
+        tray: "showSystemTray", microphone: "showMicrophone", bluetooth: "showBluetooth", wifi: "showWifi",
         spotlight: "showSpotlight", controlcenter: "showControlCenter", ai: "showAI",
         clock: "clockVisible", battery: "batteryVisible"
     })

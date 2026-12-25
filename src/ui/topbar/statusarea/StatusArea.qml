@@ -7,6 +7,7 @@ import Quickshell.Io
 import qs.services
 import qs.ui.topbar.statusarea.systemtray
 import qs.ui.topbar.statusarea.volume
+import qs.ui.topbar.statusarea.microphone
 import qs.ui.topbar.statusarea.battery
 import qs.ui.topbar.statusarea.bluetooth
 import qs.ui.topbar.statusarea.wifi
@@ -39,6 +40,7 @@ GridLayout {
         var t = ShellConfig.options.topbar
         switch (id) {
         case "tray":          return t.showSystemTray
+        case "microphone":    return t.showMicrophone
         case "bluetooth":     return t.showBluetooth
         case "wifi":          return t.showWifi
         case "spotlight":     return t.showSpotlight
@@ -56,6 +58,7 @@ GridLayout {
         case "btdevices":     return btDevicesComp
         case "display":       return displayComp
         case "volume":        return volumeComp
+        case "microphone":    return microphoneComp
         case "battery":       return batteryComp
         case "bluetooth":     return bluetoothComp
         case "wifi":          return wifiComp
@@ -181,6 +184,20 @@ GridLayout {
                 anchors.fill: parent
                 vertical: root.vertical
                 onToggleVolume: (x, y) => root.toggleVolume(root.vertical ? y : x)
+            }
+        }
+    }
+
+    Component {
+        id: microphoneComp
+
+        Item {
+            implicitWidth:  micIcon.implicitWidth
+            implicitHeight: micIcon.implicitHeight
+
+            Microphone {
+                id: micIcon
+                anchors.fill: parent
             }
         }
     }

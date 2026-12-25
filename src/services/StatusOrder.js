@@ -1,6 +1,6 @@
 .pragma library
 
-var DEFAULT_ORDER = ["tray", "record", "focus", "mirror", "btdevices", "display", "volume", "battery", "bluetooth", "wifi", "keyboard", "spotlight", "controlcenter", "ai", "clock"]
+var DEFAULT_ORDER = ["tray", "record", "focus", "mirror", "btdevices", "display", "volume", "microphone", "battery", "bluetooth", "wifi", "keyboard", "spotlight", "controlcenter", "ai", "clock"]
 
 var DEFAULT_HIDDEN = ["focus", "mirror", "keyboard", "record", "display"]
 
@@ -25,7 +25,9 @@ function normalize(order) {
     for (var j = 0; j < DEFAULT_ORDER.length; j++) {
         var defId = DEFAULT_ORDER[j]
         if (out.indexOf(defId) === -1) {
-            var pos = defId === "display" ? out.indexOf("volume") : out.indexOf("spotlight")
+            var pos = defId === "display" ? out.indexOf("volume")
+                    : defId === "microphone" ? out.indexOf("battery")
+                    : out.indexOf("spotlight")
             if (pos === -1) pos = out.indexOf("clock")
             if (pos === -1 || defId === "clock") out.push(defId)
             else out.splice(pos, 0, defId)

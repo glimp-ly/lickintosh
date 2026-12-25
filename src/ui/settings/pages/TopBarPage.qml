@@ -13,6 +13,7 @@ ContentPage {
         case "tray":          return I18n.tr("Icônes système (tray)")
         case "btdevices":     return I18n.tr("Appareils Bluetooth")
         case "volume":        return I18n.tr("Volume")
+        case "microphone":    return I18n.tr("Microphone")
         case "battery":       return I18n.tr("Batterie")
         case "bluetooth":     return I18n.tr("Bluetooth")
         case "wifi":          return I18n.tr("Wi-Fi")
