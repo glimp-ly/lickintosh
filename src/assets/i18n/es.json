@@ -1274,5 +1274,10 @@
   "Afficher les barres de titre": "Mostrar las barras de título",
   "Les applications retrouvent leurs propres boutons quand c'est désactivé, après leur redémarrage.": "Si se desactiva, las aplicaciones recuperan sus botones al reiniciarse.",
   "Boutons à droite": "Botones a la derecha",
-  "Désactivé : à gauche, comme sur macOS.": "Desactivado: a la izquierda, como en macOS."
+  "Désactivé : à gauche, comme sur macOS.": "Desactivado: a la izquierda, como en macOS.",
+  "Capture du verre": "Captura del cristal",
+  "Réduction de la capture (1/n)": "Reducción de la captura (1/n)",
+  "Images par seconde maximum (0 : sans limite)": "Máximo de imágenes por segundo (0: sin límite)",
+  "Flou sans traînées": "Desenfoque sin estelas",
+  "Évite les traînées sur les détails nets, avec un flou moins précis.": "Evita estelas en los detalles nítidos, con un desenfoque menos preciso."
 }

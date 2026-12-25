@@ -994,5 +994,10 @@
   "Afficher les barres de titre": "Show title bars",
   "Les applications retrouvent leurs propres boutons quand c'est désactivé, après leur redémarrage.": "When off, applications get their own buttons back after a restart.",
   "Boutons à droite": "Buttons on the right",
-  "Désactivé : à gauche, comme sur macOS.": "Off: on the left, as on macOS."
+  "Désactivé : à gauche, comme sur macOS.": "Off: on the left, as on macOS.",
+  "Capture du verre": "Glass capture",
+  "Réduction de la capture (1/n)": "Capture downscale (1/n)",
+  "Images par seconde maximum (0 : sans limite)": "Maximum frames per second (0: unlimited)",
+  "Flou sans traînées": "Streak-free blur",
+  "Évite les traînées sur les détails nets, avec un flou moins précis.": "Avoids streaks on sharp details, with a less precise blur."
 }

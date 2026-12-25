@@ -15,7 +15,7 @@ export PATH
 LK=lickintosh
 [ "${LICKINTOSH_DEV:-}" = 1 ] && LK=lickintosh-dev
 DATA="${XDG_DATA_HOME:-$HOME/.local/share}/$LK"
-SO="$DATA/plugins/lickintosh_blur.so"
+SO="$DATA/plugins/lickintosh_capture.so"
 QML="$HOME/.local/lib/$LK/qml"
 BUILD="$DATA/build"
 
@@ -37,20 +37,20 @@ usage() {
 
 loaded() {
     command -v hyprctl >/dev/null 2>&1 && [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] &&
-        hyprctl plugin list 2>/dev/null | grep -q lickintosh_blur
+        hyprctl plugin list 2>/dev/null | grep -q lickintosh_capture
 }
 
 load_plugin() {
     [ -f "$SO" ] || { echo "lickintosh-plugin: plugin non compile : $SO" >&2; return 1; }
     for pid in $(pgrep -x Hyprland; pgrep -x hyprland); do
-        sed -n 's|^[^/]*\(/.*lickintosh_blur[^/]*\.so\)\( (deleted)\)\{0,1\}$|\1|p' "/proc/$pid/maps" 2>/dev/null
+        sed -n 's|^[^/]*\(/.*lickintosh_capture[^/]*\.so\)\( (deleted)\)\{0,1\}$|\1|p' "/proc/$pid/maps" 2>/dev/null
     done | sort -u | while IFS= read -r old; do
         hyprctl plugin unload "$old" >/dev/null 2>&1
     done
     hyprctl plugin unload "$SO" >/dev/null 2>&1
     live="$DATA/plugins/live"
-    mkdir -p "$live" && rm -f "$live"/lickintosh_blur-*.so
-    new="$live/lickintosh_blur-$(date +%s%N).so"
+    mkdir -p "$live" && rm -f "$live"/lickintosh_capture-*.so
+    new="$live/lickintosh_capture-$(date +%s%N).so"
     cp -f "$SO" "$new" || return 1
     hyprctl plugin load "$new" 2>&1 | grep -qx ok
 }
@@ -62,8 +62,8 @@ status() {
     else
         echo "plugin installe  : non"
     fi
-    if [ -f "$QML/Lickintosh/Blur/qmldir" ] && [ -x "$DATA/bin/lickintosh-fxd" ]; then
-        echo "module QML       : $QML/Lickintosh/Blur"
+    if [ -f "$QML/Lickintosh/Capture/qmldir" ] && [ -x "$DATA/bin/lickintosh-fxd" ]; then
+        echo "module QML       : $QML/Lickintosh/Capture"
     else
         echo "module QML       : non installe"
     fi
@@ -124,12 +124,12 @@ rebuild() {
         rm -rf "$BUILD/plugin"
         echo "compilation du plugin..."
         if ! { cmake -S "$repo/plugin/capture" -B "$BUILD/plugin" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TEST_CLIENT=OFF >/dev/null &&
-            cmake --build "$BUILD/plugin" >/dev/null; } || [ ! -f "$BUILD/plugin/lickintosh_blur.so" ]; then
+            cmake --build "$BUILD/plugin" >/dev/null; } || [ ! -f "$BUILD/plugin/lickintosh_capture.so" ]; then
             echo "lickintosh-plugin: echec de la compilation du plugin (details : cmake --build $BUILD/plugin)" >&2
             exit 1
         fi
         # Nouveau fichier puis renommage : ecraser en place un .so charge fait planter Hyprland.
-        cp -f "$BUILD/plugin/lickintosh_blur.so" "$SO.new" && mv -f "$SO.new" "$SO" || exit 1
+        cp -f "$BUILD/plugin/lickintosh_capture.so" "$SO.new" && mv -f "$SO.new" "$SO" || exit 1
         echo "plugin installe : $SO"
         if [ -f "$BUILD/plugin/lickintosh-fxd" ]; then
             mkdir -p "$DATA/bin" && cp -f "$BUILD/plugin/lickintosh-fxd" "$DATA/bin/lickintosh-fxd.new" && mv -f "$DATA/bin/lickintosh-fxd.new" "$DATA/bin/lickintosh-fxd"
@@ -141,8 +141,8 @@ rebuild() {
         echo "compilation du module QML..."
         if cmake -S "$repo/plugin/capture/qml" -B "$BUILD/qml" -G Ninja -DCMAKE_BUILD_TYPE=Release -DLICKINTOSH_QML_INSTALL_DIR="$QML" -DLICKINTOSH_BIN_DIR="$DATA/bin" >/dev/null &&
             cmake --build "$BUILD/qml" >/dev/null && cmake --install "$BUILD/qml" >/dev/null &&
-            [ -f "$QML/Lickintosh/Blur/qmldir" ] && [ -x "$DATA/bin/lickintosh-fxd" ]; then
-            echo "module QML installe : $QML/Lickintosh/Blur"
+            [ -f "$QML/Lickintosh/Capture/qmldir" ] && [ -x "$DATA/bin/lickintosh-fxd" ]; then
+            echo "module QML installe : $QML/Lickintosh/Capture"
         else
             echo "lickintosh-plugin: echec du module QML (Qt 6 en-tetes et wayland-scanner requis) ; le plugin est installe mais le shell ne peut pas l'utiliser." >&2
             exit 1

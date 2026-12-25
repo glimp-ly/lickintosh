@@ -8,7 +8,7 @@ F||hyprpm update : termine en||hyprpm update: finished in||hyprpm update: termin
 F||hyprpm : preparation du dossier d'etat||hyprpm: preparing the state folder||hyprpm: preparando la carpeta de estado||END
 F||hyprpm : creation du dossier d'etat||hyprpm: creating the state folder||hyprpm: creando la carpeta de estado||END
 F||journal complet :||full log:||registro completo:||END
-F||hyprpm compile et installe le plugin (en-tetes de ta version de Hyprland), puis le module QML Lickintosh.Blur est compile ici||hyprpm builds and installs the plugin (headers of your Hyprland version), then the Lickintosh.Blur QML module is built here||hyprpm compila e instala el plugin (cabeceras de tu version de Hyprland), luego el modulo QML Lickintosh.Blur se compila aqui||END
+F||hyprpm compile et installe le plugin (en-tetes de ta version de Hyprland), puis le module QML Lickintosh.Capture est compile ici||hyprpm builds and installs the plugin (headers of your Hyprland version), then the Lickintosh.Capture QML module is built here||hyprpm compila e instala el plugin (cabeceras de tu version de Hyprland), luego el modulo QML Lickintosh.Capture se compila aqui||END
 F||hyprpm indisponible ou en echec : compilation locale du plugin||hyprpm unavailable or failed: building the plugin locally||hyprpm no disponible o fallido: compilacion local del plugin||END
 F||module QML (cmake) : demarrage||QML module (cmake): started||modulo QML (cmake): iniciado||END
 F||plugin (cmake) : demarrage||plugin (cmake): started||plugin (cmake): iniciado||END
@@ -31,7 +31,7 @@ F||un plugin deja installe est conserve :||an already installed plugin is kept:|
 F||plugin du verre absent (prerequis manquants :||glass plugin missing (missing prerequisites:||plugin del vidrio ausente (faltan requisitos:||END
 F||plugin du verre : compilation echouee (relance setup.fish apres avoir installe les dependances de developpement de Hyprland)||glass plugin: build failed (run setup.fish again after installing the Hyprland development dependencies)||plugin del vidrio: compilacion fallida (vuelve a ejecutar setup.fish tras instalar las dependencias de desarrollo de Hyprland)||END
 F||compile le plugin (||building the plugin (||compilando el plugin (||END
-F||) avec les en-tetes de ta version de Hyprland, puis le module QML Lickintosh.Blur||) with the headers of your Hyprland version, then the Lickintosh.Blur QML module||) con las cabeceras de tu version de Hyprland, luego el modulo QML Lickintosh.Blur||END
+F||) avec les en-tetes de ta version de Hyprland, puis le module QML Lickintosh.Capture||) with the headers of your Hyprland version, then the Lickintosh.Capture QML module||) con las cabeceras de tu version de Hyprland, luego el modulo QML Lickintosh.Capture||END
 F||hyprpm : enregistrement du plugin sur la branche||hyprpm: registering the plugin on branch||hyprpm: registrando el plugin en la rama||END
 F||(recompilation automatique apres une mise a jour de Hyprland)||(automatic rebuild after a Hyprland update)||(recompilacion automatica tras una actualizacion de Hyprland)||END
 E||Plugin Hyprland (scene du compositeur pour le verre)||Hyprland plugin (compositor scene for the glass)||Plugin de Hyprland (escena del compositor para el vidrio)||END

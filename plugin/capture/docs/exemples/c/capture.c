@@ -9,7 +9,7 @@
 #include <unistd.h>
 #include <wayland-client.h>
 
-#include "lickintosh-blur-v1-client.h"
+#include "lickintosh-capture-v1-client.h"
 #include "wlr-layer-shell-unstable-v1-client.h"
 
 struct buf {
@@ -20,8 +20,8 @@ struct buf {
 static struct wl_compositor*              compositor;
 static struct wl_shm*                     shm;
 static struct zwlr_layer_shell_v1*        layer_shell;
-static struct lickintosh_blur_manager_v1* manager;
-static struct lickintosh_blur_scene_v1*   scene;
+static struct lickintosh_capture_manager_v1* manager;
+static struct lickintosh_capture_scene_v1*   scene;
 static struct wl_surface*                 surface;
 static struct wl_buffer*                  window_buffer;
 static uint32_t*                          window_pixels;
@@ -84,7 +84,7 @@ static void show(const struct buf* b) {
     }
 }
 
-static void on_reset(void* d, struct lickintosh_blur_scene_v1* s) {
+static void on_reset(void* d, struct lickintosh_capture_scene_v1* s) {
     for (int i = 0; i < 4; i++) {
         if (bufs[i].fd > 0)
             close(bufs[i].fd);
@@ -92,7 +92,7 @@ static void on_reset(void* d, struct lickintosh_blur_scene_v1* s) {
     }
 }
 
-static void on_buffer(void* d, struct lickintosh_blur_scene_v1* s, uint32_t index, int32_t fd, uint32_t width,
+static void on_buffer(void* d, struct lickintosh_capture_scene_v1* s, uint32_t index, int32_t fd, uint32_t width,
                       uint32_t height, uint32_t stride, uint32_t offset, uint32_t format, uint32_t mod_hi,
                       uint32_t mod_lo, uint32_t flags) {
     if (index >= 4) {
@@ -102,18 +102,18 @@ static void on_buffer(void* d, struct lickintosh_blur_scene_v1* s, uint32_t inde
     bufs[index] = (struct buf){fd, width, height, stride, offset};
 }
 
-static void on_frame(void* d, struct lickintosh_blur_scene_v1* s, uint32_t index, uint32_t serial,
+static void on_frame(void* d, struct lickintosh_capture_scene_v1* s, uint32_t index, uint32_t serial,
                      uint32_t sec_hi, uint32_t sec_lo, uint32_t nsec) {
     show(&bufs[index]);
-    lickintosh_blur_scene_v1_release(s, index);
+    lickintosh_capture_scene_v1_release(s, index);
 }
 
-static void on_failed(void* d, struct lickintosh_blur_scene_v1* s, uint32_t reason) {
+static void on_failed(void* d, struct lickintosh_capture_scene_v1* s, uint32_t reason) {
     fprintf(stderr, "scene failed: %u\n", reason);
     running = 0;
 }
 
-static const struct lickintosh_blur_scene_v1_listener scene_listener = {on_reset, on_buffer, on_frame, on_failed};
+static const struct lickintosh_capture_scene_v1_listener scene_listener = {on_reset, on_buffer, on_frame, on_failed};
 
 static void on_layer_configure(void* d, struct zwlr_layer_surface_v1* ls, uint32_t serial, uint32_t w, uint32_t h) {
     zwlr_layer_surface_v1_ack_configure(ls, serial);
@@ -133,8 +133,8 @@ static void on_global(void* d, struct wl_registry* r, uint32_t name, const char*
         shm = wl_registry_bind(r, name, &wl_shm_interface, 1);
     else if (!strcmp(iface, zwlr_layer_shell_v1_interface.name))
         layer_shell = wl_registry_bind(r, name, &zwlr_layer_shell_v1_interface, 1);
-    else if (!strcmp(iface, lickintosh_blur_manager_v1_interface.name))
-        manager = wl_registry_bind(r, name, &lickintosh_blur_manager_v1_interface, 1);
+    else if (!strcmp(iface, lickintosh_capture_manager_v1_interface.name))
+        manager = wl_registry_bind(r, name, &lickintosh_capture_manager_v1_interface, 1);
 }
 
 static void on_global_remove(void* d, struct wl_registry* r, uint32_t name) {}
@@ -181,8 +181,8 @@ int main(int argc, char** argv) {
     wl_surface_commit(surface);
     wl_display_roundtrip(display);
 
-    scene = lickintosh_blur_manager_v1_get_scene(manager, argv[1], LICKINTOSH_BLUR_MANAGER_V1_LEVEL_TOP);
-    lickintosh_blur_scene_v1_add_listener(scene, &scene_listener, NULL);
+    scene = lickintosh_capture_manager_v1_get_scene(manager, argv[1], LICKINTOSH_CAPTURE_MANAGER_V1_LEVEL_TOP);
+    lickintosh_capture_scene_v1_add_listener(scene, &scene_listener, NULL);
 
     while (running && wl_display_dispatch(display) != -1)
         ;

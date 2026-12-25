@@ -39,9 +39,9 @@ Item {
     // Raison du repli (vide si la scène du plugin est utilisée ou désactivée par la config)
     readonly property string sceneIssue: {
         if (!root.useCompositorScene || root.monitorName === "") return ""
-        if (pluginLoader.status === Loader.Error) return "module QML Lickintosh.Blur introuvable"
+        if (pluginLoader.status === Loader.Error) return "module QML Lickintosh.Capture introuvable"
         if (pluginLoader.item !== null) return pluginLoader.item.ok ? "" : (pluginLoader.item.error !== "" ? pluginLoader.item.error : "connexion au plugin en cours")
-        return pluginLoader.status === Loader.Loading ? "" : "module QML Lickintosh.Blur introuvable"
+        return pluginLoader.status === Loader.Loading ? "" : "module QML Lickintosh.Capture introuvable"
     }
     onSceneIssueChanged: GlassSceneStatus.report(String(root), root.sceneIssue)
     Component.onCompleted: GlassSceneStatus.report(String(root), root.sceneIssue)
@@ -189,7 +189,8 @@ Item {
 
     // The 13-tap blur spaces its taps by u_radius: above 1 the gaps copy sharp details (text, window
     // edges) into streaks. Keep the taps dense and get the strength from downscaling instead.
-    readonly property real blurScale: root.blurDownscale / Math.max(1, root.blurRadius)
+    readonly property bool denseBlur: ShellConfig.options.glass.denseBlur
+    readonly property real blurScale: root.denseBlur ? root.blurDownscale / Math.max(1, root.blurRadius) : root.blurDownscale
     readonly property size blurSize: Qt.size(Math.max(1, Math.round(root.screenSize.width * root.aa * root.blurScale)),
                                              Math.max(1, Math.round(root.screenSize.height * root.aa * root.blurScale)))
 
@@ -201,7 +202,7 @@ Item {
         property variant u_in: fb
         property vector2d u_direction: Qt.vector2d(1.0, 0.0)
         property vector2d u_resolution: Qt.vector2d(root.blurSize.width, root.blurSize.height)
-        property real u_radius: Math.min(1, root.blurRadius)
+        property real u_radius: root.denseBlur ? Math.min(1, root.blurRadius) : root.blurRadius
         vertexShader: Qt.resolvedUrl(root.shaderDir + "LiquidGlassBlur.vert.qsb")
         fragmentShader: Qt.resolvedUrl(root.shaderDir + "LiquidGlassBlur.frag.qsb")
     }
@@ -221,7 +222,7 @@ Item {
         property variant u_in: blurIntermediate
         property vector2d u_direction: Qt.vector2d(0.0, 1.0)
         property vector2d u_resolution: Qt.vector2d(root.blurSize.width, root.blurSize.height)
-        property real u_radius: Math.min(1, root.blurRadius)
+        property real u_radius: root.denseBlur ? Math.min(1, root.blurRadius) : root.blurRadius
         vertexShader: Qt.resolvedUrl(root.shaderDir + "LiquidGlassBlur.vert.qsb")
         fragmentShader: Qt.resolvedUrl(root.shaderDir + "LiquidGlassBlur.frag.qsb")
     }

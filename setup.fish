@@ -1609,7 +1609,7 @@ end
 say "Plugin Hyprland (scene du compositeur pour le verre)"
 set -g plugin_changed 0
 set -l plug_root ~/.local/share/$lk
-set -l plug_so $plug_root/plugins/lickintosh_blur.so
+set -l plug_so $plug_root/plugins/lickintosh_capture.so
 set -l plug_qml ~/.local/lib/$lk/qml
 function plugin_missing
     for tool in cmake ninja pkg-config
@@ -1632,6 +1632,18 @@ end
 if test "$family" = unknown
     set family (detect_family (os_field /etc/os-release ID) (os_field /etc/os-release ID_LIKE))
 end
+if test $dev_mode -eq 0
+    set -l old_pid (pidof Hyprland | string split ' ')[1]
+    if test -n "$old_pid"
+        for old in (cat /proc/$old_pid/maps 2>/dev/null | string match -r '/\S*lickintosh_blur\S*\.so' | sort -u)
+            hyprctl plugin unload $old >/dev/null 2>&1
+        end
+    end
+    command -q hyprpm; and hyprpm disable lickintosh_blur >/dev/null 2>&1
+    find $plug_root/plugins $plug_root/live -maxdepth 1 -name 'lickintosh_blur*.so' -delete 2>/dev/null
+    find ~/.local/lib ~/.local/share/lickintosh -type d -path '*Lickintosh/Blur' -prune -exec rm -rf '{}' + 2>/dev/null
+end
+
 set -l plug_missing (plugin_missing)
 if test (count $plug_missing) -gt 0; and test -f $repo/plugin/capture/CMakeLists.txt; and contains -- $family arch debian fedora
     msg "    prerequis de compilation manquants : $plug_missing"
@@ -1650,7 +1662,7 @@ else if test (count $plug_missing) -gt 0
         set -a warnings "plugin du verre absent (prerequis manquants : $plug_missing)"
     end
 else
-    msg "    hyprpm compile et installe le plugin (en-tetes de ta version de Hyprland), puis le module QML Lickintosh.Blur est compile ici"
+    msg "    hyprpm compile et installe le plugin (en-tetes de ta version de Hyprland), puis le module QML Lickintosh.Capture est compile ici"
     msg "    a refaire apres une mise a jour de Hyprland : le plugin est lie a sa version"
     set -l plug_ok 0
     set -l hpm_ok 0
@@ -1685,7 +1697,7 @@ else
                 run_logged "hyprpm add" timeout 900 env PATH=$hpm_path GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new" sh -c 'yes | hyprpm -v add "$0" "$1"' $hpm_url $hpm_branch
                 set hpm_add $status
             end
-            if test $hpm_up -eq 0; and test $hpm_add -eq 0; and hpm enable lickintosh_blur >/dev/null 2>&1; and hpm list 2>/dev/null | string match -q '*lickintosh_blur*'
+            if test $hpm_up -eq 0; and test $hpm_add -eq 0; and hpm enable lickintosh_capture >/dev/null 2>&1; and hpm list 2>/dev/null | string match -q '*lickintosh_capture*'
                 set hpm_ok 1
             end
         end
@@ -1741,7 +1753,7 @@ else
             if git -C $repo_active cat-file -e $hpm_branch:plugin/bars 2>/dev/null
                 yes | hpm remove lickintosh >/dev/null 2>&1
                 run_logged "hyprpm add" timeout 900 env PATH=$hpm_path GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new" sh -c 'yes | hyprpm -v add "$0" "$1"' $hpm_url $hpm_branch
-                hpm enable lickintosh_blur >/dev/null 2>&1
+                hpm enable lickintosh_capture >/dev/null 2>&1
             else
                 set -a warnings "barres de titre : plugin/bars absent de la branche $hpm_branch"
             end

@@ -208,6 +208,56 @@ ContentPage {
         }
     }
 
+    function applyCapture() {
+        const glass = ShellConfig.options.glass
+        Quickshell.execDetached(["sh", "-c",
+            "mkdir -p \"$HOME/.config/lickintosh\" && printf 'scale=%s\\nmax_fps=%s\\n' \"$1\" \"$2\" > \"$HOME/.config/lickintosh/capture.conf\" && hyprctl reload",
+            "sh", String(glass.captureScale), String(glass.captureMaxFps)])
+    }
+
+    ContentSection {
+        title: I18n.tr("Capture du verre")
+
+        ConfigSlider {
+            text: I18n.tr("Réduction de la capture (1/n)")
+            from: 1
+            to: 8
+            value: ShellConfig.options.glass.captureScale
+            onMoved: function(v) {
+                if (Math.round(v) === ShellConfig.options.glass.captureScale) return
+                ShellConfig.options.glass.captureScale = Math.round(v)
+                captureApply.restart()
+            }
+        }
+
+        ConfigSlider {
+            text: I18n.tr("Images par seconde maximum (0 : sans limite)")
+            from: 0
+            to: 120
+            value: ShellConfig.options.glass.captureMaxFps
+            onMoved: function(v) {
+                if (Math.round(v) === ShellConfig.options.glass.captureMaxFps) return
+                ShellConfig.options.glass.captureMaxFps = Math.round(v)
+                captureApply.restart()
+            }
+        }
+
+        ConfigSwitch {
+            text: I18n.tr("Flou sans traînées")
+            description: I18n.tr("Évite les traînées sur les détails nets, avec un flou moins précis.")
+            checked: ShellConfig.options.glass.denseBlur
+            onToggled: function(v) {
+                ShellConfig.options.glass.denseBlur = v
+            }
+        }
+    }
+
+    Timer {
+        id: captureApply
+        interval: 500
+        onTriggered: root.applyCapture()
+    }
+
     ContentSection {
         title: I18n.tr("Style de l'interface")
 

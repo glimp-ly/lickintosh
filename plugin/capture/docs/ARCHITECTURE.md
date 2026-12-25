@@ -1,13 +1,13 @@
 # Architecture du plugin
 
-Le plugin `lickintosh_blur.so` s'exécute dans le processus de Hyprland. Il copie la scène rendue à un
+Le plugin `lickintosh_capture.so` s'exécute dans le processus de Hyprland. Il copie la scène rendue à un
 point précis du rendu dans des buffers dmabuf, puis les envoie aux clients autorisés par un protocole
 Wayland.
 
 ## Vue d'ensemble
 
 ```
- client ──get_scene(output, level)──▶ plugin (global Wayland lickintosh_blur_manager_v1)
+ client ──get_scene(output, level)──▶ plugin (global Wayland lickintosh_capture_manager_v1)
         ◀──buffer × 3 (fd dmabuf)───
  Hyprland rend une image
    └─ élément de passe du plugin, placé au niveau demandé

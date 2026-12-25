@@ -26,6 +26,7 @@
 #include <hyprland/src/render/OpenGL.hpp>
 #include <hyprland/src/state/MonitorState.hpp>
 
+#include <hyprland/src/desktop/view/window/WindowMetadata.hpp>
 #include "globals.hpp"
 #include "BarPassElement.hpp"
 #include "autoColor.hpp"
@@ -61,6 +62,43 @@ void destroyResample() {
 }
 
 #include <climits>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <map>
+
+static std::map<std::string, CHyprColor> g_colorMemory;
+static bool                              g_colorMemoryDirty = false;
+static bool                              g_colorMemoryRead  = false;
+
+static std::filesystem::path             colorMemoryPath() {
+    const char* state = std::getenv("XDG_STATE_HOME");
+    const char* home  = std::getenv("HOME");
+    const auto  base  = state && *state ? std::filesystem::path(state) : std::filesystem::path(home ? home : "/tmp") / ".local/state";
+    return base / "lickintosh-bars" / "colors";
+}
+
+static void readColorMemory() {
+    if (g_colorMemoryRead)
+        return;
+    g_colorMemoryRead = true;
+    std::ifstream file(colorMemoryPath());
+    float         r = 0, g = 0, b = 0, a = 0;
+    std::string   name;
+    while (file >> r >> g >> b >> a && std::getline(file >> std::ws, name))
+        g_colorMemory[name] = CHyprColor(r, g, b, a);
+}
+
+void saveColorMemory() {
+    if (!g_colorMemoryDirty)
+        return;
+    std::error_code error;
+    std::filesystem::create_directories(colorMemoryPath().parent_path(), error);
+    std::ofstream file(colorMemoryPath(), std::ios::trunc);
+    for (const auto& [name, color] : g_colorMemory)
+        file << color.r << ' ' << color.g << ' ' << color.b << ' ' << color.a << ' ' << name << '\n';
+    g_colorMemoryDirty = !file.good();
+}
 
 using namespace Render::GL;
 
@@ -95,6 +133,7 @@ CHyprBar::CHyprBar(PHLWINDOW pWindow) : IHyprWindowDecoration(pWindow) {
 
 CHyprBar::~CHyprBar() {
     std::erase(g_pGlobalState->bars, m_self);
+    saveColorMemory();
 }
 
 SDecorationPositioningInfo CHyprBar::getPositioningInfo() {
@@ -556,19 +595,48 @@ void CHyprBar::draw(Render::CRenderContext& ctx, PHLMONITOR monitor, const float
 void CHyprBar::sampleBarColor() {
     if (!g_pGlobalState->config.barColorAuto->value() || m_bForcedBarColor)
         return;
-    const auto NOW = Time::steadyNow();
-    if (m_autoBarColor && NOW - m_lastSample < std::chrono::milliseconds(400)) {
+    const auto PWINDOW = m_pWindow.lock();
+    if (!PWINDOW)
+        return;
+    const auto  NOW   = Time::steadyNow();
+    const bool  YOUNG = NOW - m_openedAt < std::chrono::milliseconds(700);
+    const auto  NAME  = PWINDOW->metadata().initialAppID();
+
+    if (YOUNG && !m_autoBarColor && !NAME.empty()) {
+        readColorMemory();
+        if (const auto IT = g_colorMemory.find(NAME); IT != g_colorMemory.end()) {
+            m_cRealBarColor->setValueAndWarp(IT->second);
+            m_autoBarColor       = IT->second;
+            m_fromMemory         = true;
+            m_bTitleColorChanged = true;
+        }
+    }
+    if (YOUNG)
+        scheduleResample();
+    if (YOUNG && m_fromMemory)
+        return;
+    if (!YOUNG && m_autoBarColor && NOW - m_lastSample < std::chrono::milliseconds(400)) {
         scheduleResample();
         return;
     }
-    const auto COLOR = sampleWindowTopColor(m_pWindow.lock());
+    const auto COLOR = sampleWindowTopColor(PWINDOW);
     if (!COLOR)
         return;
     m_lastSample = NOW;
+    if (!YOUNG && !NAME.empty()) {
+        readColorMemory();
+        const auto IT = g_colorMemory.find(NAME);
+        if (IT == g_colorMemory.end() || IT->second != *COLOR) {
+            g_colorMemory[NAME] = *COLOR;
+            g_colorMemoryDirty  = true;
+        }
+    }
     if (m_autoBarColor == COLOR)
         return;
-    if (!m_autoBarColor)
+    if (YOUNG || !m_autoBarColor)
         m_cRealBarColor->setValueAndWarp(*COLOR);
+    else
+        *m_cRealBarColor = *COLOR;
     m_autoBarColor       = COLOR;
     m_bTitleColorChanged = true;
     damageEntire();

@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<protocol name="lickintosh_blur_v1">
+<protocol name="lickintosh_capture_v1">
   <copyright>
     Protocole maison du plugin lickintosh-plugin. Réservé aux processus autorisés
     (contrôle côté compositeur, voir docs/PROTOCOLE.md).
   </copyright>
 
-  <interface name="lickintosh_blur_manager_v1" version="1">
+  <interface name="lickintosh_capture_manager_v1" version="1">
     <description summary="accès aux scènes du compositeur">
       Permet à un client autorisé de recevoir, sous forme de buffers dmabuf, la scène
       rendue derrière un niveau de layer-shell d'un moniteur.
@@ -33,13 +33,13 @@
         Crée un flux pour la scène derrière `level` sur le moniteur nommé `output`
         (nom Hyprland, par exemple DP-1). Erreur de protocole si le processus n'est pas autorisé.
       </description>
-      <arg name="id" type="new_id" interface="lickintosh_blur_scene_v1"/>
+      <arg name="id" type="new_id" interface="lickintosh_capture_scene_v1"/>
       <arg name="output" type="string" summary="nom du moniteur"/>
       <arg name="level" type="uint" enum="level"/>
     </request>
   </interface>
 
-  <interface name="lickintosh_blur_scene_v1" version="1">
+  <interface name="lickintosh_capture_scene_v1" version="1">
     <description summary="flux de scène">
       Le compositeur annonce plusieurs buffers (2 à 4, index consécutifs depuis 0 ; trois actuellement)
       avec `buffer`, puis envoie

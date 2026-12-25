@@ -4,16 +4,16 @@ Mainteneur : [tom-jm69](https://github.com/tom-jm69)
 
 Plugin Hyprland (0.57+) qui expose à des clients autorisés la scène rendue **derrière** un niveau de
 layer-shell (`bottom`, `top` ou `overlay`), sous forme de dmabuf, via un protocole Wayland maison
-(`lickintosh_blur_v1`). Le client applique ses propres shaders (flou, verre…). Le plugin est utilisable tel quel dans n'importe quel projet.
+(`lickintosh_capture_v1`). Le client applique ses propres shaders (flou, verre…). Le plugin est utilisable tel quel dans n'importe quel projet.
 
 Ce dossier fait partie du dépôt Lickintosh mais n'en dépend pas.
 
 | Dossier | Contenu |
 |---|---|
-| `src/` | le plugin (C++, `lickintosh_blur.so`) |
-| `protocol/` | le protocole Wayland (`lickintosh-blur-v1.xml`), source unique |
-| `client/` | `blurdump` (import EGL, statistiques, PNG) |
-| `qml/` | module QML `Lickintosh.Blur` : client prêt à l'emploi pour Quickshell/Qt (voir `qml/README.md`) |
+| `src/` | le plugin (C++, `lickintosh_capture.so`) |
+| `protocol/` | le protocole Wayland (`lickintosh-capture-v1.xml`), source unique |
+| `client/` | `capturedump` (import EGL, statistiques, PNG) |
+| `qml/` | module QML `Lickintosh.Capture` : client prêt à l'emploi pour Quickshell/Qt (voir `qml/README.md`) |
 | `docs/` | voir ci-dessous |
 | `demo/eau/` | démonstration technique : shaders de verre d'eau (Poséidon) et vidéo, construits sur ce plugin |
 
@@ -49,18 +49,18 @@ recompile après chaque mise à jour de Hyprland.
 cd plugin
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
-hyprctl plugin load (realpath build/lickintosh_blur.so)
+hyprctl plugin load (realpath build/lickintosh_capture.so)
 ```
 
-Ou, dans une config Hyprland en Lua : `hl.plugin.load("/chemin/vers/lickintosh_blur.so")`.
+Ou, dans une config Hyprland en Lua : `hl.plugin.load("/chemin/vers/lickintosh_capture.so")`.
 
 ## Utilisation
 
 - Clients autorisés : par défaut les processus nommés `quickshell` ; variable d'environnement
-  `LICKINTOSH_BLUR_ALLOW=nom1,nom2` ou, en Lua, `hl.plugin.lickintosh_blur.allow("nom")` / `deny` / `status`.
+  `LICKINTOSH_CAPTURE_ALLOW=nom1,nom2` ou, en Lua, `hl.plugin.lickintosh_capture.allow("nom")` / `deny` / `status`.
 - Les messages du plugin n'apparaissent dans le journal de Hyprland que si `debug:disable_logs = false`.
-- Synchronisation : `glFlush` + synchronisation implicite des dmabuf ; `LICKINTOSH_BLUR_SYNC=finish`
-  (ou `hl.plugin.lickintosh_blur.sync("finish")`) force un `glFinish` pour les pilotes qui l'exigent.
+- Synchronisation : `glFlush` + synchronisation implicite des dmabuf ; `LICKINTOSH_CAPTURE_SYNC=finish`
+  (ou `hl.plugin.lickintosh_capture.sync("finish")`) force un `glFinish` pour les pilotes qui l'exigent.
 - Trois buffers sont annoncés ; un client en accepte de 2 à 4 et doit les rendre dès qu'il les a lus.
 
 Le contrat complet (événements, buffers, formats, `y_inverted`) est dans `docs/PROTOCOLE.md`.

@@ -1,4 +1,4 @@
-// blurdump : client de test du protocole lickintosh_blur_v1.
+// capturedump : client de test du protocole lickintosh_capture_v1.
 // Reçoit N images d'un moniteur/niveau, importe le dmabuf via EGL, lit les pixels,
 // affiche des statistiques et écrit des PNG.
 //
@@ -20,7 +20,7 @@
 #include <unistd.h>
 #include <wayland-client.h>
 
-#include "lickintosh-blur-v1-client.h"
+#include "lickintosh-capture-v1-client.h"
 
 #ifndef DRM_FORMAT_MOD_INVALID
 #define DRM_FORMAT_MOD_INVALID 0x00ffffffffffffffULL
@@ -35,8 +35,8 @@ struct buf {
 };
 
 static struct wl_display*               g_dpy;
-static struct lickintosh_blur_manager_v1* g_mgr;
-static struct lickintosh_blur_scene_v1*   g_scene;
+static struct lickintosh_capture_manager_v1* g_mgr;
+static struct lickintosh_capture_scene_v1*   g_scene;
 #define MAX_BUFS 4
 static struct buf                       g_bufs[MAX_BUFS];
 static int                              g_failed = -1;
@@ -177,13 +177,13 @@ static int buf_import(struct buf* b) {
 }
 
 // ------------------------------------------------------------------ événements
-static void on_reset(void* d, struct lickintosh_blur_scene_v1* s) {
+static void on_reset(void* d, struct lickintosh_capture_scene_v1* s) {
     for (int i = 0; i < MAX_BUFS; i++)
         buf_release_gl(&g_bufs[i]);
     fprintf(stderr, "reset : buffers invalidés\n");
 }
 
-static void on_buffer(void* d, struct lickintosh_blur_scene_v1* s, uint32_t index, int32_t fd, uint32_t w, uint32_t h, uint32_t stride, uint32_t offset,
+static void on_buffer(void* d, struct lickintosh_capture_scene_v1* s, uint32_t index, int32_t fd, uint32_t w, uint32_t h, uint32_t stride, uint32_t offset,
                       uint32_t format, uint32_t mod_hi, uint32_t mod_lo, uint32_t flags) {
     if (index >= MAX_BUFS) { close(fd); return; }
     buf_release_gl(&g_bufs[index]);
@@ -195,7 +195,7 @@ static void on_buffer(void* d, struct lickintosh_blur_scene_v1* s, uint32_t inde
         g_exit = 1;
 }
 
-static void on_frame(void* d, struct lickintosh_blur_scene_v1* s, uint32_t index, uint32_t serial, uint32_t sec_hi, uint32_t sec_lo, uint32_t nsec) {
+static void on_frame(void* d, struct lickintosh_capture_scene_v1* s, uint32_t index, uint32_t serial, uint32_t sec_hi, uint32_t sec_lo, uint32_t nsec) {
     if (index >= MAX_BUFS || !g_bufs[index].valid) {
         fprintf(stderr, "frame pour un buffer inconnu (%u)\n", index);
         g_exit = 1;
@@ -225,7 +225,7 @@ static void on_frame(void* d, struct lickintosh_blur_scene_v1* s, uint32_t index
 
     if (g_prefix) {
         // la lecture donne l'ordre mémoire ; si y_inverted, retourner pour un PNG à l'endroit
-        if (b->flags & LICKINTOSH_BLUR_SCENE_V1_FLAGS_Y_INVERTED) {
+        if (b->flags & LICKINTOSH_CAPTURE_SCENE_V1_FLAGS_Y_INVERTED) {
             size_t   rl = (size_t)b->w * 4;
             uint8_t* tmp = malloc(rl);
             for (uint32_t y = 0; y < b->h / 2; y++) {
@@ -252,20 +252,20 @@ static void on_frame(void* d, struct lickintosh_blur_scene_v1* s, uint32_t index
             fprintf(stderr, "écriture PNG impossible : %s\n", path);
     }
     free(px);
-    lickintosh_blur_scene_v1_release(s, index);
+    lickintosh_capture_scene_v1_release(s, index);
     g_got++;
 }
 
-static void on_failed(void* d, struct lickintosh_blur_scene_v1* s, uint32_t reason) {
+static void on_failed(void* d, struct lickintosh_capture_scene_v1* s, uint32_t reason) {
     fprintf(stderr, "flux terminé par le compositeur, raison=%u\n", reason);
     g_failed = (int)reason;
 }
 
-static const struct lickintosh_blur_scene_v1_listener SCENE_L = {on_reset, on_buffer, on_frame, on_failed};
+static const struct lickintosh_capture_scene_v1_listener SCENE_L = {on_reset, on_buffer, on_frame, on_failed};
 
 static void on_global(void* d, struct wl_registry* r, uint32_t name, const char* iface, uint32_t ver) {
-    if (!strcmp(iface, lickintosh_blur_manager_v1_interface.name))
-        g_mgr = wl_registry_bind(r, name, &lickintosh_blur_manager_v1_interface, 1);
+    if (!strcmp(iface, lickintosh_capture_manager_v1_interface.name))
+        g_mgr = wl_registry_bind(r, name, &lickintosh_capture_manager_v1_interface, 1);
 }
 static void on_global_remove(void* d, struct wl_registry* r, uint32_t name) {}
 static const struct wl_registry_listener REG_L = {on_global, on_global_remove};
@@ -300,20 +300,20 @@ static int init_egl(void) {
 }
 
 static void usage(void) {
-    fprintf(stderr, "usage : blurdump --output NOM [--level bottom|top|overlay] [--frames N] [--out PREFIXE] [--timeout-ms MS]\n");
+    fprintf(stderr, "usage : capturedump --output NOM [--level bottom|top|overlay] [--frames N] [--out PREFIXE] [--timeout-ms MS]\n");
 }
 
 int main(int argc, char** argv) {
     const char* output = NULL;
-    uint32_t    level  = LICKINTOSH_BLUR_MANAGER_V1_LEVEL_TOP;
+    uint32_t    level  = LICKINTOSH_CAPTURE_MANAGER_V1_LEVEL_TOP;
     int         timeout_ms = 5000;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--output") && i + 1 < argc) output = argv[++i];
         else if (!strcmp(argv[i], "--level") && i + 1 < argc) {
             const char* l = argv[++i];
-            if (!strcmp(l, "bottom")) level = LICKINTOSH_BLUR_MANAGER_V1_LEVEL_BOTTOM;
-            else if (!strcmp(l, "top")) level = LICKINTOSH_BLUR_MANAGER_V1_LEVEL_TOP;
-            else if (!strcmp(l, "overlay")) level = LICKINTOSH_BLUR_MANAGER_V1_LEVEL_OVERLAY;
+            if (!strcmp(l, "bottom")) level = LICKINTOSH_CAPTURE_MANAGER_V1_LEVEL_BOTTOM;
+            else if (!strcmp(l, "top")) level = LICKINTOSH_CAPTURE_MANAGER_V1_LEVEL_TOP;
+            else if (!strcmp(l, "overlay")) level = LICKINTOSH_CAPTURE_MANAGER_V1_LEVEL_OVERLAY;
             else { usage(); return 1; }
         } else if (!strcmp(argv[i], "--frames") && i + 1 < argc) g_want = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--out") && i + 1 < argc) g_prefix = argv[++i];
@@ -329,11 +329,11 @@ int main(int argc, char** argv) {
     struct wl_registry* reg = wl_display_get_registry(g_dpy);
     wl_registry_add_listener(reg, &REG_L, NULL);
     wl_display_roundtrip(g_dpy);
-    if (!g_mgr) { fprintf(stderr, "protocole lickintosh_blur_manager_v1 absent (plugin non chargé ?)\n"); return 1; }
+    if (!g_mgr) { fprintf(stderr, "protocole lickintosh_capture_manager_v1 absent (plugin non chargé ?)\n"); return 1; }
     if (init_egl() < 0) return 1;
 
-    g_scene = lickintosh_blur_manager_v1_get_scene(g_mgr, output, level);
-    lickintosh_blur_scene_v1_add_listener(g_scene, &SCENE_L, NULL);
+    g_scene = lickintosh_capture_manager_v1_get_scene(g_mgr, output, level);
+    lickintosh_capture_scene_v1_add_listener(g_scene, &SCENE_L, NULL);
     wl_display_flush(g_dpy);
 
     struct timespec t0;
@@ -359,7 +359,7 @@ int main(int argc, char** argv) {
         uint32_t                   id    = 0;
         uint32_t                   code  = wl_display_get_protocol_error(g_dpy, &iface, &id);
         fprintf(stderr, "erreur de protocole : interface=%s code=%u errno=%d\n", iface ? iface->name : "?", code, err);
-        if (iface && !strcmp(iface->name, "lickintosh_blur_manager_v1") && code == LICKINTOSH_BLUR_MANAGER_V1_ERROR_UNAUTHORIZED) {
+        if (iface && !strcmp(iface->name, "lickintosh_capture_manager_v1") && code == LICKINTOSH_CAPTURE_MANAGER_V1_ERROR_UNAUTHORIZED) {
             printf("DENIED unauthorized\n");
             return 2;
         }
@@ -369,7 +369,7 @@ int main(int argc, char** argv) {
     if (g_exit) return 1;
 
     printf("done frames=%d nonblack_frames=%u\n", g_got, g_nonblack_frames);
-    lickintosh_blur_scene_v1_destroy(g_scene);
+    lickintosh_capture_scene_v1_destroy(g_scene);
     wl_display_roundtrip(g_dpy);
     return g_nonblack_frames == (uint32_t)g_got ? 0 : 4;
 }

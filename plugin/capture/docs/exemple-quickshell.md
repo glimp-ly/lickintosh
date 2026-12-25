@@ -4,8 +4,8 @@ Voici l'exemple d'un shell Quickshell minimal qui affiche un rectangle de verre 
 flouté et en direct, ce qui se trouve derrière lui : fond d'écran, fenêtres, tout ce que le plugin rend sous le
 niveau `top`. Déplace une fenêtre derrière le rectangle : l'image floutée suit.
 
-Quickshell ne connaît pas le protocole du plugin. C'est le module QML `Lickintosh.Blur` (dossier `qml/`) qui le
-parle et fournit l'élément `BlurScene`, une texture QML qui contient la scène du compositeur. Le principe est
+Quickshell ne connaît pas le protocole du plugin. C'est le module QML `Lickintosh.Capture` (dossier `qml/`) qui le
+parle et fournit l'élément `CaptureScene`, une texture QML qui contient la scène du compositeur. Le principe est
 le même que dans l'exemple en C (`exemple.md`) : on découpe la zone de sa fenêtre dans la scène, puis on
 applique un effet.
 
@@ -32,7 +32,7 @@ import QtQuick
 import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
-import Lickintosh.Blur
+import Lickintosh.Capture
 
 ShellRoot {
     PanelWindow {
@@ -69,7 +69,7 @@ ShellRoot {
                 brightness: 0.1
             }
 
-            BlurScene {
+            CaptureScene {
                 x: -glass.posX
                 y: -glass.posY
                 width: glass.screen.width
@@ -87,7 +87,7 @@ ShellRoot {
 - `PanelWindow` crée une surface layer-shell sur le layer `Top`, ancrée en haut à gauche, avec les marges
   `posY` et `posX` : sa position à l'écran est donc connue (200, 100). `exclusionMode: ExclusionMode.Ignore`
   l'empêche de réserver de la place aux autres fenêtres.
-- `BlurScene` reçoit la scène du niveau `"top"` du moniteur `output`. Elle est dimensionnée comme l'écran
+- `CaptureScene` reçoit la scène du niveau `"top"` du moniteur `output`. Elle est dimensionnée comme l'écran
   entier et décalée de `-posX`, `-posY` : seule la zone qui se trouve sous le rectangle reste visible, grâce
   au `clip: true` de l'`Item` parent.
 - `layer.effect: MultiEffect` applique le flou, la saturation et la luminosité au contenu de l'`Item`. C'est
@@ -105,7 +105,7 @@ fenêtre dessous : le flou se met à jour. Ctrl+C pour quitter.
 
 Si le module est installé dans le dossier QML standard de Qt, `QML_IMPORT_PATH` est inutile.
 Si le rectangle reste transparent, la scène n'est pas disponible : ajoute
-`onErrorChanged: console.log(error)` dans `BlurScene` pour lire la raison.
+`onErrorChanged: console.log(error)` dans `CaptureScene` pour lire la raison.
 
 ## Pour aller plus loin
 

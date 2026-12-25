@@ -118,3 +118,5 @@ windowrule {
     hyprbars:bar_color = rgb(ff0000)
 }
 ```
+
+La couleur retenue par application est gardée dans `~/.local/state/lickintosh-bars/colors`, pour être appliquée dès la première image de la fenêtre suivante.

@@ -1,6 +1,6 @@
 # Poséidon
 
-Les shaders de l'effet « verre d'eau » ne dépendent pas du shell Lickintosh mais du plugin `lickintosh_blur_v1` : ce sont de simples fichiers GLSL que n'importe quel client du plugin (Qt 6 / Quickshell) peut charger dans un `ShaderEffect`. Ils ont besoin de trois textures : la scène et le flou, fournis par le plugin (voir `../../docs/CLIENT.md`), et la carte de hauteur de l'eau, calculée par `WaterSim`.
+Les shaders de l'effet « verre d'eau » ne dépendent pas du shell Lickintosh mais du plugin `lickintosh_capture_v1` : ce sont de simples fichiers GLSL que n'importe quel client du plugin (Qt 6 / Quickshell) peut charger dans un `ShaderEffect`. Ils ont besoin de trois textures : la scène et le flou, fournis par le plugin (voir `../../docs/CLIENT.md`), et la carte de hauteur de l'eau, calculée par `WaterSim`.
 
 ## Fichiers
 

@@ -1,9 +1,9 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
-import Lickintosh.Blur
+import Lickintosh.Capture
 
-// Shell de test : affiche la scène exportée par le plugin lickintosh_blur derrière le niveau "top".
+// Shell de test : affiche la scène exportée par le plugin lickintosh_capture derrière le niveau "top".
 // Lancer : QML_IMPORT_PATH=<build>/qml quickshell -p plugin/capture/qml/test-shell
 ShellRoot {
     Variants {
@@ -17,7 +17,7 @@ ShellRoot {
             WlrLayershell.namespace: "lickintosh:blurtest"
             color: "transparent"
 
-            BlurScene {
+            CaptureScene {
                 id: scene
                 anchors.fill: parent
                 output: modelData.name

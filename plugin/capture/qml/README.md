@@ -1,4 +1,4 @@
-# Lickintosh.Blur : la scène du compositeur dans QML
+# Lickintosh.Capture : la scène du compositeur dans QML
 
 Module QML natif (Qt 6, backend de rendu OpenGL) qui reçoit, depuis le plugin Hyprland
 du dossier parent (`plugin/`), la scène rendue derrière un niveau
@@ -6,9 +6,9 @@ de layer-shell (`bottom`, `top` ou `overlay`) et l'affiche comme texture Qt. Le 
 source du flou et du verre à la place du fond d'écran + captures de fenêtres.
 
 ```qml
-import Lickintosh.Blur
+import Lickintosh.Capture
 
-BlurScene {
+CaptureScene {
     anchors.fill: parent
     output: "DP-1"      // nom du moniteur Hyprland
     level: "top"        // "bottom" | "top" | "overlay"

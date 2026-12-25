@@ -1,10 +1,10 @@
-# Protocole `lickintosh_blur_v1`
+# Protocole `lickintosh_capture_v1`
 
-Définition : `protocol/lickintosh-blur-v1.xml`. Protocole propre au plugin, réservé aux processus autorisés ; mode d'emploi côté client dans `CLIENT.md`.
+Définition : `protocol/lickintosh-capture-v1.xml`. Protocole propre au plugin, réservé aux processus autorisés ; mode d'emploi côté client dans `CLIENT.md`.
 
 ## Principe
 
-1. Le client lie `lickintosh_blur_manager_v1` et appelle `get_scene(output, level)`.
+1. Le client lie `lickintosh_capture_manager_v1` et appelle `get_scene(output, level)`.
 2. Le compositeur crée trois buffers dmabuf (index 0 à 2 ; un client doit accepter 2 à 4), les annonce avec `buffer`
    (descripteur, taille, stride, format DRM, modificateur, drapeaux).
 3. À chaque image rendue, le compositeur copie la scène dans un buffer libre et envoie
@@ -35,8 +35,8 @@ Définition : `protocol/lickintosh-blur-v1.xml`. Protocole propre au plugin, ré
 Par défaut, le compositeur lance la copie GPU puis `glFlush` avant d'envoyer `frame` : la fence
 d'écriture est attachée au dmabuf par le noyau (synchronisation implicite) et le lecteur attend la
 fin de l'écriture sans bloquer le compositeur. C'est le comportement des pilotes Mesa (Intel, AMD).
-Pour un pilote sans synchronisation implicite : `LICKINTOSH_BLUR_SYNC=finish` (variable d'environnement
-de Hyprland) ou `hl.plugin.lickintosh_blur.sync("finish")` en Lua ; le compositeur attend alors la fin
+Pour un pilote sans synchronisation implicite : `LICKINTOSH_CAPTURE_SYNC=finish` (variable d'environnement
+de Hyprland) ou `hl.plugin.lickintosh_capture.sync("finish")` en Lua ; le compositeur attend alors la fin
 de la copie avant `frame`, au prix d'un arrêt de son fil de rendu.
 
 ## Coût et effets sur le rendu
@@ -54,8 +54,8 @@ Sans flux, aucun élément n'est ajouté et le plugin ne coûte rien.
   autorisée (par défaut `quickshell`). Les préfixes `.` et suffixes `-wrapped` des
   enveloppes Nix sont ignorés.
 - Sinon : erreur de protocole `unauthorized`, le client est déconnecté.
-- Liste : variable d'environnement `LICKINTOSH_BLUR_ALLOW` (séparée par des virgules), ou
-  en Lua `hl.plugin.lickintosh_blur.allow("blurdump")` / `.deny(...)` / `.status()`.
+- Liste : variable d'environnement `LICKINTOSH_CAPTURE_ALLOW` (séparée par des virgules), ou
+  en Lua `hl.plugin.lickintosh_capture.allow("capturedump")` / `.deny(...)` / `.status()`.
 
 ## Déchargement
 

@@ -1,6 +1,6 @@
 // Mainteneur : tom-jm69 (https://github.com/tom-jm69)
 
-#include "blurscene.h"
+#include "capturescene.h"
 
 #include <QtGui/QOpenGLContext>
 #include <QtGui/QOpenGLFunctions>
@@ -17,7 +17,7 @@
 #include <vector>
 #include <wayland-client.h>
 
-#include "lickintosh-blur-v1-client-protocol.h"
+#include "lickintosh-capture-v1-client-protocol.h"
 
 namespace {
 const uint64_t kModInvalid = 0x00ffffffffffffffULL;
@@ -63,33 +63,33 @@ void drainPending(QOpenGLContext *ctx)
 }
 
 struct Reg {
-    lickintosh_blur_manager_v1 *mgr = nullptr;
+    lickintosh_capture_manager_v1 *mgr = nullptr;
 };
 
 void regGlobal(void *data, wl_registry *reg, uint32_t name, const char *iface, uint32_t)
 {
-    if (strcmp(iface, lickintosh_blur_manager_v1_interface.name) == 0)
-        static_cast<Reg *>(data)->mgr = static_cast<lickintosh_blur_manager_v1 *>(
-            wl_registry_bind(reg, name, &lickintosh_blur_manager_v1_interface, 1));
+    if (strcmp(iface, lickintosh_capture_manager_v1_interface.name) == 0)
+        static_cast<Reg *>(data)->mgr = static_cast<lickintosh_capture_manager_v1 *>(
+            wl_registry_bind(reg, name, &lickintosh_capture_manager_v1_interface, 1));
 }
 void regRemove(void *, wl_registry *, uint32_t) {}
 const wl_registry_listener kRegListener = {regGlobal, regRemove};
 } // namespace
 
-BlurScene::BlurScene(QQuickItem *parent) : QQuickItem(parent)
+CaptureScene::CaptureScene(QQuickItem *parent) : QQuickItem(parent)
 {
     setFlag(ItemHasContents, true);
     m_wake = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
 }
 
-BlurScene::~BlurScene()
+CaptureScene::~CaptureScene()
 {
     stop();
     if (m_wake >= 0)
         close(m_wake);
 }
 
-void BlurScene::setOutput(const QString &v)
+void CaptureScene::setOutput(const QString &v)
 {
     if (v == m_output)
         return;
@@ -97,7 +97,7 @@ void BlurScene::setOutput(const QString &v)
     emit outputChanged();
     restart();
 }
-void BlurScene::setLevel(const QString &v)
+void CaptureScene::setLevel(const QString &v)
 {
     if (v == m_level)
         return;
@@ -105,7 +105,7 @@ void BlurScene::setLevel(const QString &v)
     emit levelChanged();
     restart();
 }
-void BlurScene::setActive(bool v)
+void CaptureScene::setActive(bool v)
 {
     if (v == m_active)
         return;
@@ -113,14 +113,14 @@ void BlurScene::setActive(bool v)
     emit activeChanged();
     restart();
 }
-void BlurScene::setAvailable(bool v)
+void CaptureScene::setAvailable(bool v)
 {
     if (v == m_available)
         return;
     m_available = v;
     emit availableChanged();
 }
-void BlurScene::setError(const QString &e)
+void CaptureScene::setError(const QString &e)
 {
     if (e == m_error)
         return;
@@ -128,7 +128,7 @@ void BlurScene::setError(const QString &e)
     emit errorChanged();
 }
 
-void BlurScene::restart()
+void CaptureScene::restart()
 {
     stop();
     setAvailable(false);
@@ -139,7 +139,7 @@ void BlurScene::restart()
     m_thread = std::thread([this] { loop(); });
 }
 
-void BlurScene::stop()
+void CaptureScene::stop()
 {
     if (!m_thread.joinable())
         return;
@@ -162,9 +162,9 @@ void BlurScene::stop()
 
 // ---- thread Wayland -------------------------------------------------------
 
-void BlurScene::onReset(void *d, lickintosh_blur_scene_v1 *)
+void CaptureScene::onReset(void *d, lickintosh_capture_scene_v1 *)
 {
-    auto *s = static_cast<BlurScene *>(d);
+    auto *s = static_cast<CaptureScene *>(d);
     std::lock_guard<std::mutex> l(s->m_mx);
     for (auto &b : s->m_buf) {
         if (b.fd >= 0)
@@ -177,11 +177,11 @@ void BlurScene::onReset(void *d, lickintosh_blur_scene_v1 *)
     s->m_resetPending = true;
 }
 
-void BlurScene::onBuffer(void *d, lickintosh_blur_scene_v1 *, uint32_t idx, int32_t fd, uint32_t w, uint32_t h,
+void CaptureScene::onBuffer(void *d, lickintosh_capture_scene_v1 *, uint32_t idx, int32_t fd, uint32_t w, uint32_t h,
                          uint32_t stride, uint32_t offset, uint32_t format, uint32_t modHi, uint32_t modLo,
                          uint32_t flags)
 {
-    auto *s = static_cast<BlurScene *>(d);
+    auto *s = static_cast<CaptureScene *>(d);
     if (idx >= uint32_t(kMaxBufs)) {
         close(fd);
         return;
@@ -201,9 +201,9 @@ void BlurScene::onBuffer(void *d, lickintosh_blur_scene_v1 *, uint32_t idx, int3
     b.gen = ++s->m_gen;
 }
 
-void BlurScene::onFrame(void *d, lickintosh_blur_scene_v1 *, uint32_t idx, uint32_t, uint32_t, uint32_t, uint32_t)
+void CaptureScene::onFrame(void *d, lickintosh_capture_scene_v1 *, uint32_t idx, uint32_t, uint32_t, uint32_t, uint32_t)
 {
-    auto *s = static_cast<BlurScene *>(d);
+    auto *s = static_cast<CaptureScene *>(d);
     if (idx >= uint32_t(kMaxBufs))
         return;
     {
@@ -221,9 +221,9 @@ void BlurScene::onFrame(void *d, lickintosh_blur_scene_v1 *, uint32_t idx, uint3
     }, Qt::QueuedConnection);
 }
 
-void BlurScene::onFailed(void *d, lickintosh_blur_scene_v1 *, uint32_t reason)
+void CaptureScene::onFailed(void *d, lickintosh_capture_scene_v1 *, uint32_t reason)
 {
-    auto *s = static_cast<BlurScene *>(d);
+    auto *s = static_cast<CaptureScene *>(d);
     static const char *names[] = {"unsupported", "output_removed", "plugin_unloaded", "gpu_error"};
     s->m_failed = true;
     s->m_failMsg = QStringLiteral("failed: %1").arg(reason < 4 ? names[reason] : "?");
@@ -232,7 +232,7 @@ void BlurScene::onFailed(void *d, lickintosh_blur_scene_v1 *, uint32_t reason)
 // Reconnexion automatique : plugin absent au démarrage, déchargé puis rechargé, scène terminée.
 // Tant que la scène n'est pas disponible, `available` reste faux et `error` dit pourquoi ;
 // le client peut donc basculer sur un repli et revenir dès que le plugin est là.
-void BlurScene::loop()
+void CaptureScene::loop()
 {
     while (!m_quit) {
         m_retryMs = 1000;
@@ -262,7 +262,7 @@ void BlurScene::loop()
     }
 }
 
-void BlurScene::run()
+void CaptureScene::run()
 {
     wl_display *dpy = wl_display_connect(nullptr);
     auto fail = [this](const QString &m) {
@@ -277,15 +277,15 @@ void BlurScene::run()
     wl_registry_add_listener(registry, &kRegListener, &reg);
     wl_display_roundtrip(dpy);
     if (!reg.mgr) {
-        fail(QStringLiteral("plugin lickintosh_blur absent du compositeur"));
+        fail(QStringLiteral("plugin lickintosh_capture absent du compositeur"));
         wl_registry_destroy(registry);
         wl_display_disconnect(dpy);
         return;
     }
-    static const lickintosh_blur_scene_v1_listener lst = {onReset, onBuffer, onFrame, onFailed};
+    static const lickintosh_capture_scene_v1_listener lst = {onReset, onBuffer, onFrame, onFailed};
     uint32_t lvl = m_level == QLatin1String("bottom") ? 0 : m_level == QLatin1String("overlay") ? 2 : 1;
-    lickintosh_blur_scene_v1 *scene = lickintosh_blur_manager_v1_get_scene(reg.mgr, m_output.toUtf8().constData(), lvl);
-    lickintosh_blur_scene_v1_add_listener(scene, &lst, this);
+    lickintosh_capture_scene_v1 *scene = lickintosh_capture_manager_v1_get_scene(reg.mgr, m_output.toUtf8().constData(), lvl);
+    lickintosh_capture_scene_v1_add_listener(scene, &lst, this);
     m_failed = false;
     wl_display_flush(dpy);
 
@@ -326,12 +326,12 @@ void BlurScene::run()
         if (!sceneDead) {
             for (uint32_t i = 0; i < uint32_t(kMaxBufs); i++)
                 if (mask & (1u << i))
-                    lickintosh_blur_scene_v1_release(scene, i);
+                    lickintosh_capture_scene_v1_release(scene, i);
         }
     }
     if (!sceneDead || true)
-        lickintosh_blur_scene_v1_destroy(scene);
-    lickintosh_blur_manager_v1_destroy(reg.mgr);
+        lickintosh_capture_scene_v1_destroy(scene);
+    lickintosh_capture_manager_v1_destroy(reg.mgr);
     wl_registry_destroy(registry);
     wl_display_flush(dpy);
     wl_display_disconnect(dpy);
@@ -339,7 +339,7 @@ void BlurScene::run()
 
 // ---- thread de rendu ------------------------------------------------------
 
-void BlurScene::freeGl(Buf &b)
+void CaptureScene::freeGl(Buf &b)
 {
     auto *ctx = QOpenGLContext::currentContext();
     if (b.tex && ctx)
@@ -351,7 +351,7 @@ void BlurScene::freeGl(Buf &b)
     b.texGen = ~0u;
 }
 
-QSGNode *BlurScene::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
+QSGNode *CaptureScene::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
 {
     auto *node = static_cast<QSGSimpleTextureNode *>(old);
     auto *ctx = QOpenGLContext::currentContext();
@@ -390,7 +390,7 @@ QSGNode *BlurScene::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
             attr[n++] = EGL_NONE;
             EGLImageKHR img = pCreateImage(eglGetCurrentDisplay(), EGL_NO_CONTEXT, EGL_LINUX_DMA_BUF_EXT, nullptr, attr);
             if (img == EGL_NO_IMAGE_KHR) {
-                qWarning("BlurScene: eglCreateImageKHR a échoué (0x%x)", eglGetError());
+                qWarning("CaptureScene: eglCreateImageKHR a échoué (0x%x)", eglGetError());
             } else {
                 auto *f = ctx->functions();
                 GLuint tex = 0;
@@ -430,7 +430,7 @@ QSGNode *BlurScene::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
     return node;
 }
 
-void BlurScene::releaseResources()
+void CaptureScene::releaseResources()
 {
     // Item removed from its window (hidden popup, inactive Loader, destruction): without this every
     // instance left its dmabuf imports in video memory (~20 MB per buffer at 3440x1440).

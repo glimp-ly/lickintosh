@@ -17,7 +17,7 @@ layer-shell.
 ```fish
 mkdir -p ~/exemple-rust/src
 cd ~/exemple-rust
-cp ~/lickintosh/plugin/capture/protocol/lickintosh-blur-v1.xml .
+cp ~/lickintosh/plugin/capture/protocol/lickintosh-capture-v1.xml .
 ```
 
 Le fichier XML décrit le protocole du plugin : `wayland-scanner` le lit à la compilation et génère le code Rust
@@ -64,19 +64,19 @@ use wayland_protocols_wlr::layer_shell::v1::client::{
     zwlr_layer_shell_v1, zwlr_layer_surface_v1,
 };
 
-mod blur {
+mod capture {
     use wayland_client;
 
     pub mod __interfaces {
-        wayland_scanner::generate_interfaces!("lickintosh-blur-v1.xml");
+        wayland_scanner::generate_interfaces!("lickintosh-capture-v1.xml");
     }
     use self::__interfaces::*;
 
-    wayland_scanner::generate_client_code!("lickintosh-blur-v1.xml");
+    wayland_scanner::generate_client_code!("lickintosh-capture-v1.xml");
 }
 
-use blur::lickintosh_blur_manager_v1::{self, LickintoshBlurManagerV1};
-use blur::lickintosh_blur_scene_v1::{self, LickintoshBlurSceneV1};
+use capture::lickintosh_capture_manager_v1::{self, LickintoshCaptureManagerV1};
+use capture::lickintosh_capture_scene_v1::{self, LickintoshCaptureSceneV1};
 
 const DMA_BUF_IOCTL_SYNC: libc::c_ulong = 0x4008_6200;
 const DMA_BUF_SYNC_READ: u64 = 1;
@@ -158,29 +158,29 @@ impl State {
     }
 }
 
-impl Dispatch<LickintoshBlurSceneV1, ()> for State {
+impl Dispatch<LickintoshCaptureSceneV1, ()> for State {
     fn event(
         state: &mut Self,
-        scene: &LickintoshBlurSceneV1,
-        event: lickintosh_blur_scene_v1::Event,
+        scene: &LickintoshCaptureSceneV1,
+        event: lickintosh_capture_scene_v1::Event,
         _: &(),
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
         match event {
-            lickintosh_blur_scene_v1::Event::Reset => {
+            lickintosh_capture_scene_v1::Event::Reset => {
                 state.scene_buffers = Default::default();
             }
-            lickintosh_blur_scene_v1::Event::Buffer { index, fd, width, height, stride, offset, .. } => {
+            lickintosh_capture_scene_v1::Event::Buffer { index, fd, width, height, stride, offset, .. } => {
                 if (index as usize) < state.scene_buffers.len() {
                     state.scene_buffers[index as usize] = Some(SceneBuffer { fd, width, height, stride, offset });
                 }
             }
-            lickintosh_blur_scene_v1::Event::Frame { index, .. } => {
+            lickintosh_capture_scene_v1::Event::Frame { index, .. } => {
                 state.show(index as usize);
                 scene.release(index);
             }
-            lickintosh_blur_scene_v1::Event::Failed { reason } => {
+            lickintosh_capture_scene_v1::Event::Failed { reason } => {
                 eprintln!("scene failed: {:?}", reason);
                 state.running = false;
             }
@@ -226,7 +226,7 @@ delegate_noop!(State: ignore wl_shm_pool::WlShmPool);
 delegate_noop!(State: ignore wl_surface::WlSurface);
 delegate_noop!(State: ignore wl_buffer::WlBuffer);
 delegate_noop!(State: ignore zwlr_layer_shell_v1::ZwlrLayerShellV1);
-delegate_noop!(State: ignore LickintoshBlurManagerV1);
+delegate_noop!(State: ignore LickintoshCaptureManagerV1);
 
 fn main() {
     let args: Vec<String> = env::args().collect();
@@ -244,7 +244,7 @@ fn main() {
     let (globals, mut queue) = registry_queue_init::<State>(&connection).expect("registry");
     let qh = queue.handle();
 
-    let manager: LickintoshBlurManagerV1 = globals.bind(&qh, 1..=1, ()).unwrap_or_else(|_| {
+    let manager: LickintoshCaptureManagerV1 = globals.bind(&qh, 1..=1, ()).unwrap_or_else(|_| {
         eprintln!("plugin not loaded");
         exit(1);
     });
@@ -293,7 +293,7 @@ fn main() {
     };
     queue.roundtrip(&mut state).expect("roundtrip");
 
-    let _scene = manager.get_scene(output, lickintosh_blur_manager_v1::Level::Top, &qh, ());
+    let _scene = manager.get_scene(output, lickintosh_capture_manager_v1::Level::Top, &qh, ());
 
     while state.running {
         if queue.blocking_dispatch(&mut state).is_err() {
@@ -305,13 +305,13 @@ fn main() {
 
 ## Étape 4 : ce que fait chaque partie
 
-- Le module `blur` génère, à partir du XML, les types du protocole : `LickintoshBlurManagerV1`,
-  `LickintoshBlurSceneV1` et leurs événements.
+- Le module `blur` génère, à partir du XML, les types du protocole : `LickintoshCaptureManagerV1`,
+  `LickintoshCaptureSceneV1` et leurs événements.
 - `State` regroupe l'état : position et taille du rectangle, buffer de sa surface, buffers reçus du plugin.
 - `State::show` lit un buffer du plugin : il le mappe en mémoire, entoure la lecture de `DMA_BUF_IOCTL_SYNC`
   (pour attendre la fin de l'écriture du GPU), copie la zone du rectangle en inversant les couleurs
   (`^ 0x00ff_ffff`) et valide la surface si l'image a changé.
-- L'implémentation de `Dispatch` pour `LickintoshBlurSceneV1` traite les quatre événements : `Buffer`
+- L'implémentation de `Dispatch` pour `LickintoshCaptureSceneV1` traite les quatre événements : `Buffer`
   mémorise un buffer, `Frame` l'affiche puis appelle `release`, `Reset` oublie les buffers, `Failed` quitte.
 - L'implémentation pour `ZwlrLayerSurfaceV1` confirme la configuration de la surface et quitte si elle est
   fermée.

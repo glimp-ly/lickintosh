@@ -55,7 +55,7 @@ install_source() {
     LICKINTOSH_DEV=1 fish "$src/setup.fish" --cli --yes --reinstall --plugin-local --no-launch || fail "installation de la version de test echouee"
     printf '%s\n' "$2" > "$DEV/.dev-source"
     echo "--- installe ---"
-    for f in "$DEV/shell.qml" "$HYPR_DEV/hyprland.lua" "$DEVDATA/plugins/lickintosh_blur.so" "$HOME/.local/lib/lickintosh-dev/qml/Lickintosh/Blur/qmldir" "$DEVDATA/bin/lickintosh-fxd"; do
+    for f in "$DEV/shell.qml" "$HYPR_DEV/hyprland.lua" "$DEVDATA/plugins/lickintosh_capture.so" "$HOME/.local/lib/lickintosh-dev/qml/Lickintosh/Capture/qmldir" "$DEVDATA/bin/lickintosh-fxd"; do
         if [ -e "$f" ]; then
             echo "$(date -r "$f" '+%F %T')  $f"
         else
@@ -103,7 +103,7 @@ switch_config() {
 }
 
 unload_plugins() {
-    for so in $(sed -n 's|^[^/]*\(/.*lickintosh_blur[^/]*\.so\)\( (deleted)\)\{0,1\}$|\1|p' "/proc/$(hypr_pid)/maps" 2>/dev/null | sort -u); do
+    for so in $(sed -n 's|^[^/]*\(/.*lickintosh_capture[^/]*\.so\)\( (deleted)\)\{0,1\}$|\1|p' "/proc/$(hypr_pid)/maps" 2>/dev/null | sort -u); do
         hyprctl plugin unload "$so" >/dev/null 2>&1
     done
 }

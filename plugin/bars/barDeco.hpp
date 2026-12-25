@@ -21,6 +21,8 @@ namespace Event {
     struct SCallbackInfo;
 }
 
+void saveColorMemory();
+
 class CHyprBar : public IHyprWindowDecoration {
   public:
     CHyprBar(PHLWINDOW);
@@ -75,6 +77,8 @@ class CHyprBar : public IHyprWindowDecoration {
     std::optional<std::string> m_forcedTitle;
     std::optional<CHyprColor>  m_autoBarColor;
     Time::steady_tp            m_lastSample{};
+    Time::steady_tp            m_openedAt   = Time::steadyNow();
+    bool                       m_fromMemory = false;
 
     Time::steady_tp            m_lastMouseDown = Time::steadyNow();
 

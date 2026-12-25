@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
-import Lickintosh.Blur
+import Lickintosh.Capture
 
 ShellRoot {
     PanelWindow {
@@ -39,7 +39,7 @@ ShellRoot {
                 brightness: 0.1
             }
 
-            BlurScene {
+            CaptureScene {
                 x: -glass.posX
                 y: -glass.posY
                 width: glass.screen.width

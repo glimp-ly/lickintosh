@@ -1,8 +1,10 @@
-// lickintosh_blur : expose aux clients autorisés la scène rendue par Hyprland à un niveau
+// lickintosh_capture : expose aux clients autorisés la scène rendue par Hyprland à un niveau
 // de layer-shell donné, sous forme de buffers dmabuf.
 //
 // Mainteneur : tom-jm69 (https://github.com/tom-jm69)
 //
+#include <chrono>
+#include <map>
 #include <hyprland/src/plugins/PluginAPI.hpp>
 #include <hyprland/src/Compositor.hpp>
 #include <hyprland/src/output/Monitor.hpp>
@@ -38,7 +40,7 @@ extern "C" {
 #include <string>
 #include <vector>
 
-#include "lickintosh-blur-v1-server.h"
+#include "lickintosh-capture-v1-server.h"
 #include "common.h"
 
 using namespace Hyprutils::Memory;
@@ -52,8 +54,8 @@ APICALL EXPORT std::string PLUGIN_API_VERSION() {
 // ---------------------------------------------------------------------------------------
 // Journal
 // ---------------------------------------------------------------------------------------
-#define BLOG(...) LOG(Log::INFO, "[lickintosh_blur] " __VA_ARGS__)
-#define BERR(...) LOG(Log::ERR, "[lickintosh_blur] " __VA_ARGS__)
+#define BLOG(...) LOG(Log::INFO, "[lickintosh_capture] " __VA_ARGS__)
+#define BERR(...) LOG(Log::ERR, "[lickintosh_capture] " __VA_ARGS__)
 
 // ---------------------------------------------------------------------------------------
 // Contrôle d'accès : réservé aux processus de la liste (par défaut « quickshell »).
@@ -73,7 +75,7 @@ static std::string           normalizeName(std::string s) {
 static void loadDefaultAllowList() {
     g_allowed.clear();
     std::string list = "quickshell,lickintosh-fxd";
-    if (const char* e = getenv("LICKINTOSH_BLUR_ALLOW"); e && *e)
+    if (const char* e = getenv("LICKINTOSH_CAPTURE_ALLOW"); e && *e)
         list = e;
     size_t pos = 0;
     while (pos <= list.size()) {
@@ -162,13 +164,16 @@ static std::vector<UP<SScene>>  g_scenes;
 static std::vector<SExportBuf>  g_graveyard; // ressources GL à libérer quand le contexte est courant
 static wl_global*               g_global = nullptr;
 static bool                     g_loaded = false;
-static constexpr const char*    INSTANCE_ENV = "LICKINTOSH_BLUR_INSTANCE";
-static bool                     g_syncFinish = false; // LICKINTOSH_BLUR_SYNC=finish ou Lua sync("finish")
+static constexpr const char*    INSTANCE_ENV = "LICKINTOSH_CAPTURE_INSTANCE";
+static bool                     g_syncFinish = false; // LICKINTOSH_CAPTURE_SYNC=finish ou Lua sync("finish")
 
 static PFNEGLCREATEIMAGEKHRPROC               pEglCreateImage  = nullptr;
 static PFNEGLDESTROYIMAGEKHRPROC              pEglDestroyImage = nullptr;
 static PFNGLEGLIMAGETARGETTEXTURE2DOESPROC    pImageTarget     = nullptr;
 static gbm_device*                            g_gbm            = nullptr;
+
+static int g_scale  = 1;
+static int g_maxFps = 0;
 
 // La première ligne de mémoire du buffer exporté est-elle le bas de l'image ? (à confirmer par test D4)
 static constexpr bool FB_Y_INVERTED = false;
@@ -231,7 +236,7 @@ static void failScene(SScene& s, uint32_t reason) {
     s.dead = true;
     retireBuffers(s);
     if (s.res)
-        lickintosh_blur_scene_v1_send_failed(s.res, reason);
+        lickintosh_capture_scene_v1_send_failed(s.res, reason);
     BERR("scène (moniteur {}, niveau {}) terminée, raison {}", s.monitor, s.level, reason);
 }
 
@@ -251,12 +256,12 @@ static bool ensureBuffers(SScene& s, int w, int h) {
         return true;
 
     if (!loadEglFunctions() || !ensureGbm()) {
-        failScene(s, LICKINTOSH_BLUR_SCENE_V1_FAILURE_UNSUPPORTED);
+        failScene(s, LICKINTOSH_CAPTURE_SCENE_V1_FAILURE_UNSUPPORTED);
         return false;
     }
 
     if (s.announced) {
-        lickintosh_blur_scene_v1_send_reset(s.res);
+        lickintosh_capture_scene_v1_send_reset(s.res);
         for (auto& b : s.bufs)
             freeBuf(b);
         s.announced = false;
@@ -277,15 +282,15 @@ static bool ensureBuffers(SScene& s, int w, int h) {
     glActiveTexture(prevActive);
 
     if (!ok) {
-        failScene(s, LICKINTOSH_BLUR_SCENE_V1_FAILURE_GPU_ERROR);
+        failScene(s, LICKINTOSH_CAPTURE_SCENE_V1_FAILURE_GPU_ERROR);
         return false;
     }
     for (int i = 0; i < BUF_COUNT; i++) {
         auto&          b        = s.bufs[i];
         const uint64_t MODIFIER = gbm_bo_get_modifier(b.bo);
         // y_inverted : voir FB_Y_INVERTED, déterminé par le test D4
-        lickintosh_blur_scene_v1_send_buffer(s.res, i, b.fd, w, h, gbm_bo_get_stride(b.bo), gbm_bo_get_offset(b.bo, 0), gbm_bo_get_format(b.bo), (uint32_t)(MODIFIER >> 32),
-                                             (uint32_t)(MODIFIER & 0xffffffff), FB_Y_INVERTED ? LICKINTOSH_BLUR_SCENE_V1_FLAGS_Y_INVERTED : 0);
+        lickintosh_capture_scene_v1_send_buffer(s.res, i, b.fd, w, h, gbm_bo_get_stride(b.bo), gbm_bo_get_offset(b.bo, 0), gbm_bo_get_format(b.bo), (uint32_t)(MODIFIER >> 32),
+                                             (uint32_t)(MODIFIER & 0xffffffff), FB_Y_INVERTED ? LICKINTOSH_CAPTURE_SCENE_V1_FLAGS_Y_INVERTED : 0);
     }
     s.w         = w;
     s.h         = h;
@@ -368,7 +373,8 @@ static void captureScene(SScene& s, Render::CRenderContext& ctx) {
     const int W = (int)FB->m_size.x, H = (int)FB->m_size.y;
     if (W <= 0 || H <= 0)
         return;
-    if (!ensureBuffers(s, W, H))
+    const int w = std::max(1, W / g_scale), h = std::max(1, H / g_scale);
+    if (!ensureBuffers(s, w, h))
         return;
 
     int idx = -1;
@@ -392,7 +398,7 @@ static void captureScene(SScene& s, Render::CRenderContext& ctx) {
 
     glBindFramebuffer(GL_READ_FRAMEBUFFER, SRC);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, s.bufs[idx].fbo);
-    glBlitFramebuffer(0, 0, W, H, 0, 0, W, H, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    glBlitFramebuffer(0, 0, W, H, 0, 0, w, h, GL_COLOR_BUFFER_BIT, g_scale > 1 ? GL_LINEAR : GL_NEAREST);
     // Synchronisation : par défaut implicite (flush). Le noyau attache la fence d'écriture au dmabuf,
     // le lecteur (autre processus) attend sa fin sans bloquer le compositeur. `finish` (attente CPU)
     // reste disponible pour les pilotes sans synchronisation implicite.
@@ -410,7 +416,7 @@ static void captureScene(SScene& s, Render::CRenderContext& ctx) {
     s.serial++;
     timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
-    lickintosh_blur_scene_v1_send_frame(s.res, idx, s.serial, (uint32_t)((uint64_t)ts.tv_sec >> 32), (uint32_t)(ts.tv_sec & 0xffffffff), (uint32_t)ts.tv_nsec);
+    lickintosh_capture_scene_v1_send_frame(s.res, idx, s.serial, (uint32_t)((uint64_t)ts.tv_sec >> 32), (uint32_t)(ts.tv_sec & 0xffffffff), (uint32_t)ts.tv_nsec);
 }
 
 // ---------------------------------------------------------------------------------------
@@ -432,7 +438,7 @@ class CCaptureElement : public IPassElement {
     }
     virtual bool                needsLiveBlur(Render::CRenderContext& ctx) override { return false; }
     virtual bool                needsPrecomputeBlur(Render::CRenderContext& ctx) override { return false; }
-    virtual const char*         passName() override { return "CLickintoshBlurCapture"; }
+    virtual const char*         passName() override { return "CLickintoshCapture"; }
     virtual ePassElementType    type() override { return EK_CUSTOM; }
     virtual bool                undiscardable(Render::CRenderContext& ctx) override { return true; }
     virtual bool                disableSimplification(Render::CRenderContext& ctx) override { return true; }
@@ -450,10 +456,50 @@ static bool hasScenes(const std::string& mon, uint32_t level) {
 // (moniteur, niveau) déjà servis pendant l'image en cours
 static std::set<std::pair<std::string, uint32_t>> g_servedThisFrame;
 
+static std::map<std::pair<std::string, uint32_t>, std::chrono::steady_clock::time_point> g_lastCapture;
+static std::set<std::string>                                                             g_wakeMonitors;
+static wl_event_source*                                                                  g_wakeTimer = nullptr;
+
+static void wakeMonitor(const std::string& name) {
+    if (const auto MON = findMonitor(name)) {
+        g_pHyprRenderer->damageMonitor(MON);
+        MON->scheduleFrame(Aquamarine::IOutput::AQ_SCHEDULE_DAMAGE);
+    }
+}
+
+static int onWakeTimer(void*) {
+    const auto MONS = std::move(g_wakeMonitors);
+    g_wakeMonitors.clear();
+    for (const auto& m : MONS)
+        wakeMonitor(m);
+    return 0;
+}
+
+static bool throttled(const std::string& mon, uint32_t level) {
+    if (g_maxFps <= 0)
+        return false;
+    const auto NOW    = std::chrono::steady_clock::now();
+    const auto PERIOD = std::chrono::steady_clock::duration(std::chrono::seconds(1)) / g_maxFps;
+    auto&      last   = g_lastCapture[{mon, level}];
+    if (NOW - last >= PERIOD) {
+        last = NOW;
+        return false;
+    }
+    if (!g_wakeTimer)
+        g_wakeTimer = wl_event_loop_add_timer(g_pCompositor->m_wlEventLoop, onWakeTimer, nullptr);
+    const bool ARMED = !g_wakeMonitors.empty();
+    g_wakeMonitors.insert(mon);
+    if (g_wakeTimer && !ARMED)
+        wl_event_source_timer_update(g_wakeTimer, std::max<int>(1, std::chrono::ceil<std::chrono::milliseconds>(last + PERIOD - NOW).count()));
+    return true;
+}
+
 static void queueCapture(Render::CRenderContext& ctx, const PHLMONITOR& mon, uint32_t level) {
     if (!mon || !hasScenes(mon->m_name, level))
         return;
     if (!g_servedThisFrame.insert({mon->m_name, level}).second)
+        return;
+    if (throttled(mon->m_name, level))
         return;
     Render::IHyprRenderer::addPassElement(ctx, makeUnique<CCaptureElement>(mon->m_name, level));
 }
@@ -471,7 +517,7 @@ static void sceneDestroyReq(wl_client*, wl_resource* res) {
     wl_resource_destroy(res);
 }
 
-static const struct lickintosh_blur_scene_v1_interface SCENE_IMPL = {
+static const struct lickintosh_capture_scene_v1_interface SCENE_IMPL = {
     .destroy = sceneDestroyReq,
     .release = sceneRelease,
 };
@@ -492,10 +538,10 @@ static void managerDestroyReq(wl_client*, wl_resource* res) {
 static void managerGetScene(wl_client* client, wl_resource* mgr, uint32_t id, const char* output, uint32_t level) {
     if (!g_loaded) {
         // plugin déchargé : le client garde un manager valide, mais ne reçoit que `failed`
-        auto* res = wl_resource_create(client, &lickintosh_blur_scene_v1_interface, wl_resource_get_version(mgr), id);
+        auto* res = wl_resource_create(client, &lickintosh_capture_scene_v1_interface, wl_resource_get_version(mgr), id);
         if (res) {
             wl_resource_set_implementation(res, &SCENE_IMPL, nullptr, nullptr);
-            lickintosh_blur_scene_v1_send_failed(res, LICKINTOSH_BLUR_SCENE_V1_FAILURE_PLUGIN_UNLOADED);
+            lickintosh_capture_scene_v1_send_failed(res, LICKINTOSH_CAPTURE_SCENE_V1_FAILURE_PLUGIN_UNLOADED);
         }
         return;
     }
@@ -505,20 +551,20 @@ static void managerGetScene(wl_client* client, wl_resource* mgr, uint32_t id, co
         gid_t gid = 0;
         wl_client_get_credentials(client, &pid, &uid, &gid);
         BERR("client refusé (pid {}) : processus non autorisé", pid);
-        wl_resource_post_error(mgr, LICKINTOSH_BLUR_MANAGER_V1_ERROR_UNAUTHORIZED, "processus non autorisé");
+        wl_resource_post_error(mgr, LICKINTOSH_CAPTURE_MANAGER_V1_ERROR_UNAUTHORIZED, "processus non autorisé");
         return;
     }
-    if (level > LICKINTOSH_BLUR_MANAGER_V1_LEVEL_OVERLAY) {
-        wl_resource_post_error(mgr, LICKINTOSH_BLUR_MANAGER_V1_ERROR_INVALID_LEVEL, "niveau %u inconnu", level);
+    if (level > LICKINTOSH_CAPTURE_MANAGER_V1_LEVEL_OVERLAY) {
+        wl_resource_post_error(mgr, LICKINTOSH_CAPTURE_MANAGER_V1_ERROR_INVALID_LEVEL, "niveau %u inconnu", level);
         return;
     }
     const auto MON = findMonitor(output ? output : "");
     if (!MON) {
-        wl_resource_post_error(mgr, LICKINTOSH_BLUR_MANAGER_V1_ERROR_UNKNOWN_OUTPUT, "moniteur inconnu");
+        wl_resource_post_error(mgr, LICKINTOSH_CAPTURE_MANAGER_V1_ERROR_UNKNOWN_OUTPUT, "moniteur inconnu");
         return;
     }
 
-    auto* res = wl_resource_create(client, &lickintosh_blur_scene_v1_interface, wl_resource_get_version(mgr), id);
+    auto* res = wl_resource_create(client, &lickintosh_capture_scene_v1_interface, wl_resource_get_version(mgr), id);
     if (!res) {
         wl_client_post_no_memory(client);
         return;
@@ -538,13 +584,13 @@ static void managerGetScene(wl_client* client, wl_resource* mgr, uint32_t id, co
     MON->scheduleFrame(Aquamarine::IOutput::AQ_SCHEDULE_DAMAGE);
 }
 
-static const struct lickintosh_blur_manager_v1_interface MANAGER_IMPL = {
+static const struct lickintosh_capture_manager_v1_interface MANAGER_IMPL = {
     .destroy   = managerDestroyReq,
     .get_scene = managerGetScene,
 };
 
 static void bindManager(wl_client* client, void* data, uint32_t version, uint32_t id) {
-    auto* res = wl_resource_create(client, &lickintosh_blur_manager_v1_interface, std::min(version, 1u), id);
+    auto* res = wl_resource_create(client, &lickintosh_capture_manager_v1_interface, std::min(version, 1u), id);
     if (!res) {
         wl_client_post_no_memory(client);
         return;
@@ -570,22 +616,22 @@ static void                onRenderStage(const Event::SRenderStageEvent& e) {
             // moniteurs disparus
             for (auto& s : g_scenes) {
                 if (!s->dead && !findMonitor(s->monitor))
-                    failScene(*s, LICKINTOSH_BLUR_SCENE_V1_FAILURE_OUTPUT_REMOVED);
+                    failScene(*s, LICKINTOSH_CAPTURE_SCENE_V1_FAILURE_OUTPUT_REMOVED);
             }
             break;
         }
         case RENDER_POST_WALLPAPER:
             if (e.context && e.context->get().m_mode == Render::RENDER_MODE_NORMAL)
-                queueCapture(e.context->get(), e.monitor, LICKINTOSH_BLUR_MANAGER_V1_LEVEL_BOTTOM);
+                queueCapture(e.context->get(), e.monitor, LICKINTOSH_CAPTURE_MANAGER_V1_LEVEL_BOTTOM);
             break;
         case RENDER_POST_WINDOWS:
             if (e.context && e.context->get().m_mode == Render::RENDER_MODE_NORMAL)
-                queueCapture(e.context->get(), e.monitor, LICKINTOSH_BLUR_MANAGER_V1_LEVEL_TOP);
+                queueCapture(e.context->get(), e.monitor, LICKINTOSH_CAPTURE_MANAGER_V1_LEVEL_TOP);
             break;
         case RENDER_LAST_MOMENT:
             // repli du niveau overlay quand aucun layer overlay n'a déclenché la capture
             if (e.context && e.context->get().m_mode == Render::RENDER_MODE_NORMAL)
-                queueCapture(e.context->get(), e.monitor, LICKINTOSH_BLUR_MANAGER_V1_LEVEL_OVERLAY);
+                queueCapture(e.context->get(), e.monitor, LICKINTOSH_CAPTURE_MANAGER_V1_LEVEL_OVERLAY);
             break;
         default: break;
     }
@@ -596,12 +642,12 @@ using renderLayerFn = void (*)(void*, Render::CRenderContext&, PHLLS, PHLMONITOR
 static void hkRenderLayer(void* self, Render::CRenderContext& ctx, PHLLS ls, PHLMONITOR mon, const Time::steady_tp& time, bool popups, bool lockscreen, bool workspaceScene) {
     // juste avant le premier layer overlay : la scène derrière overlay est complète
     if (ls && !popups && !lockscreen && !workspaceScene && (uint32_t)ls->m_layer == 3 /* overlay (wlr-layer-shell) */ && ctx.m_mode == Render::RENDER_MODE_NORMAL)
-        queueCapture(ctx, mon, LICKINTOSH_BLUR_MANAGER_V1_LEVEL_OVERLAY);
+        queueCapture(ctx, mon, LICKINTOSH_CAPTURE_MANAGER_V1_LEVEL_OVERLAY);
     (*(renderLayerFn)g_renderLayerHook->m_original)(self, ctx, ls, mon, time, popups, lockscreen, workspaceScene);
 }
 
 // ---------------------------------------------------------------------------------------
-// Lua : hl.plugin.lickintosh_blur.{allow,deny,status}
+// Lua : hl.plugin.lickintosh_capture.{allow,deny,status}
 // ---------------------------------------------------------------------------------------
 static int luaAllow(lua_State* L) {
     g_allowed.insert(normalizeName(luaL_checkstring(L, 1)));
@@ -613,6 +659,20 @@ static int luaDeny(lua_State* L) {
 }
 static int luaSync(lua_State* L) {
     g_syncFinish = lua_isstring(L, 1) && std::string_view(lua_tostring(L, 1)) == "finish";
+    return 0;
+}
+
+static int luaScale(lua_State* L) {
+    g_scale = std::clamp((int)lua_tonumber(L, 1), 1, 8);
+    for (auto& s : g_scenes)
+        wakeMonitor(s->monitor);
+    return 0;
+}
+
+static int luaMaxFps(lua_State* L) {
+    g_maxFps = std::clamp((int)lua_tonumber(L, 1), 0, 240);
+    for (auto& s : g_scenes)
+        wakeMonitor(s->monitor);
     return 0;
 }
 
@@ -634,13 +694,13 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     const std::string HASH        = __hyprland_api_get_hash();
     const std::string CLIENT_HASH = __hyprland_api_get_client_hash();
     if (HASH != CLIENT_HASH) {
-        HyprlandAPI::addNotification(PHANDLE, "[lickintosh_blur] version de Hyprland différente de celle de compilation, plugin refusé", CHyprColor{1.0, 0.2, 0.2, 1.0}, 8000);
-        throw std::runtime_error(std::format("[lickintosh_blur] ABI différente (Hyprland {} / plugin {})", HASH, CLIENT_HASH));
+        HyprlandAPI::addNotification(PHANDLE, "[lickintosh_capture] version de Hyprland différente de celle de compilation, plugin refusé", CHyprColor{1.0, 0.2, 0.2, 1.0}, 8000);
+        throw std::runtime_error(std::format("[lickintosh_capture] ABI différente (Hyprland {} / plugin {})", HASH, CLIENT_HASH));
     }
 
     const std::string PID = std::to_string(getpid());
     if (const char* owner = getenv(INSTANCE_ENV); owner && PID == owner)
-        throw std::runtime_error("[lickintosh_blur] déjà chargé dans ce Hyprland depuis un autre chemin, seconde copie refusée");
+        throw std::runtime_error("[lickintosh_capture] déjà chargé dans ce Hyprland depuis un autre chemin, seconde copie refusée");
 
     // Épingle le code du plugin en mémoire : des ressources Wayland de clients peuvent survivre
     // au déchargement (elles pointent vers nos fonctions de requête). Sans cela, un `destroy`
@@ -650,14 +710,14 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
         dlopen(info.dli_fname, RTLD_NOW | RTLD_NODELETE);
 
     loadDefaultAllowList();
-    if (const char* e = getenv("LICKINTOSH_BLUR_SYNC"); e)
+    if (const char* e = getenv("LICKINTOSH_CAPTURE_SYNC"); e)
         g_syncFinish = std::string_view(e) == "finish";
     g_loaded = true;
     setenv(INSTANCE_ENV, PID.c_str(), 1);
 
-    g_global = wl_global_create(g_pCompositor->m_wlDisplay, &lickintosh_blur_manager_v1_interface, 1, nullptr, bindManager);
+    g_global = wl_global_create(g_pCompositor->m_wlDisplay, &lickintosh_capture_manager_v1_interface, 1, nullptr, bindManager);
     if (!g_global)
-        throw std::runtime_error("[lickintosh_blur] wl_global_create a échoué");
+        throw std::runtime_error("[lickintosh_capture] wl_global_create a échoué");
 
     windowFxInit();
 
@@ -675,18 +735,24 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     if (!g_renderLayerHook)
         BERR("accroche renderLayer introuvable : le niveau overlay sert la scène complète sans popups (repli RENDER_LAST_MOMENT)");
 
-    HyprlandAPI::addLuaFunction(PHANDLE, "lickintosh_blur", "allow", luaAllow);
-    HyprlandAPI::addLuaFunction(PHANDLE, "lickintosh_blur", "deny", luaDeny);
-    HyprlandAPI::addLuaFunction(PHANDLE, "lickintosh_blur", "sync", luaSync);
-    HyprlandAPI::addLuaFunction(PHANDLE, "lickintosh_blur", "status", luaStatus);
+    HyprlandAPI::addLuaFunction(PHANDLE, "lickintosh_capture", "allow", luaAllow);
+    HyprlandAPI::addLuaFunction(PHANDLE, "lickintosh_capture", "deny", luaDeny);
+    HyprlandAPI::addLuaFunction(PHANDLE, "lickintosh_capture", "sync", luaSync);
+    HyprlandAPI::addLuaFunction(PHANDLE, "lickintosh_capture", "scale", luaScale);
+    HyprlandAPI::addLuaFunction(PHANDLE, "lickintosh_capture", "max_fps", luaMaxFps);
+    HyprlandAPI::addLuaFunction(PHANDLE, "lickintosh_capture", "status", luaStatus);
 
     BLOG("chargé (ABI {})", HASH);
-    return {"lickintosh_blur", "Expose la scène rendue derrière chaque niveau de layer aux clients autorisés (dmabuf)", "kelian-4", "0.1.0"};
+    return {"lickintosh_capture", "Expose la scène rendue derrière chaque niveau de layer aux clients autorisés (dmabuf)", "kelian-4", "0.1.0"};
 }
 
 APICALL EXPORT void PLUGIN_EXIT() {
     windowFxExit();
     g_stageListener.reset();
+    if (g_wakeTimer) {
+        wl_event_source_remove(g_wakeTimer);
+        g_wakeTimer = nullptr;
+    }
 
     if (g_renderLayerHook) {
         g_renderLayerHook->unhook();
@@ -695,7 +761,7 @@ APICALL EXPORT void PLUGIN_EXIT() {
 
     // prévenir les clients, puis libérer les ressources GL contexte courant
     for (auto& s : g_scenes)
-        failScene(*s, LICKINTOSH_BLUR_SCENE_V1_FAILURE_PLUGIN_UNLOADED);
+        failScene(*s, LICKINTOSH_CAPTURE_SCENE_V1_FAILURE_PLUGIN_UNLOADED);
 
     if (g_global) {
         wl_global_destroy(g_global);

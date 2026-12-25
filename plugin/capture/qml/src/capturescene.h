@@ -10,11 +10,11 @@
 
 class QOpenGLContext;
 struct wl_display;
-struct lickintosh_blur_scene_v1;
+struct lickintosh_capture_scene_v1;
 
 // Affiche la scène exportée par le plugin Hyprland lickintosh-plugin (dmabuf).
 // Nécessite le backend de rendu Qt OpenGL (QSG_RHI_BACKEND=opengl, défaut sous Linux).
-class BlurScene : public QQuickItem
+class CaptureScene : public QQuickItem
 {
     Q_OBJECT
     QML_ELEMENT
@@ -26,8 +26,8 @@ class BlurScene : public QQuickItem
     Q_PROPERTY(int frames READ frames NOTIFY framesChanged)
 
 public:
-    explicit BlurScene(QQuickItem *parent = nullptr);
-    ~BlurScene() override;
+    explicit CaptureScene(QQuickItem *parent = nullptr);
+    ~CaptureScene() override;
 
     QString output() const { return m_output; }
     QString level() const { return m_level; }
@@ -93,10 +93,10 @@ private:
     QOpenGLContext *m_glCtx = nullptr; // context owning the imports (render thread)
 
     // callbacks Wayland (thread Wayland)
-    static void onReset(void *, lickintosh_blur_scene_v1 *);
-    static void onBuffer(void *, lickintosh_blur_scene_v1 *, uint32_t, int32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
-    static void onFrame(void *, lickintosh_blur_scene_v1 *, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
-    static void onFailed(void *, lickintosh_blur_scene_v1 *, uint32_t);
+    static void onReset(void *, lickintosh_capture_scene_v1 *);
+    static void onBuffer(void *, lickintosh_capture_scene_v1 *, uint32_t, int32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
+    static void onFrame(void *, lickintosh_capture_scene_v1 *, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
+    static void onFailed(void *, lickintosh_capture_scene_v1 *, uint32_t);
     bool m_failed = false;
     QString m_failMsg;
 };

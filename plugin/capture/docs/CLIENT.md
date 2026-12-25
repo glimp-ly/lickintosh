@@ -1,18 +1,18 @@
 # Écrire un client
 
 Un client est n'importe quel processus Wayland autorisé qui utilise le protocole
-`protocol/lickintosh-blur-v1.xml`. Le contrat complet est dans `PROTOCOLE.md` ; ce document donne la
-marche à suivre. Des clients existent : les exemples de `docs/exemples/` (C, QML, Rust), `client/blurdump.c` (C, import EGL) et le module QML
+`protocol/lickintosh-capture-v1.xml`. Le contrat complet est dans `PROTOCOLE.md` ; ce document donne la
+marche à suivre. Des clients existent : les exemples de `docs/exemples/` (C, QML, Rust), `client/capturedump.c` (C, import EGL) et le module QML
 `qml/` (voir `qml/README.md`).
 
 ## Étapes
 
 1. **Générer les liaisons** avec `wayland-scanner` à partir du XML :
    ```fish
-   wayland-scanner client-header protocol/lickintosh-blur-v1.xml lickintosh-blur-v1-client.h
-   wayland-scanner private-code protocol/lickintosh-blur-v1.xml lickintosh-blur-v1-protocol.c
+   wayland-scanner client-header protocol/lickintosh-capture-v1.xml lickintosh-capture-v1-client.h
+   wayland-scanner private-code protocol/lickintosh-capture-v1.xml lickintosh-capture-v1-protocol.c
    ```
-2. **Se connecter** (`wl_display_connect`), lire le registre, lier `lickintosh_blur_manager_v1`.
+2. **Se connecter** (`wl_display_connect`), lire le registre, lier `lickintosh_capture_manager_v1`.
    Si le global est absent, le plugin n'est pas chargé : réessayer plus tard ou se replier sur autre chose.
 3. **Demander une scène** : `get_scene(id, "DP-1", level)`. Le nom du moniteur est celui de Hyprland
    (`hyprctl monitors`). Un processus non autorisé est déconnecté avec l'erreur `unauthorized`.
