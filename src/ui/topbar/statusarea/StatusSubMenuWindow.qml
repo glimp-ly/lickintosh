@@ -13,7 +13,7 @@ Scope {
     property bool needsKeyboard: false
     signal closeRequested()
 
-    Presence { id: presence; wanted: root.opened }
+    Presence { id: presence; exitDuration: 240; wanted: root.opened }
 
     Loader {
         id: loader
@@ -73,10 +73,7 @@ Scope {
                     rimStrength: 1.7
                     light:       "#20ffffff"
                     opacity:         (root.opened && panel.entered) ? 1 : 0
-                    scale:           (root.opened && panel.entered) ? 1 : 0.95
-                    transformOrigin: Item.Top
-                    Behavior on opacity { NumberAnimation { duration: ShellMotion.fade(); easing.type: Easing.BezierSpline; easing.bezierCurve: ShellMotion.effectsCurve } }
-                    Behavior on scale { NumberAnimation { duration: ShellMotion.fade(); easing.type: Easing.BezierSpline; easing.bezierCurve: ShellMotion.effectsCurve } }
+                    Behavior on opacity { NumberAnimation { duration: root.opened ? 0 : ShellMotion.fade() ? 236 : 0 } }
 
                     Binding {
                         target:   loader.item

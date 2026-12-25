@@ -17,7 +17,7 @@ Item {
     signal powerRequested(string action)
 
     readonly property int menuWidth: 260
-    readonly property int rowHeight: 30
+    readonly property int rowHeight: 24
     readonly property color hoverColor: Qt.rgba(1, 1, 1, 0.9)
     readonly property color sepColor:   Qt.rgba(1, 1, 1, 0.10)
     readonly property color textColor:  "#FFFFFF"
@@ -92,13 +92,23 @@ Item {
         width: root.menuWidth
 
         property bool _hovered: false
+        property bool off: false
+
+        SequentialAnimation {
+            id: _blink
+            PropertyAction { target: _mr; property: "off"; value: true }
+            PauseAnimation { duration: 67 }
+            PropertyAction { target: _mr; property: "off"; value: false }
+            PauseAnimation { duration: 34 }
+            ScriptAction { script: _mr.activated() }
+        }
 
         Rectangle {
             anchors.fill: parent
             anchors.leftMargin: 5
             anchors.rightMargin: 5
             radius: 5
-            color: _mr._hovered && !_mr.dimmed ? root.hoverColor : "transparent"
+            color: _mr._hovered && !_mr.dimmed && !_mr.off ? root.hoverColor : "transparent"
         }
 
         VectorImage {
@@ -161,7 +171,11 @@ Item {
             cursorShape: _mr.dimmed ? Qt.ArrowCursor : Qt.PointingHandCursor
             onEntered: _mr._hovered = true
             onExited:  _mr._hovered = false
-            onClicked: if (!_mr.dimmed) _mr.activated()
+            onClicked: {
+                if (_mr.dimmed) return
+                if (_mr.hasSub) _mr.activated()
+                else if (!_blink.running) _blink.start()
+            }
         }
     }
 
@@ -322,9 +336,7 @@ Item {
         opacity: root.recentShown ? 1 : 0
         z: 5
 
-        Behavior on opacity {
-            NumberAnimation { duration: ShellMotion.fade(); easing.type: Easing.BezierSpline; easing.bezierCurve: ShellMotion.effectsCurve }
-        }
+        Behavior on opacity { NumberAnimation { duration: root.opened ? 0 : ShellMotion.fade() ? 236 : 0 } }
 
         HoverHandler { id: subHover }
 
@@ -421,13 +433,6 @@ Item {
     }
 
     opacity: opened ? 1 : 0
-    scale:   opened ? 1 : 0.95
-    transformOrigin: Item.TopLeft
 
-    Behavior on opacity {
-        NumberAnimation { duration: ShellMotion.fade(); easing.type: Easing.BezierSpline; easing.bezierCurve: ShellMotion.effectsCurve }
-    }
-    Behavior on scale {
-        NumberAnimation { duration: ShellMotion.fade(); easing.type: Easing.BezierSpline; easing.bezierCurve: ShellMotion.effectsCurve }
-    }
+    Behavior on opacity { NumberAnimation { duration: root.opened ? 0 : ShellMotion.fade() ? 236 : 0 } }
 }

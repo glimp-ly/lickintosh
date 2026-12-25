@@ -16,9 +16,9 @@ FloatingWindow {
 
     visible: true
     title: I18n.tr("Réglages")
-    implicitWidth: 900
-    implicitHeight: 620
-    minimumSize: Qt.size(860, 560)
+    implicitWidth: 723
+    implicitHeight: 582
+    minimumSize: Qt.size(723, 560)
     color: "transparent"
 
     Connections {
@@ -137,11 +137,11 @@ FloatingWindow {
             spacing: 0
 
             Item {
-                Layout.preferredWidth: 240 + 12
+                Layout.preferredWidth: 215 + 8
                 Layout.fillHeight: true
-                Layout.topMargin: 12
-                Layout.bottomMargin: 12
-                Layout.leftMargin: 12
+                Layout.topMargin: 8
+                Layout.bottomMargin: 8
+                Layout.leftMargin: 8
 
                 Rectangle {
                     id: _sidebarShadow
@@ -153,7 +153,7 @@ FloatingWindow {
 
                 Rectangle {
                     id: _sidebarRoot
-                    width: 240
+                    width: 215
                     anchors.left: parent.left
                     anchors.top: parent.top
                     anchors.bottom: parent.bottom
@@ -319,9 +319,9 @@ FloatingWindow {
                         ScrollBar.vertical.policy: ScrollBar.AlwaysOff
 
                         ColumnLayout {
-                            width: _sidebarScroll.width - 24
-                            x: 12
-                            spacing: 4
+                            width: _sidebarScroll.width - 20
+                            x: 10
+                            spacing: 2
 
                             Repeater {
                                 model: root.sections
@@ -331,8 +331,8 @@ FloatingWindow {
                                     required property var modelData
                                     required property int index
                                     Layout.fillWidth: true
-                                    Layout.topMargin: _group.index > 0 ? 16 : 0
-                                    spacing: 2
+                                    Layout.topMargin: _group.index > 0 ? 8 : 0
+                                    spacing: 0
 
                                     readonly property bool _hasVisibleItems: {
                                         var q = _sidebarRoot.searchQuery.toLowerCase()
@@ -377,7 +377,7 @@ FloatingWindow {
                                             }
 
                                             Layout.fillWidth: true
-                                            height: _matchesSearch ? 36 : 0
+                                            height: _matchesSearch ? 32 : 0
                                             visible: _matchesSearch
                                             radius: 8
                                             color: _row._selected ? Theme.accent : (_mouse.containsMouse ? Theme.fillHover : "transparent")
@@ -391,20 +391,20 @@ FloatingWindow {
                                                 visible: _row.height > 0
 
                                                 Item {
-                                                    Layout.preferredWidth: 24
-                                                    Layout.preferredHeight: 24
+                                                    Layout.preferredWidth: 20
+                                                    Layout.preferredHeight: 20
 
                                                     CFVI {
                                                         anchors.centerIn: parent
                                                         icon: _row.modelData.icon
-                                                        size: 22
+                                                        size: 20
                                                         colorized: false
                                                     }
                                                 }
 
                                                 CFText {
                                                     text: I18n.tr(_row.modelData.name)
-                                                    font.pixelSize: 14
+                                                    font.pixelSize: 13
                                                     color: _row._selected ? Theme.onAccent : Theme.textPrimary
                                                     Layout.fillWidth: true
                                                     elide: Text.ElideRight
@@ -434,8 +434,8 @@ FloatingWindow {
 
                 Item {
                     anchors.fill: parent
-                    anchors.margins: 20
-                    anchors.topMargin: 20
+                    anchors.margins: 16
+                    anchors.topMargin: 12
 
                     RowLayout {
                         id: _pageHeader
@@ -516,7 +516,7 @@ FloatingWindow {
 
                         CFText {
                             text: root.currentItem ? root.currentItem.name : ""
-                            font.pixelSize: 22
+                            font.pixelSize: 15
                             font.weight: Font.Bold
                             color: Theme.textPrimary
                             Layout.fillWidth: true

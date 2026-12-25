@@ -68,7 +68,7 @@ Scope {
         root.subY = y
     }
 
-    Presence { id: presence; wanted: root.opened }
+    Presence { id: presence; exitDuration: 240; wanted: root.opened }
 
     Connections {
         target: presence
@@ -111,22 +111,19 @@ Scope {
                     x: root.xPos
                     y: root.yPos
                     width: 300
-                    height: itemsColumn.implicitHeight + 12
+                    height: itemsColumn.implicitHeight + 10
                     z: 1
-                    radius: 8
+                    radius: 12
                     color: Qt.rgba(0.10, 0.10, 0.11, 0.80)
                     rimStrength: 0.7
                     light: "#14ffffff"
                     opacity:         (root.opened && panel.entered) ? 1 : 0
-                    scale:           (root.opened && panel.entered) ? 1 : 0.95
-                    transformOrigin: Item.Top
-                    Behavior on opacity { NumberAnimation { duration: ShellMotion.fade(); easing.type: Easing.BezierSpline; easing.bezierCurve: ShellMotion.effectsCurve } }
-                    Behavior on scale { NumberAnimation { duration: ShellMotion.fade(); easing.type: Easing.BezierSpline; easing.bezierCurve: ShellMotion.effectsCurve } }
+                    Behavior on opacity { NumberAnimation { duration: root.opened ? 0 : ShellMotion.fade() ? 236 : 0 } }
 
                     ColumnLayout {
                         id: itemsColumn
                         x: 0
-                        y: 6
+                        y: 5
                         width: menuContainer.width
                         spacing: 0
 
@@ -138,7 +135,18 @@ Scope {
                                 required property var modelData
                                 required property int index
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: modelData.separator ? 9 : 28
+                                Layout.preferredHeight: modelData.separator ? 11 : 24
+
+                                property bool off: false
+
+                                SequentialAnimation {
+                                    id: _blink
+                                    PropertyAction { target: menuRow; property: "off"; value: true }
+                                    PauseAnimation { duration: 67 }
+                                    PropertyAction { target: menuRow; property: "off"; value: false }
+                                    PauseAnimation { duration: 34 }
+                                    ScriptAction { script: root.trigger(menuRow.modelData) }
+                                }
 
                                 property bool isDisabled: menuRow.modelData.disabled === true
                                 property bool hasSubmenu: !!(menuRow.modelData.submenu && menuRow.modelData.submenu.length > 0)
@@ -161,7 +169,7 @@ Scope {
                                     anchors.leftMargin: 6
                                     anchors.rightMargin: 6
                                     radius: 5
-                                    color: (rowMouse.containsMouse && !menuRow.isDisabled) ? Theme.accent : "transparent"
+                                    color: (rowMouse.containsMouse && !menuRow.isDisabled && !menuRow.off) ? Theme.accent : "transparent"
                                 }
 
                                 RowLayout {
@@ -223,8 +231,8 @@ Scope {
                                         if (menuRow.hasSubmenu) {
                                             var p = menuRow.mapToItem(null, menuRow.width, 0)
                                             root.openSub(menuRow.index, p.x, p.y)
-                                        } else {
-                                            root.trigger(menuRow.modelData)
+                                        } else if (!_blink.running) {
+                                            _blink.start()
                                         }
                                     }
                                 }

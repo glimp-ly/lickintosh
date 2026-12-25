@@ -91,4 +91,4 @@ button("rgb(ff5f57)", "✕", "hyprctl dispatch 'hl.dsp.window.close()'")
 button("rgb(febc2e)", "−", [[hyprctl dispatch 'hl.dsp.event("lickintosh-minimize")']])
 button("rgb(28c840)", "+", [[hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" })']])
 
-hl.window_rule({ name = "lickintosh-sans-barre", match = { class = "^(org\\.quickshell)$" }, ["hyprbars:no_bar"] = "1" })
+hl.window_rule({ name = "lickintosh-sans-barre", match = { class = "^(org\\.quickshell|lickintosh-finder.*)$" }, ["hyprbars:no_bar"] = "1" })
