@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Services.SystemTray
 import qs.components
+import qs.services
 
 RowLayout {
     id: root
@@ -14,7 +15,14 @@ RowLayout {
     property real maxWidth: 200
 
     readonly property int iconSlotWidth: 30
-    readonly property var allItems: SystemTray.items.values
+    readonly property var allItems: {
+        var out = []
+        var src = SystemTray.items.values
+        for (var i = 0; i < src.length; i++) {
+            if (!StatusLayout.trayIsHidden(src[i].id)) out.push(src[i])
+        }
+        return out
+    }
     readonly property bool hasOverflow: root.allItems.length > root.maxVisibleItems
     readonly property var visibleItems: root.hasOverflow ? [] : root.allItems
     readonly property int maxOverflowCount: Math.max(1, Math.floor(root.maxWidth / root.iconSlotWidth))

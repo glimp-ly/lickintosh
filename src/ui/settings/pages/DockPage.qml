@@ -12,9 +12,64 @@ ContentPage {
         title: I18n.tr("Dock")
 
         ConfigSwitch {
+            text: I18n.tr("Afficher le Dock")
+            description: I18n.tr("Désactivé : le Dock n'est pas lancé du tout.")
+            checked: ShellConfig.options.dockAppearance.enabled
+            onToggled: function(v) { ShellConfig.options.dockAppearance.enabled = v }
+        }
+
+        ConfigSwitch {
             text: I18n.tr("Masquer et afficher automatiquement le Dock")
             checked: ShellConfig.options.dockAppearance.hoverToReveal
             onToggled: function(v) { ShellConfig.options.dockAppearance.hoverToReveal = v }
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 6
+
+            CFText {
+                text: I18n.tr("Position à l'écran")
+                font.pixelSize: 13
+                color: Theme.textPrimary
+            }
+
+            Flow {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Repeater {
+                    model: [
+                        { id: "bottom", name: I18n.tr("Bas") },
+                        { id: "top",    name: I18n.tr("Haut") },
+                        { id: "left",   name: I18n.tr("Gauche") },
+                        { id: "right",  name: I18n.tr("Droite") }
+                    ]
+
+                    Rectangle {
+                        required property var modelData
+                        readonly property bool active: (ShellConfig.options.dockAppearance.position || "bottom") === modelData.id
+                        width: _posTxt.implicitWidth + 24
+                        height: 28
+                        radius: 14
+                        color: active ? "#0a84ff" : Theme.fillRow
+
+                        CFText {
+                            id: _posTxt
+                            anchors.centerIn: parent
+                            text: parent.modelData.name
+                            font.pixelSize: 13
+                            color: parent.active ? "#ffffff" : Theme.textPrimary
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: ShellConfig.options.dockAppearance.position = parent.modelData.id
+                        }
+                    }
+                }
+            }
         }
 
         ConfigSlider {

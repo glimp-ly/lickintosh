@@ -51,7 +51,7 @@ Singleton {
         { id: "stopwatchWidget", title: I18n.tr("Stopwatch"),     icon: "notch/watch.svg",                 category: "utilities",    w: 1, h: 1, subtitle: "" },
         { id: "keepAwakeWidget", title: I18n.tr("Keep Awake"),    icon: "notch/coffee.svg",                category: "utilities",    w: 1, h: 1, subtitle: "" },
         { id: "nightShiftWidget", title: I18n.tr("Night Shift"), icon: "notch/sunset.svg",                category: "display",      w: 1, h: 1, subtitle: "" }
-    ]
+    ].concat(QuickControls.entries)
 
     readonly property var built: root.build(root.savedPositions(), "")
     readonly property var packedLayout: root.built.layout
@@ -152,6 +152,14 @@ Singleton {
             if (root.leaving[i].uid === uid) return true
         }
         return false
+    }
+
+    function instancesOfTypes(types) {
+        var out = root.items.filter(function(it) { return types.indexOf(it.type) !== -1 }).map(function(it) { return { uid: it.uid, type: it.type } })
+        for (var i = 0; i < root.leaving.length; i++) {
+            if (types.indexOf(root.leaving[i].type) !== -1) out.push({ uid: root.leaving[i].uid, type: root.leaving[i].type })
+        }
+        return out
     }
 
     function instancesOfType(type) {

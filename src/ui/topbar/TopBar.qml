@@ -5,6 +5,7 @@ import QtQuick.Effects
 import Quickshell.Services.Notifications
 import Quickshell
 import qs.services
+import qs.components.glass
 import qs.ui.topbar.menubar
 import qs.ui.topbar.notch
 import qs.ui.topbar.statusarea
@@ -22,6 +23,8 @@ Rectangle {
     signal toggleBluetooth(int xPos)
     signal toggleBattery(int xPos)
     signal toggleVolume(int xPos)
+    signal toggleDisplay(int xPos)
+    signal toggleMirror(int xPos)
 
     property var hostWindow: null
     property var notifServer: null
@@ -35,18 +38,28 @@ Rectangle {
     readonly property int   themeHeight:     32
     readonly property int   themeMargin:     20
 
-    implicitHeight: themeHeight
     color:          themeBackground
 
-    anchors.top:   parent.top
-    anchors.left:  parent.left
-    anchors.right: parent.right
+    readonly property bool floating: StatusLayout.effectiveFloating
+    readonly property bool vertical: StatusLayout.isVerticalBar
+    readonly property real bgOpacity: ShellConfig.options.topbar.backgroundOpacity
+    implicitWidth:  root.vertical ? StatusLayout.barThickness : (parent ? parent.width : 0)
+    implicitHeight: root.vertical ? (parent ? parent.height : 0) : themeHeight
+    radius: root.floating ? 14 : 0
+    anchors.top:    StatusLayout.isBottomBar ? undefined : parent.top
+    anchors.bottom: StatusLayout.isTopBar ? undefined : parent.bottom
+    anchors.left:   StatusLayout.isRightBar ? undefined : parent.left
+    anchors.right:  StatusLayout.isLeftBar ? undefined : parent.right
+    anchors.topMargin:    root.floating && !StatusLayout.isBottomBar ? (root.vertical ? 10 : 6) : 0
+    anchors.bottomMargin: root.floating && !StatusLayout.isTopBar ? (root.vertical ? 10 : 6) : 0
+    anchors.leftMargin:   root.floating && !StatusLayout.isRightBar ? (root.vertical ? 6 : 10) : 0
+    anchors.rightMargin:  root.floating && !StatusLayout.isLeftBar ? (root.vertical ? 6 : 10) : 0
 
 
     readonly property real notchZoneLeft:  root.themeMargin + menuBarItem.width
     readonly property real notchZoneRight: root.width - root.themeMargin - statusAreaItem.width
 
-    readonly property bool notchEnabled: ShellConfig.options.topbar.notchVisible
+    readonly property bool notchEnabled: ShellConfig.options.topbar.notchVisible && !root.vertical
 
     onNotchEnabledChanged: {
         if (!notchEnabled && NotchState.expanded) NotchState.toggleExpanded()
@@ -66,7 +79,22 @@ Rectangle {
         }
     }
 
+    Rectangle {
+        anchors.fill: parent
+        visible: ShellConfig.options.topbar.background === "solid"
+        radius: root.radius
+        color: Theme.isLight ? Qt.rgba(0.95, 0.95, 0.97, root.bgOpacity) : Qt.rgba(0.11, 0.11, 0.12, root.bgOpacity)
+    }
+
+    Loader {
+        anchors.fill: parent
+        active: ShellConfig.options.topbar.background === "glass"
+        opacity: root.bgOpacity
+        sourceComponent: BoxGlass { radius: root.radius }
+    }
+
     RowLayout {
+        visible: !root.vertical
         anchors.fill:        parent
         anchors.leftMargin:  root.themeMargin
         anchors.rightMargin: root.themeMargin
@@ -115,7 +143,66 @@ Rectangle {
                 onToggleBluetooth: (x) => root.toggleBluetooth(x)
                 onToggleBattery:    (x) => root.toggleBattery(x)
                 onToggleVolume:    (x) => root.toggleVolume(x)
+                onToggleDisplay:   (x) => root.toggleDisplay(x)
+                onToggleMirror:    (x) => root.toggleMirror(x)
             }
+        }
+    }
+
+    ColumnLayout {
+        visible: root.vertical
+        anchors.fill: parent
+        anchors.topMargin: 12
+        anchors.bottomMargin: 12
+        spacing: 12
+
+        Item {
+            Layout.alignment: Qt.AlignHCenter
+            width: 22
+            height: 22
+
+            Image {
+                anchors.centerIn: parent
+                width: 17
+                height: 17
+                source: Qt.resolvedUrl(Quickshell.shellDir + "/assets/pngs/linux-logo.png")
+                sourceSize: Qt.size(64, 64)
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                mipmap: true
+                opacity: root.appleMenuOpened ? 0.7 : 1.0
+                layer.enabled: true
+                layer.effect: MultiEffect {
+                    brightness: 1.0
+                }
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.toggleAppleMenu()
+            }
+        }
+
+        Item { Layout.fillHeight: true }
+
+        StatusArea {
+            visible: root.vertical
+            vertical: true
+            Layout.alignment: Qt.AlignHCenter
+            hostWindow:        root.hostWindow
+            notifUnreadCount:  root.notifUnreadCount
+            barWidth:          root.height
+            onToggleCC:        root.toggleCC()
+            onToggleSpotlight: root.toggleSpotlight()
+            onToggleAI:        root.toggleAI()
+            onToggleNotifCenter: root.toggleNotifCenter()
+            onToggleWifi:      (x) => root.toggleWifi(x)
+            onToggleBluetooth: (x) => root.toggleBluetooth(x)
+            onToggleBattery:   (x) => root.toggleBattery(x)
+            onToggleVolume:    (x) => root.toggleVolume(x)
+            onToggleDisplay:   (x) => root.toggleDisplay(x)
+            onToggleMirror:    (x) => root.toggleMirror(x)
         }
     }
 
@@ -160,7 +247,9 @@ Rectangle {
                                              ? Math.max(_leftClamp, Math.min(root.width / 2, _rightClamp))
                                              : (root.notchZoneLeft + root.notchZoneRight) / 2
         x: notchCenterX - width / 2
-        y: (root.themeHeight - 30) / 2 + (root.notchExpanded ? 0 : 2)
+        y: StatusLayout.isBottomBar
+           ? (root.height - height - (root.themeHeight - 30) / 2 - (root.notchExpanded ? 0 : 2))
+           : ((root.themeHeight - 30) / 2 + (root.notchExpanded ? 0 : 2))
         width:  root.notchTargetWidth
         height: root.notchTargetHeight
         radius: root.notchTargetRadius

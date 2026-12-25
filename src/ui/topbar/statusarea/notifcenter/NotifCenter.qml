@@ -22,7 +22,10 @@ Scope {
 
     readonly property int panelWidth:   320
     readonly property int panelMarginR: 10
-    readonly property int topOffset:    48
+    readonly property int topOffset:    StatusLayout.isTopBar ? (48 + StatusLayout.topBarOffset) : 14
+    readonly property int bottomOffset: StatusLayout.isBottomBar ? (StatusLayout.edgeInset + 14) : 14
+    readonly property int sideMarginR:  StatusLayout.isRightBar ? (StatusLayout.edgeInset + 10) : root.panelMarginR
+    readonly property int sideMarginL:  StatusLayout.isLeftBar ? (StatusLayout.edgeInset + 10) : 0
 
     Presence {
         id: presence
@@ -67,11 +70,14 @@ Scope {
                 Item {
                     id: panel
                     width:  root.panelWidth
-                    anchors.top:         parent.top
-                    anchors.right:       parent.right
-                    anchors.bottom:      parent.bottom
-                    anchors.topMargin:   root.topOffset
-                    anchors.rightMargin: root.panelMarginR
+                    anchors.top:          parent.top
+                    anchors.left:         StatusLayout.isLeftBar ? parent.left : undefined
+                    anchors.right:        StatusLayout.isLeftBar ? undefined : parent.right
+                    anchors.bottom:       parent.bottom
+                    anchors.topMargin:    root.topOffset
+                    anchors.bottomMargin: root.bottomOffset
+                    anchors.leftMargin:   root.sideMarginL
+                    anchors.rightMargin:  root.sideMarginR
 
                     property bool vis: false
                     Component.onCompleted: panel.vis = root.opened
@@ -81,7 +87,7 @@ Scope {
                     }
 
                     transform: Translate {
-                        x: panel.vis ? 0 : root.panelWidth + root.panelMarginR
+                        x: panel.vis ? 0 : (StatusLayout.isLeftBar ? -(root.panelWidth + root.sideMarginL) : (root.panelWidth + root.sideMarginR))
                         Behavior on x {
                             NumberAnimation {
                                 duration: ShellMotion.enter()

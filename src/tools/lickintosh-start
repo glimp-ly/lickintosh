@@ -1,7 +1,12 @@
 #!/bin/sh
 CONF="${XDG_CONFIG_HOME:-$HOME/.config}"
+NAME="${LICKINTOSH_NAME:-lickintosh}"
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/lickintosh"
-LOG="$STATE/shell.log"
+if [ "$NAME" = "lickintosh" ]; then
+    LOG="$STATE/shell.log"
+else
+    LOG="$STATE/shell-dev.log"
+fi
 AUTO="$STATE/auto-env"
 PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
 export PATH
@@ -36,7 +41,7 @@ while [ "$i" -lt 100 ]; do
     sleep 0.2
 done
 
-if pgrep -u "$(id -u)" -f '(^|/)[^ ]*(qs|quickshell)[^ ]* (-c|--config) (quickshell|lickintosh)( |$)' >/dev/null 2>&1; then
+if pgrep -u "$(id -u)" -fx '(.*/)?(qs|quickshell)( (-c|--config) (quickshell|lickintosh|lickintosh-dev))?' >/dev/null 2>&1; then
     exit 0
 fi
 
@@ -76,7 +81,7 @@ if [ -z "${QS_ICON_THEME:-}" ]; then
 fi
 # Module QML optionnel Lickintosh.Blur (scène du compositeur via le plugin Hyprland, voir plugin/qml)
 blur_dir="$HOME/.local/lib/lickintosh/qml"
-if [ -d "$blur_dir/Lickintosh/Blur" ]; then
+if [ -d "$blur_dir/Lickintosh" ]; then
     export QML_IMPORT_PATH="$blur_dir${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"
 fi
 export QT_LOGGING_RULES="${QT_LOGGING_RULES:-qt.multimedia.ffmpeg*=false}"
@@ -140,7 +145,7 @@ while :; do
     rung "$fast"
     log "starting qs (attempt $((fast + 1)))${applied:+, fallback settings:$applied}$([ "$soft" = 1 ] && printf ' QT_QUICK_BACKEND=software')"
     start=$(date +%s)
-    qs -c lickintosh >>"$LOG" 2>&1 9>&- &
+    qs -c "$NAME" >>"$LOG" 2>&1 9>&- &
     pid=$!
     if [ -n "$applied" ] && [ "$soft" = 0 ] && [ ! -s "$AUTO" ]; then
         keep="$applied"

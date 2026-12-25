@@ -62,6 +62,7 @@ FloatingWindow {
                 { name: I18n.tr("Mises à jour"),  icon: "settings/update.svg",    component: "UpdatesPage",      implemented: true },
                 { name: I18n.tr("Diagnostic"),    icon: "settings/accessibility.svg", component: "DoctorPage",   implemented: true },
                 { name: I18n.tr("Outils"),        icon: "settings/general.svg",   component: "ToolsPage",        implemented: true },
+                { name: I18n.tr("Développeur"),   icon: "settings/accessibility.svg", component: "DeveloperPage", implemented: true },
                 { name: I18n.tr("Désinstaller"),  icon: "settings/dock.svg",      component: "UninstallPage",    implemented: true }
             ]
         },
@@ -525,6 +526,7 @@ FloatingWindow {
                                 case "UpdatesPage":      return _updatesComp
                                 case "DoctorPage":       return _doctorComp
                                 case "ToolsPage":        return _toolsComp
+                                case "DeveloperPage":    return _devComp
                                 case "UninstallPage":    return _uninstallComp
                                 case "AboutPage":        return _aboutComp
                                 default:                 return _placeholderComp
@@ -542,6 +544,7 @@ FloatingWindow {
     Component { id: _updatesComp;   UpdatesPage {} }
     Component { id: _doctorComp;    DoctorPage {} }
     Component { id: _toolsComp;     ToolsPage {} }
+    Component { id: _devComp;       DeveloperPage {} }
     Component { id: _uninstallComp; UninstallPage {} }
     Component { id: _aboutComp;     AboutPage {} }
 }

@@ -14,8 +14,8 @@ Scope {
     property var notifServer: null
 
     readonly property int popupWidth:  340
-    readonly property int topOffset:   52
-    readonly property int rightMargin: 10
+    readonly property int topOffset:   StatusLayout.isTopBar ? (52 + StatusLayout.topBarOffset) : 16
+    readonly property int rightMargin: StatusLayout.isRightBar ? (StatusLayout.edgeInset + 10) : 10
     readonly property int gap:         8
     readonly property int animDur:     ShellMotion.fade(0.93)
 

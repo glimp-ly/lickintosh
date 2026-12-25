@@ -40,6 +40,40 @@ Singleton {
         : (root.channels.indexOf(root.currentBranch) >= 0 ? root.currentBranch : "main"))
     readonly property var channels: ["main", "dev", "liquidglass-recherche"]
 
+    property string devMode: "branch"
+    property string devValue: ""
+    property string devCommit: ""
+    property int devDirty: 0
+    readonly property bool devValid: devMode === "local"
+        || (devMode === "pr" && /^[0-9]{1,6}$/.test(devValue))
+        || (devMode === "branch" && /^[A-Za-z0-9][A-Za-z0-9._\/-]{0,100}$/.test(devValue) && devValue.indexOf("..") < 0)
+
+    function readDevInfo() {
+        if (devInfoProc.running) return
+        devInfoProc.buf = ""
+        devInfoProc.command = ["sh", "-c", "c=$(git -C \"$1\" rev-parse --short HEAD) || exit 1; echo \"$c\"; git -C \"$1\" status --porcelain | wc -l", "sh", repoDir]
+        devInfoProc.running = true
+    }
+
+    function devRun(kind, args) {
+        var script = "t=" + q(shellInstallDir + "/tools/lickintosh-dev") + "; [ -f \"$t\" ] || t=" + q(repoDir + "/src/tools/lickintosh-dev") + "; [ -f \"$t\" ] || { echo 'lickintosh-dev introuvable : mets a jour avec setup.fish'; exit 1; }; export LICKINTOSH_REPO=" + q(repoDir) + "; exec sh \"$t\" \"$@\""
+        runMain(kind, ["sh", "-c", script, "sh"].concat(args))
+    }
+
+    function devInstall() {
+        if (busy || !devValid) return
+        var args = ["install", devMode]
+        if (devMode !== "local") args.push(devValue)
+        devRun("dev", args)
+    }
+    function devCtl(kind, action) { devRun(kind, [action]) }
+    function devStart() { devCtl("devstart", "start") }
+    function devStable() { devCtl("devstable", "stable") }
+    function devPlugin() { devCtl("devplugin", "plugin") }
+
+    function openShellLog() { openPath(stateDir + "/shell.log") }
+    function openDevLog() { openPath(stateDir + "/shell-dev.log") }
+
     function setChannel(b) {
         root.chosenChannel = b
         ShellConfig.options.updates.channel = b
@@ -215,7 +249,7 @@ Singleton {
         branchProc.command = ["git", "-C", repoDir, "rev-parse", "--abbrev-ref", "HEAD"]
         branchProc.running = true
     }
-    onRepoDirChanged: readBranch()
+    onRepoDirChanged: { readBranch(); readDevInfo() }
 
     function requestRun(kind) { if (!busy) pendingRun = kind }
     function cancelRun() { pendingRun = "" }
@@ -288,6 +322,12 @@ Singleton {
                 if (k === "update") root.readBranch()
                 if (k === "update" && code === 0 && root.optLaunch) root.restartShell()
             }
+            if (k.indexOf("dev") === 0) {
+                root.onLine(code === 0 ? I18n.tr("✓ Terminé") : I18n.tr("! Terminé avec le code %1").replace("%1", code))
+                root.notice = code === 0 ? I18n.tr("Terminé.") : I18n.tr("Une erreur est survenue : voir la sortie ci-dessous.")
+                if (k === "dev" && code === 0) Qt.callLater(root.devStart)
+                root.readDevInfo()
+            }
         }
     }
 
@@ -310,6 +350,17 @@ Singleton {
                 var tail = lines.filter(function(l) { return l.trim() !== "" })
                 root.planError = tail.length > 0 ? tail[tail.length - 1] : "code " + code
             }
+        }
+    }
+
+    Process {
+        id: devInfoProc
+        property string buf: ""
+        stdout: SplitParser { onRead: d => devInfoProc.buf += d.trim() + "\n" }
+        onExited: (code, status) => {
+            var l = devInfoProc.buf.trim().split("\n")
+            root.devCommit = code === 0 && l.length > 0 ? l[0] : ""
+            root.devDirty = code === 0 && l.length > 1 ? parseInt(l[1]) || 0 : 0
         }
     }
 

@@ -194,7 +194,7 @@ Scope {
                 }
 
                 implicitWidth:  324
-                implicitHeight: 108
+                implicitHeight: 108 + StatusLayout.topBarOffset
 
                 GlassBackdrop { id: glassBackdrop; element: "osd" }
 
@@ -204,7 +204,7 @@ Scope {
                     height: 54
                     anchors.top:         parent.top
                     anchors.right:       parent.right
-                    anchors.topMargin:   40
+                    anchors.topMargin:   40 + StatusLayout.topBarOffset
                     anchors.rightMargin: 12
 
                     opacity: root._visible ? 1.0 : 0.0

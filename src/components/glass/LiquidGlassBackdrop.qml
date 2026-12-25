@@ -193,17 +193,25 @@ Item {
         sourceItem: scene
         hideSource: true
         textureSize: Qt.size(Math.max(1, Math.round(root.screenSize.width * root.aa)), Math.max(1, Math.round(root.screenSize.height * root.aa)))
+        // mipmaps so the downscale below averages pixels instead of skipping them
+        mipmap: true
     }
+
+    // The 13-tap blur spaces its taps by u_radius: above 1 the gaps copy sharp details (text, window
+    // edges) into streaks. Keep the taps dense and get the strength from downscaling instead.
+    readonly property real blurScale: root.blurDownscale / Math.max(1, root.blurRadius)
+    readonly property size blurSize: Qt.size(Math.max(1, Math.round(root.screenSize.width * root.aa * root.blurScale)),
+                                             Math.max(1, Math.round(root.screenSize.height * root.aa * root.blurScale)))
 
     ShaderEffect {
         id: blurH
         visible: false
-        width: Math.max(1, Math.round(root.screenSize.width * root.aa * root.blurDownscale))
-        height: Math.max(1, Math.round(root.screenSize.height * root.aa * root.blurDownscale))
+        width: root.blurSize.width
+        height: root.blurSize.height
         property variant u_in: fb
         property vector2d u_direction: Qt.vector2d(1.0, 0.0)
-        property vector2d u_resolution: Qt.vector2d(fb.textureSize.width, fb.textureSize.height)
-        property real u_radius: root.blurRadius
+        property vector2d u_resolution: Qt.vector2d(root.blurSize.width, root.blurSize.height)
+        property real u_radius: Math.min(1, root.blurRadius)
         vertexShader: Qt.resolvedUrl(root.shaderDir + "LiquidGlassBlur.vert.qsb")
         fragmentShader: Qt.resolvedUrl(root.shaderDir + "LiquidGlassBlur.frag.qsb")
     }
@@ -223,8 +231,8 @@ Item {
         height: blurH.height
         property variant u_in: blurIntermediate
         property vector2d u_direction: Qt.vector2d(0.0, 1.0)
-        property vector2d u_resolution: Qt.vector2d(blurIntermediate.textureSize.width, blurIntermediate.textureSize.height)
-        property real u_radius: root.blurRadius
+        property vector2d u_resolution: Qt.vector2d(root.blurSize.width, root.blurSize.height)
+        property real u_radius: Math.min(1, root.blurRadius)
         vertexShader: Qt.resolvedUrl(root.shaderDir + "LiquidGlassBlur.vert.qsb")
         fragmentShader: Qt.resolvedUrl(root.shaderDir + "LiquidGlassBlur.frag.qsb")
     }

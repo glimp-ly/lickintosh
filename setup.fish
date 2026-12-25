@@ -105,6 +105,98 @@ function stop_shell
         sleep 0.5
     end
 end
+
+function shell_log_path
+    echo ~/.local/state/lickintosh/shell.log
+end
+
+function shell_log_size
+    set -l f (shell_log_path)
+    if test -f $f
+        wc -c < $f | string trim
+    else
+        echo 0
+    end
+end
+
+function shell_log_since --argument-names offset
+    set -l f (shell_log_path)
+    test -f $f; or return
+    set -l size (wc -c < $f | string trim)
+    test "$size" -lt "$offset" 2>/dev/null; and set offset 0
+    tail -c +(math $offset + 1) $f
+end
+
+function shell_log_last_session
+    set -l f (shell_log_path)
+    test -f $f; or return
+    awk '/lickintosh-start: starting qs \(attempt 1\)/ { n = NR } { l[NR] = $0 } END { for (i = (n ? n : 1); i <= NR; i++) print l[i] }' $f
+end
+
+function shell_log_failed --argument-names text
+    string match -qr 'Failed to load configuration|giving up|qs exited with code|Segmentation|terminate called' -- $text
+end
+
+set -g shell_backup_dir ""
+set -g launch_verdict wait
+set -g launch_before 0
+
+function shell_stop
+    set -l b quickshell
+    command -q qs; and set b qs
+    $b -c $qs_name kill >/dev/null 2>&1
+    for n in 1 2 3 4 5 6
+        qs_running; or break
+        sleep 0.5
+    end
+    qs_running; and pkill -u (id -u) -f -- (qs_pattern)
+    pkill -u (id -u) -f -- tools/lickintosh-start >/dev/null 2>&1
+    sleep 0.5
+end
+
+function shell_start_and_wait
+    set -g launch_before (shell_log_size)
+    nohup sh $qs_dst/tools/lickintosh-start >/dev/null 2>&1 &
+    disown
+    set -g launch_verdict wait
+    set -l stable 0
+    for n in (seq 1 24)
+        sleep 1
+        set -l fresh (shell_log_since $launch_before)
+        if shell_log_failed "$fresh"
+            set -g launch_verdict failed
+            break
+        end
+        if qs_running
+            set stable (math $stable + 1)
+        else
+            set stable 0
+        end
+        if test $stable -ge 8
+            set -g launch_verdict ok
+            break
+        end
+    end
+end
+
+function shell_report_failure
+    for l in (shell_log_since $launch_before | grep -E 'ERROR|FATAL|giving up|invalid object|Segmentation' | head -6)
+        msg "         $l" >&2
+    end
+    msg "    journal complet : "(shell_log_path) >&2
+end
+
+function shell_latest_backup
+    ls -dt ~/.local/share/lickintosh/backups/shell-* 2>/dev/null | head -1
+end
+
+function shell_restore_backup --argument-names dir
+    test -d "$dir"; or return 1
+    for e in (ls $dir)
+        rm -rf $qs_dst/$e
+        cp -a $dir/$e $qs_dst/$e
+    end
+end
 set -g fonts_dst ~/.local/share/fonts/SF
 set -g icons_dst ~/.icons
 set -g wallpapers_dst ~/Pictures/wallpapers
@@ -115,8 +207,26 @@ set -g managed shell.qml settings.qml installer.qml components services ui tools
 set -g required_tools 'magick|convert:imagemagick' brightnessctl:brightnessctl playerctl:playerctl wl-copy:wl-clipboard grim:grim slurp:slurp hyprpicker:hyprpicker jq:jq curl:curl xdg-open:xdg-utils xdg-user-dir:xdg-user-dirs pw-dump:pipewire wpctl:wireplumber nmcli:networkmanager bluetoothctl:bluez upower:upower powerprofilesctl:power-profiles-daemon 'wpa_supplicant|iwctl:wpa_supplicant' hyprpolkitagent:hyprpolkitagent dconf:dconf qt6ct:qt6ct hyprpm:hyprpm
 
 set -l orig_argv $argv
-argparse skip-deps no-launch no-hypr reinstall doctor uninstall y/yes deps-plan deps-only gui cli plugin-hyprpm plugin-local -- $argv; or exit 1
+argparse skip-deps no-launch no-hypr reinstall doctor uninstall rollback y/yes deps-plan deps-only gui cli plugin-hyprpm plugin-local agent -- $argv; or exit 1
 set -q _flag_yes; and set -g assume_yes 1
+if set -q _flag_agent
+    set -g assume_yes 1
+    set -g _flag_cli 1
+    set -g agent_mode 1
+    if command -q pkexec
+        set -gx LICKINTOSH_ROOT_CMD pkexec
+        if not pgrep -u (id -u) -f 'polkit-gnome|hyprpolkitagent|polkit-kde|lxpolkit|mate-polkit|xfce-polkit' >/dev/null 2>&1
+            for pa in /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 /usr/libexec/hyprpolkitagent /usr/lib/hyprpolkitagent /usr/lib/polkit-kde-authentication-agent-1
+                if test -x $pa
+                    nohup $pa >/dev/null 2>&1 &
+                    disown
+                    sleep 0.4
+                    break
+                end
+            end
+        end
+    end
+end
 
 if test (id -u) -eq 0
     msg "Ne lance pas setup.fish en root : les fichiers seraient installes pour root. Il demande sudo lui-meme quand il en a besoin." >&2
@@ -954,7 +1064,11 @@ function run_doctor
         d_bad "Quickshell ne tourne pas : sh $qs_dst/tools/lickintosh-start"
     end
     if test -f $log
-        set -l errs (grep -E 'ERROR|FATAL|invalid object|Segmentation|giving up' $log | tail -5)
+        set -l session (shell_log_last_session)
+        if qs_running; and shell_log_failed "$session"
+            d_bad "Quickshell tourne mais le dernier lancement a echoue ou plante en boucle : voir les erreurs ci-dessous"
+        end
+        set -l errs (printf '%s\n' $session | grep -E 'ERROR|FATAL|invalid object|Segmentation|giving up' | tail -5)
         if test (count $errs) -eq 0
             d_ok "aucune erreur grave dans $log"
         else
@@ -963,10 +1077,10 @@ function run_doctor
                 msg "         $l"
             end
         end
-        if grep -q 'was built against Qt .* but the system has updated' $log
+        if printf '%s\n' $session | grep -q 'was built against Qt .* but the system has updated'
             d_bad "Quickshell a ete compile avec une autre version de Qt que celle du systeme (plantages probables) : reinstalle ou recompile le paquet quickshell"
         end
-        set -l capture_fails (grep -c 'screencopy failure' $log)
+        set -l capture_fails (printf '%s\n' $session | grep -c 'screencopy failure')
         if test "$capture_fails" -gt 20 2>/dev/null
             d_info "$capture_fails echecs de capture d'ecran (screencopy) dans le journal : le verre peut afficher le fond d'ecran seul"
         end
@@ -1275,6 +1389,24 @@ if test $want_gui -eq 1
     msg "Installateur graphique indisponible (qs, installer.qml ou session Wayland manquant) : installation en terminal."
 end
 
+if set -q _flag_rollback
+    set -l prev (shell_latest_backup)
+    if test -z "$prev"
+        msg "aucune sauvegarde du shell dans ~/.local/share/lickintosh/backups" >&2
+        exit 1
+    end
+    msg "restauration de la sauvegarde $prev"
+    shell_stop
+    shell_restore_backup $prev
+    shell_start_and_wait
+    if test $launch_verdict = ok
+        msg "    Quickshell lance et stable (8 s sans erreur ni plantage)"
+        exit 0
+    end
+    msg "    la sauvegarde ne demarre pas non plus : lis "(shell_log_path) >&2
+    shell_report_failure
+    exit 1
+end
 if not test -f $src/shell.qml
     msg "src/shell.qml introuvable dans $repo : setup.fish doit rester a la racine du depot, a cote du dossier src." >&2
     exit 1
@@ -1571,6 +1703,7 @@ else if test (count $present) -gt 0
         stop_shell
         set -l backup ~/.local/share/lickintosh/backups/shell-(date +%Y%m%d-%H%M%S)
         mkdir -p $backup
+        set -g shell_backup_dir $backup
         for e in $present
             cp -a $qs_dst/$e $backup/$e
             rm -rf $qs_dst/$e
@@ -1772,6 +1905,21 @@ else
     end
 end
 
+say "Module presse-papiers natif (Lickintosh.Clipboard)"
+if not test -f $src/modules/clipboard/CMakeLists.txt
+    msg "    module presse-papiers absent, etape ignoree"
+else if not command -q cmake; or not command -q ninja; or not command -q wayland-scanner; or not pkg-config --exists wayland-client Qt6Qml
+    msg "    prerequis manquants pour le presse-papiers natif, etape ignoree"
+else
+    set -l clip_build ~/.local/share/lickintosh/build/clipboard
+    rm -rf $clip_build
+    if run_logged "presse-papiers (cmake)" sh -c 'cmake -S "$1" -B "$2" -G Ninja -DCMAKE_BUILD_TYPE=Release -DLICKINTOSH_QML_INSTALL_DIR="$3" && cmake --build "$2" && cmake --install "$2"' sh $src/modules/clipboard $clip_build $plug_qml
+        msg "    module QML installe dans $plug_qml/Lickintosh/Clipboard"
+    else
+        msg "    echec de la compilation du presse-papiers natif (wl-copy reste utilise)"
+    end
+end
+
 say "Applications GTK (dconf)"
 if not command -q dconf
     msg "    dconf est introuvable, etape ignoree"
@@ -1942,13 +2090,52 @@ else
         msg "    Quickshell tourne deja et ni son code ni le plugin n'ont change"
     else
         stop_shell
-        nohup sh $qs_dst/tools/lickintosh-start >/dev/null 2>&1 &
-        disown
-        sleep 3
-        if qs_running
-            msg "    Quickshell lance"
+        shell_start_and_wait
+        if test $launch_verdict = ok
+            msg "    Quickshell lance et stable (8 s sans erreur ni plantage)"
+        else if test $launch_verdict = failed
+            msg "    Quickshell n'a pas demarre : la configuration ne se charge pas ou le shell plante" >&2
+            shell_report_failure
+            if test -n "$shell_backup_dir"; and test -d "$shell_backup_dir"
+                msg "    retour automatique a la version precedente du shell ($shell_backup_dir)" >&2
+                shell_stop
+                shell_restore_backup $shell_backup_dir
+                shell_start_and_wait
+                if test $launch_verdict = ok
+                    msg "    la version precedente tourne : la nouvelle version du shell est a corriger (journal : "(shell_log_path)")"
+                    set -a warnings "la nouvelle version du shell ne demarre pas : version precedente restauree"
+                else
+                    msg "    la version precedente ne demarre pas non plus : lis "(shell_log_path) >&2
+                    set -a warnings "aucune version du shell ne demarre (voir "(shell_log_path)")"
+                end
+            else
+                msg "    pas de sauvegarde a restaurer : pour revenir a une version stable, git -C $repo checkout main puis relance setup.fish --reinstall" >&2
+                set -a warnings "Quickshell n'a pas demarre (voir "(shell_log_path)")"
+            end
         else
-            msg "    Quickshell s'est arrete juste apres le lancement : lis $qs_bin -c $qs_name log" >&2
+            msg "    Quickshell n'est pas stable apres 24 s : le lancement n'est pas confirme, lis "(shell_log_path) >&2
+            set -a warnings "lancement de Quickshell non confirme (voir "(shell_log_path)")"
         end
     end
+end
+
+if set -q _flag_agent
+    say "Debug agent"
+    msg "    depot : $repo (branche "(git -C $repo rev-parse --abbrev-ref HEAD 2>/dev/null)", commit "(git -C $repo rev-parse --short HEAD 2>/dev/null)")"
+    msg "    shell : $qs_dst"
+    test -n "$shell_backup_dir"; and msg "    sauvegarde : $shell_backup_dir"
+    msg "    journal : "(shell_log_path)" (verdict : $launch_verdict)"
+    if test -f (shell_log_path)
+        msg "    dernier lancement (shell.log) :"
+        for l in (shell_log_last_session | tail -n 25)
+            msg "      $l"
+        end
+    end
+    if test -n "$HYPRLAND_INSTANCE_SIGNATURE"; and command -q hyprctl
+        msg "    plugins Hyprland :"
+        for l in (hyprctl plugin list 2>/dev/null | grep -E 'Plugin |no plugins')
+            msg "      $l"
+        end
+    end
+    run_doctor
 end

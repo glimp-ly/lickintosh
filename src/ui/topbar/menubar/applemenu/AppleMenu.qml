@@ -306,7 +306,7 @@ Item {
 
     Timer {
         id: recentHide
-        interval: 120
+        interval: 220
         onTriggered: root.recentShown = false
     }
 
@@ -314,7 +314,7 @@ Item {
         id: recentSub
         readonly property bool hovered: subHover.hovered
         readonly property var items: RecentFiles.files.slice(0, 10)
-        x: root.menuWidth - 4
+        x: root.menuWidth + 6
         y: menuCol.y + recentRow.y - 6
         width: 280
         height: subCol.implicitHeight + 12

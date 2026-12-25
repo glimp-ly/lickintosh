@@ -76,6 +76,10 @@ Singleton {
                 property list<var> pinnedFiles: []
             }
 
+            property JsonObject osk: JsonObject {
+                property string layout: ""
+            }
+
             property JsonObject battery: JsonObject {
                 property string powerProfile: ""
             }
@@ -99,10 +103,19 @@ Singleton {
                 property bool showSpotlight:     true
                 property string clockFormat:  "ddd d MMM HH:mm"
                 property int    barHeight:    30
+                property string position:     "top"
+                property string background:   "none"
+                property bool   floating:     false
+                property real   backgroundOpacity: 0.85
+                property list<string> statusOrder:  []
+                property list<string> statusHidden: ["focus", "mirror", "keyboard"]
+                property list<string> trayHidden:   []
             }
 
             property JsonObject dockAppearance: JsonObject {
                 property bool enable:            true
+                property bool enabled:           true
+                property string position:        "bottom"
                 property real height:            52
                 property bool hoverToReveal:     true
                 property bool monochromeIcons:   false
@@ -118,6 +131,7 @@ Singleton {
 
             property JsonObject general: JsonObject {
                 property string language: "auto"
+                property string keyboardLayout: ""
             }
 
             property JsonObject menuBar: JsonObject {

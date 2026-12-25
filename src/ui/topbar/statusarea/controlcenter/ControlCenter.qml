@@ -473,13 +473,6 @@ Scope {
         }
     }
     Process { id: _shOn;       command: ["sh", "-c", "exec wf-recorder -f ~/Videos/screencast_$(date +%s).mp4"] }
-    Process {
-        id: _screenshotCmd
-        command: ["sh", "-c", "mkdir -p ~/Pictures/Screenshots && grim -g \"$(slurp)\" - | tee ~/Pictures/Screenshots/$(date +%F_%T).png | wl-copy"]
-        stderr: SplitParser {
-            onRead: line => console.warn("Screenshot error: " + line)
-        }
-    }
 
     property bool _ccLoaderActive: false
     onOpenedChanged: {
@@ -576,11 +569,15 @@ Scope {
                     Behavior on height {
                         NumberAnimation { duration: ShellMotion.spatial(); easing.type: Easing.BezierSpline; easing.bezierCurve: ShellMotion.spatialCurve }
                     }
-                    anchors.top: parent.top
-                    anchors.right: parent.right
-                    anchors.topMargin: 30
-                    anchors.rightMargin: 10
-                    transformOrigin: Item.TopRight
+                    anchors.top:    StatusLayout.isTopBar ? parent.top : undefined
+                    anchors.bottom: StatusLayout.isTopBar ? undefined : parent.bottom
+                    anchors.left:   StatusLayout.isLeftBar ? parent.left : undefined
+                    anchors.right:  StatusLayout.isLeftBar ? undefined : parent.right
+                    anchors.topMargin:    StatusLayout.isTopBar ? (30 + StatusLayout.topBarOffset) : 0
+                    anchors.bottomMargin: StatusLayout.isBottomBar ? (StatusLayout.edgeInset + 48) : (StatusLayout.isVerticalBar ? 50 : 0)
+                    anchors.leftMargin:   StatusLayout.isLeftBar ? (StatusLayout.edgeInset + 10) : 0
+                    anchors.rightMargin:  StatusLayout.isRightBar ? (StatusLayout.edgeInset + 10) : (StatusLayout.isLeftBar ? 0 : 10)
+                    transformOrigin: StatusLayout.isTopBar ? Item.TopRight : (StatusLayout.isLeftBar ? Item.BottomLeft : Item.BottomRight)
                     scale: 0.95 + 0.05 * showProgress
                     opacity: showProgress
 
@@ -597,6 +594,45 @@ Scope {
                         target: root
                         function onOpenedChanged() {
                             if (!root.opened) ccContent.showProgress = 0
+                        }
+                    }
+
+                    Item {
+                        visible: MediaCaptureState.micActive || MediaCaptureState.cameraActive
+                        z: 20
+                        anchors.bottom: parent.top
+                        anchors.bottomMargin: 6
+                        anchors.right: parent.right
+                        width: _capRow.implicitWidth + 20
+                        height: 26
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: 13
+                            color: Qt.rgba(0.12, 0.12, 0.14, 0.85)
+                            border.width: 1
+                            border.color: "#28ffffff"
+                        }
+
+                        RowLayout {
+                            id: _capRow
+                            anchors.centerIn: parent
+                            spacing: 6
+
+                            Rectangle {
+                                width: 8
+                                height: 8
+                                radius: 4
+                                color: MediaCaptureState.cameraActive ? "#30d158" : "#ff9f0a"
+                            }
+
+                            CFText {
+                                text: MediaCaptureState.cameraActive && MediaCaptureState.micActive ? I18n.tr("Caméra et micro actifs")
+                                    : MediaCaptureState.cameraActive ? I18n.tr("Caméra active")
+                                    : I18n.tr("Micro actif")
+                                font.pixelSize: 11
+                                font.weight: Font.DemiBold
+                            }
                         }
                     }
 
@@ -1622,14 +1658,15 @@ Scope {
                                 }
                                 CFText {
                                     anchors.left: focusCircle.right
-                                    anchors.leftMargin: 9
+                                    anchors.leftMargin: 6
                                     anchors.right: parent.right
-                                    anchors.rightMargin: 11
+                                    anchors.rightMargin: 8
                                     anchors.verticalCenter: parent.verticalCenter
-                                    elide: Text.ElideRight
+                                    wrapMode: Text.Wrap
+                                    maximumLineCount: 2
                                     text: I18n.tr("Focus")
                                     font.family: "SF Pro Text"
-                                    font.pixelSize: 13
+                                    font.pixelSize: 12
                                     font.weight: Font.DemiBold
                                     color: root.focusOn ? "#000" : "#fff"
                                 }
@@ -1669,7 +1706,7 @@ Scope {
                                 MouseArea {
                                     anchors.fill: parent
                                     onClicked: {
-                                        _screenshotCmd.running = true
+                                        ScreenshotState.open("region")
                                     }
                                     onPressed: stageWidget.isPressed = true
                                     onReleased: stageWidget.isPressed = false
@@ -2098,17 +2135,17 @@ Scope {
                                 width: root.box
                                 height: root.box
                                 radius: 32
-                                hideCause: root.wifiOpened || root.wifiClosing || root.btOpened || root.btClosing || root.playerExpanded || root.playerClosing || root.themeOpened || root.themeClosing
+                                hideCause: root.wifiOpened || root.wifiClosing || root.btOpened || root.btClosing || root.playerExpanded || root.playerClosing || root.timerOpened || root.timerClosing || root.alarmOpened || root.alarmClosing || root.stopwatchOpened || root.stopwatchClosing || root.themeOpened || root.themeClosing
                                 enabled: NightShift.enabled
                                 light: nightShiftWidget.enabled ? "transparent" : root.glassRimColor
                                 rimStrength: nightShiftWidget.enabled ? 0 : root.glassRimStrength
                                 color: nightShiftWidget.enabled ? "#fff" : root.glassColor
-                                opacity: (nightShiftWidget.hideCause || nightShiftWidget.hiddenByUser || !nightShiftWidget.appeared) ? 0 : (NightShift.available ? 1 : 0.45)
                                 CFVI {
                                     anchors.centerIn: parent
                                     size: 26
                                     icon: "notch/sunset.svg"
                                     color: NightShift.enabled ? Theme.accent : "#fff"
+                                    opacity: NightShift.available ? 1 : 0.45
                                 }
                                 MouseArea {
                                     anchors.fill: parent
@@ -2117,6 +2154,42 @@ Scope {
                                     onPressed: if (!root.subOpened) nightShiftWidget.isPressed = true
                                     onReleased: nightShiftWidget.isPressed = false
                                     onCanceled: nightShiftWidget.isPressed = false
+                                }
+                            }
+                    }
+
+                    Repeater {
+                        model: ScriptModel {
+                            values: ControlCatalog.instancesOfTypes(QuickControls.ids)
+                            objectProp: "uid"
+                        }
+                        delegate: BoxButton {
+                                required property var modelData
+                                id: quickWidget
+                                widgetId: quickWidget.modelData.uid
+                                xPos: root.packedX(quickWidget.widgetId)
+                                yPos: root.packedY(quickWidget.widgetId)
+                                width: root.box
+                                height: root.box
+                                radius: 32
+                                hideCause: root.wifiOpened || root.wifiClosing || root.btOpened || root.btClosing || root.playerExpanded || root.playerClosing || root.timerOpened || root.timerClosing || root.alarmOpened || root.alarmClosing || root.stopwatchOpened || root.stopwatchClosing || root.themeOpened || root.themeClosing
+                                enabled: QuickControls.isOn(quickWidget.modelData.type)
+                                light: quickWidget.enabled ? "transparent" : root.glassRimColor
+                                rimStrength: quickWidget.enabled ? 0 : root.glassRimStrength
+                                color: quickWidget.enabled ? "#fff" : root.glassColor
+                                CFVI {
+                                    anchors.centerIn: parent
+                                    size: 26
+                                    icon: QuickControls.iconOf(quickWidget.modelData.type)
+                                    color: quickWidget.enabled ? Theme.accent : "#fff"
+                                    opacity: QuickControls.available(quickWidget.modelData.type) ? 1 : 0.45
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    onClicked: if (QuickControls.available(quickWidget.modelData.type)) QuickControls.activate(quickWidget.modelData.type)
+                                    onPressed: if (!root.subOpened) quickWidget.isPressed = true
+                                    onReleased: quickWidget.isPressed = false
+                                    onCanceled: quickWidget.isPressed = false
                                 }
                             }
                     }

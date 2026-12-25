@@ -336,8 +336,10 @@ Scope {
         id: clipScriptWriteProc
         command: ["true"]
         onExited: {
-            clipWatchTextProc.running = true
-            clipWatchImageProc.running = true
+            if (!ClipboardState.nativeAvailable) {
+                clipWatchTextProc.running = true
+                clipWatchImageProc.running = true
+            }
         }
     }
 
@@ -390,11 +392,11 @@ Scope {
     }
 
     readonly property var systemActions: [
-        { title: "Screenshot région",    description: "Prefix: > | Capture zone",             cmd: "sleep 0.5 && grim -g \"$(slurp)\" ~/Pictures/Screenshots/$(date +%Y%m%d_%H%M%S).png", icon: "screenshot/region.svg",  keywords: ["screenshot", "capture", "zone", "region"], instantClose: true },
-        { title: "Screenshot écran",     description: "Prefix: > | Capture totale",           cmd: "sleep 0.5 && grim ~/Pictures/Screenshots/$(date +%Y%m%d_%H%M%S).png", icon: "screenshot/monitor.svg", keywords: ["screenshot", "capture", "ecran", "screen", "full"], instantClose: true },
-        { title: "Screenshot fenêtre",   description: "Prefix: > | Capture fenêtre active",   cmd: "sleep 0.5 && geom=$(hyprctl activewindow -j | jq -r '\"\\(.at[0]),\\(.at[1]) \\(.size[0])x\\(.size[1])\"'); grim -g \"$geom\" ~/Pictures/Screenshots/$(date +%Y%m%d_%H%M%S).png", icon: "screenshot/monitor.svg", keywords: ["screenshot", "capture", "fenetre", "window", "active"], instantClose: true },
+        { title: "Screenshot région",    description: "Prefix: > | Capture zone",             screenshotMode: "region", icon: "screenshot/region.svg",  keywords: ["screenshot", "capture", "zone", "region"], instantClose: true },
+        { title: "Screenshot écran",     description: "Prefix: > | Capture totale",           screenshotMode: "screen", icon: "screenshot/monitor.svg", keywords: ["screenshot", "capture", "ecran", "screen", "full"], instantClose: true },
+        { title: "Screenshot fenêtre",   description: "Prefix: > | Capture fenêtre active",   screenshotMode: "window", icon: "screenshot/monitor.svg", keywords: ["screenshot", "capture", "fenetre", "window", "active"], instantClose: true },
         { title: "Sélecteur de couleur", description: "Prefix: > | Copier une couleur (hex)", cmd: "sleep 0.5 && hyprpicker -a", icon: "color-picker", keywords: ["color", "couleur", "picker", "hex", "pipette"], instantClose: true },
-        { title: "Google Lens",          description: "Prefix: > | Recherche visuelle",       cmd: "~/.cache/quickshell/spotlight_lens.sh", icon: "search.svg", keywords: ["lens", "image", "visuelle"], instantClose: true },
+        { title: "Google Lens",          description: "Prefix: > | Recherche visuelle",       screenshotMode: "lens", icon: "search.svg", keywords: ["lens", "image", "visuelle"], instantClose: true },
         { title: "Lock",                 description: "Prefix: > | Verrouiller",              cmd: "qs -c lickintosh ipc call lock lock || hyprlock", icon: "lock.svg", keywords: ["lock", "verrouiller", "verrou"] },
         { title: "Sleep",                description: "Prefix: > | Veille",                   cmd: "systemctl suspend", icon: "indicator.svg", keywords: ["sleep", "veille", "suspend"] },
         { title: "Hibernate",            description: "Prefix: > | Veille prolongée",         cmd: "systemctl hibernate", icon: "system-suspend-hibernate", keywords: ["hibernate", "hiberner", "veille prolongee"] },
@@ -402,7 +404,7 @@ Scope {
         { title: "Redémarrer vers le BIOS", description: "Prefix: > | Reboot vers le firmware/UEFI (fermeture propre des apps)", cmd: "hyprshutdown -t 'Redémarrage vers le BIOS...' --post-cmd 'systemctl reboot --firmware-setup'", icon: "system-reboot", keywords: ["bios", "uefi", "firmware", "reboot"], powerAction: "bios" },
         { title: "Shutdown",             description: "Prefix: > | Éteindre (fermeture propre des apps)",   cmd: "hyprshutdown -t 'Extinction...' --post-cmd 'systemctl poweroff'", icon: "system-shutdown", keywords: ["shutdown", "eteindre", "poweroff", "arret"], powerAction: "poweroff" },
         { title: "Déconnexion",          description: "Prefix: > | Quitter la session (fermeture propre des apps)", cmd: "hyprshutdown -t 'Déconnexion...'", icon: "system-log-out", keywords: ["logout", "deconnexion", "exit", "session"], powerAction: "logout" },
-        { title: "Vider le presse-papier", description: "Prefix: > | Efface tout l'historique", cmd: "rm -rf ~/.cache/quickshell/spotlight_clip/*", icon: "edit-clear-all", keywords: ["wipe", "vider", "clipboard", "presse-papier", "clear"] },
+        { title: "Vider le presse-papier", description: "Prefix: > | Efface tout l'historique", clearClipboard: true, cmd: "rm -rf ~/.cache/quickshell/spotlight_clip/*", icon: "edit-clear-all", keywords: ["wipe", "vider", "clipboard", "presse-papier", "clear"] },
         { title: "Fond d'écran aléatoire", description: "Prefix: > | Change le fond d'écran au hasard", icon: "media-playlist-shuffle", randomWallpaper: true, keywords: ["random", "aleatoire", "wallpaper", "hasard", "wall"] },
         { title: "Réindexer les fichiers", description: "Prefix: > | Actualiser l'index de recherche", icon: "view-refresh", reindex: true, keywords: ["reindex", "index", "actualiser", "refresh"] }
     ]
@@ -1133,6 +1135,7 @@ Scope {
                     if (a.randomWallpaper) return I18n.tr("Changer")
                     if (a.reindex) return I18n.tr("Actualiser")
                     if (a.execPath) return I18n.tr("Exécuter")
+                    if (a.screenshotMode) return I18n.tr("Capturer")
                     if (a.cmd) return I18n.tr("Exécuter")
                     if (a.path) return I18n.tr("Ouvrir")
                     return ""
@@ -1231,9 +1234,52 @@ Scope {
                     showAnim.start()
                 }
 
+                Connections {
+                    target: ClipboardState
+                    function onItemsChanged() {
+                        if (win.selectedAction === "clipboard") win.refreshClipboard(searchField.text)
+                    }
+                }
+
                 function refreshClipboard(query) {
                     var q = query.toLowerCase()
                     var out = []
+                    if (ClipboardState.nativeAvailable) {
+                        var src = ClipboardState.sortedItems
+                        if (src.length > 0 && q === "") {
+                            out.push({ name: I18n.tr("Tout effacer"), title: I18n.tr("Tout effacer"), description: I18n.tr("Vider tout l'historique du presse-papiers"), icon: "notch/trash-2.svg", clearClipboard: true })
+                        }
+                        for (var k = 0; k < src.length; k++) {
+                            var it = src[k]
+                            if (it.kind === "image") {
+                                if (!ShellConfig.options.spotlight.clipboard.enableImage) continue
+                                if (q !== "" && "image".indexOf(q) === -1) continue
+                                out.push({
+                                    name: it.pinned ? I18n.tr("Image épinglée") : I18n.tr("Image copiée"),
+                                    title: it.pinned ? I18n.tr("Image épinglée") : I18n.tr("Image copiée"),
+                                    description: it.pinned ? I18n.tr("Presse-papier · Épinglé") : I18n.tr("Presse-papier · Image"),
+                                    clipImage: it.imagePath,
+                                    clipId: it.id,
+                                    clipPinned: it.pinned === true
+                                })
+                            } else {
+                                if (!ShellConfig.options.spotlight.clipboard.enableText) continue
+                                var prev = String(it.preview || it.text || "")
+                                if (q !== "" && String(it.text || "").toLowerCase().indexOf(q) === -1) continue
+                                out.push({
+                                    name: prev,
+                                    title: prev,
+                                    description: it.pinned ? I18n.tr("Presse-papier · Épinglé") : I18n.tr("Presse-papier · Texte"),
+                                    icon: "notch/clipboard.svg",
+                                    clipId: it.id,
+                                    clipPinned: it.pinned === true
+                                })
+                            }
+                        }
+                        win.clipAnswers = out
+                        win.currentIdx = 0
+                        return
+                    }
                     for (var i = 0; i < root.clipHistory.length; i++) {
                         var e = root.clipHistory[i]
                         if (e.type === "image") {

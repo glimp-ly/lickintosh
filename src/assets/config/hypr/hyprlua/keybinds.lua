@@ -41,11 +41,15 @@ for _, direction in ipairs({ "left", "right", "up", "down" }) do
     )
 end
 
-hl.bind(
-    mainMod .. " + PRINT",
-    hl.dsp.exec_cmd([[geom=$(slurp) || exit 0; [ -n "$geom" ] || exit 0; dir="$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")/Screenshots"; mkdir -p "$dir" && grim -g "$geom" - | tee "$dir/$(date +%Y%m%d_%H%M%S).png" | wl-copy]])
-)
-hl.bind(mainMod .. " + SHIFT + PRINT", hl.dsp.exec_cmd([[geom=$(slurp) || exit 0; [ -n "$geom" ] || exit 0; grim -g "$geom" - | wl-copy]]))
+hl.bind(mainMod .. " + PRINT", hl.dsp.global("lickintosh:screenshot"))
+hl.bind(mainMod .. " + SHIFT + PRINT", hl.dsp.global("lickintosh:screenshot-screen"))
+hl.bind(mainMod .. " + CTRL + PRINT", hl.dsp.global("lickintosh:screenshot-window"))
+hl.bind(mainMod .. " + K", hl.dsp.global("lickintosh:osk"))
+hl.bind(mainMod .. " + SHIFT + V", hl.dsp.global("lickintosh:clipboard"))
+
+hl.define_submap("lickintosh_capture", function()
+    hl.bind(mainMod .. " + mouse_down", hl.dsp.exec_cmd("true"))
+end)
 
 for i = 1, 10 do
     local key = i % 10

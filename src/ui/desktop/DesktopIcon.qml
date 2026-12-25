@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import qs.services
 
 Item {
@@ -25,6 +26,9 @@ Item {
     readonly property bool selected: DesktopFiles.selection.indexOf(root.filePath) >= 0
     readonly property bool editing: DesktopFiles.renaming === root.filePath
     readonly property bool thumbnail: !root.fileIsDir && DesktopFiles.isImage(root.fileName)
+    readonly property var customStyle: DesktopFiles.folderStyles[root.fileName] || ({ tag: "", emblem: "" })
+    readonly property string tagColor: root.customStyle.tag || ""
+    readonly property string emblem: root.customStyle.emblem || ""
 
     x: root.cellX + root.followX
     y: root.cellY + root.followY
@@ -77,42 +81,74 @@ Item {
         visible: root.selected
     }
 
-    Image {
-        id: glyph
+    Item {
+        id: glyphBox
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         anchors.topMargin: 8
         width: 56
         height: 56
-        source: root.thumbnail ? "file://" + root.filePath : DesktopFiles.iconPathFor(root.fileName, root.fileIsDir)
-        sourceSize: Qt.size(112, 112)
-        fillMode: Image.PreserveAspectFit
-        asynchronous: true
+
+        Image {
+            id: glyph
+            anchors.fill: parent
+            source: root.thumbnail ? "file://" + root.filePath : DesktopFiles.iconPathFor(root.fileName, root.fileIsDir)
+            sourceSize: Qt.size(112, 112)
+            fillMode: Image.PreserveAspectFit
+            asynchronous: true
+            layer.enabled: root.fileIsDir && root.tagColor !== ""
+            layer.effect: MultiEffect {
+                colorization: 0.72
+                colorizationColor: root.tagColor !== "" ? root.tagColor : "#ffffff"
+            }
+        }
+
+        Text {
+            visible: root.fileIsDir && root.emblem !== ""
+            anchors.centerIn: parent
+            anchors.verticalCenterOffset: 3
+            text: root.emblem
+            font.pixelSize: 22
+            color: Qt.rgba(0, 0, 0, 0.55)
+        }
     }
 
-    Text {
-        anchors.top: glyph.bottom
+    Row {
+        anchors.top: glyphBox.bottom
         anchors.topMargin: 4
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.leftMargin: 4
-        anchors.rightMargin: 4
+        anchors.horizontalCenter: parent.horizontalCenter
+        spacing: 4
         visible: !root.editing
-        horizontalAlignment: Text.AlignHCenter
-        text: DesktopFiles.labelFor(root.fileName)
-        wrapMode: Text.Wrap
-        maximumLineCount: 2
-        elide: Text.ElideRight
-        color: "#ffffff"
-        style: Text.Outline
-        styleColor: Qt.rgba(0, 0, 0, 0.55)
-        font.pixelSize: 12
-        font.family: "SF Pro Text"
-        renderType: Text.NativeRendering
+
+        Rectangle {
+            visible: root.tagColor !== ""
+            width: 8
+            height: 8
+            radius: 4
+            color: root.tagColor !== "" ? root.tagColor : "transparent"
+            border.width: 1
+            border.color: Qt.rgba(1, 1, 1, 0.45)
+            anchors.verticalCenter: parent.verticalCenter
+        }
+
+        Text {
+            width: Math.min(implicitWidth, root.width - (root.tagColor !== "" ? 20 : 8))
+            horizontalAlignment: Text.AlignHCenter
+            text: DesktopFiles.labelFor(root.fileName)
+            wrapMode: Text.Wrap
+            maximumLineCount: 2
+            elide: Text.ElideRight
+            color: "#ffffff"
+            style: Text.Outline
+            styleColor: Qt.rgba(0, 0, 0, 0.55)
+            font.pixelSize: 12
+            font.family: "SF Pro Text"
+            renderType: Text.NativeRendering
+        }
     }
 
     Rectangle {
-        anchors.top: glyph.bottom
+        anchors.top: glyphBox.bottom
         anchors.topMargin: 2
         anchors.left: parent.left
         anchors.right: parent.right

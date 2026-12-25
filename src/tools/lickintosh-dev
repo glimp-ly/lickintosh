@@ -1,0 +1,211 @@
+#!/bin/sh
+PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+export PATH
+
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell"
+STABLE="$CONF/lickintosh"
+DEV="$CONF/lickintosh-dev"
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}/lickintosh"
+DEVROOT="$DATA/dev"
+DEVREPO="$DEVROOT/repo"
+DEFAULT_MANAGED="shell.qml settings.qml installer.qml components services ui tools assets"
+
+repo="${LICKINTOSH_REPO:-}"
+if [ -z "$repo" ] && [ -f "$DATA/repo" ]; then
+    repo="$(cat "$DATA/repo")"
+fi
+
+usage() {
+    cat >&2 <<'U'
+usage:
+  lickintosh-dev install branch NOM
+  lickintosh-dev install pr NUMERO
+  lickintosh-dev install local
+  lickintosh-dev plugin
+  lickintosh-dev start
+  lickintosh-dev stable
+  lickintosh-dev status
+U
+    exit 2
+}
+
+fail() {
+    echo "$*" >&2
+    exit 1
+}
+
+need_repo() {
+    [ -n "$repo" ] && [ -d "$repo/.git" ] || fail "depot Git introuvable (LICKINTOSH_REPO ou $DATA/repo)"
+}
+
+managed_list() {
+    list=""
+    if [ -f "$2/setup.fish" ]; then
+        list="$(sed -n 's/^set -g managed //p' "$2/setup.fish" | head -n 1)"
+    fi
+    [ -n "$list" ] || list="$DEFAULT_MANAGED"
+    case " $list " in
+        *" assets "*) ;;
+        *) list="$list assets" ;;
+    esac
+    printf '%s\n' "$list"
+}
+
+deploy() {
+    tmp="$DEV.new"
+    rm -rf "$tmp"
+    mkdir -p "$tmp" || fail "impossible de creer $tmp"
+    for e in $(managed_list "$1" "$(dirname "$1")"); do
+        [ -e "$1/$e" ] && cp -a "$1/$e" "$tmp/$e"
+    done
+    [ -f "$tmp/shell.qml" ] || { rm -rf "$tmp"; fail "source invalide : shell.qml absent"; }
+    printf '%s\n' "$2" > "$tmp/.dev-source"
+    rm -rf "$DEV.old"
+    [ -e "$DEV" ] && mv "$DEV" "$DEV.old"
+    mv "$tmp" "$DEV" || fail "impossible d'installer $DEV"
+    rm -rf "$DEV.old"
+    echo "installe dans $DEV : $2"
+}
+
+set_source_repo() {
+    mkdir -p "$DEVROOT"
+    printf '%s\n' "$1" > "$DEVROOT/repo-path"
+}
+
+deploy_sha() {
+    work="$(mktemp -d)" || fail "mktemp a echoue"
+    git -C "$repo" archive "$1" | tar -x -C "$work" || { rm -rf "$work"; fail "extraction de $1 impossible"; }
+    mkdir -p "$DEVROOT"
+    rm -rf "$DEVREPO.old"
+    [ -e "$DEVREPO" ] && mv "$DEVREPO" "$DEVREPO.old"
+    mv "$work" "$DEVREPO" || fail "impossible d'installer $DEVREPO"
+    rm -rf "$DEVREPO.old"
+    set_source_repo "$DEVREPO"
+    deploy "$DEVREPO/src" "$2 @ $(git -C "$repo" rev-parse --short "$1")"
+}
+
+base_repo() {
+    if [ -f "$DATA/repo" ]; then
+        cat "$DATA/repo"
+    else
+        printf '%s\n' "$repo"
+    fi
+}
+
+plugin_rebuild() {
+    [ -f "$1/plugin/CMakeLists.txt" ] || fail "plugin/ introuvable dans $1"
+    LICKINTOSH_REPO="$1" sh "$STABLE/tools/lickintosh-plugin" rebuild --no-restart
+}
+
+stop_all() {
+    pkill -f '[l]ickintosh-start' >/dev/null 2>&1
+    qs -c lickintosh kill >/dev/null 2>&1
+    qs -c lickintosh-dev kill >/dev/null 2>&1
+    sleep 1
+}
+
+detach() {
+    if command -v setsid >/dev/null 2>&1; then
+        setsid "$@" >/dev/null 2>&1 &
+    else
+        nohup "$@" >/dev/null 2>&1 &
+    fi
+}
+
+launch_direct() {
+    state="${XDG_STATE_HOME:-$HOME/.local/state}/lickintosh"
+    mkdir -p "$state"
+    blur="$HOME/.local/lib/lickintosh/qml"
+    [ -d "$blur/Lickintosh/Blur" ] && export QML_IMPORT_PATH="$blur${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"
+    export XDG_SESSION_TYPE="${XDG_SESSION_TYPE:-wayland}"
+    export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-wayland}"
+    export QS_ICON_THEME="${QS_ICON_THEME:-MacTahoe-dark}"
+    detach sh -c 'exec qs -c "$1" >>"$2" 2>&1' sh "$1" "$state/shell-dev.log"
+}
+
+launch() {
+    if grep -q LICKINTOSH_NAME "$STABLE/tools/lickintosh-start" 2>/dev/null; then
+        LICKINTOSH_NAME="$1" detach sh "$STABLE/tools/lickintosh-start"
+    elif [ "$1" = "lickintosh" ]; then
+        detach sh "$STABLE/tools/lickintosh-start"
+    else
+        launch_direct "$1"
+    fi
+}
+
+case "$1" in
+    install)
+        case "$2" in
+            branch)
+                name="$3"
+                case "$name" in
+                    ""|-*|*..*|*[!A-Za-z0-9._/-]*) fail "nom de branche invalide : $name" ;;
+                esac
+                need_repo
+                git -C "$repo" fetch -q origin "+refs/heads/$name:refs/remotes/origin/$name" || fail "branche introuvable sur origin : $name"
+                sha="$(git -C "$repo" rev-parse --verify -q "refs/remotes/origin/$name^{commit}")" || fail "branche introuvable : $name"
+                deploy_sha "$sha" "branche $name"
+                ;;
+            pr)
+                num="$3"
+                case "$num" in
+                    ""|*[!0-9]*) fail "numero de pull request invalide : $num" ;;
+                esac
+                need_repo
+                git -C "$repo" fetch -q origin "pull/$num/head" || fail "pull request introuvable : $num"
+                sha="$(git -C "$repo" rev-parse --verify -q 'FETCH_HEAD^{commit}')" || fail "pull request introuvable : $num"
+                deploy_sha "$sha" "pull request $num"
+                ;;
+            local)
+                need_repo
+                [ -f "$repo/src/shell.qml" ] || fail "$repo/src/shell.qml introuvable"
+                set_source_repo "$repo"
+                deploy "$repo/src" "local ($repo)"
+                ;;
+            *) usage ;;
+        esac
+        ;;
+    plugin)
+        [ -f "$DEVROOT/repo-path" ] || fail "aucune version de test installee"
+        plugin_rebuild "$(cat "$DEVROOT/repo-path")" || fail "compilation du plugin echouee"
+        : > "$DEVROOT/plugin-built"
+        echo "plugin de la source de test compile et installe"
+        ;;
+    start)
+        [ -f "$DEV/shell.qml" ] || fail "aucune version de test installee"
+        stop_all
+        launch lickintosh-dev
+        sleep 3
+        if pgrep -f 'qs -c lickintosh-dev' >/dev/null 2>&1; then
+            echo "version de test lancee"
+        else
+            echo "la version de test ne tourne pas, derniere lignes de shell-dev.log :" >&2
+            tail -n 15 "${XDG_STATE_HOME:-$HOME/.local/state}/lickintosh/shell-dev.log" >&2 2>/dev/null
+            exit 1
+        fi
+        ;;
+    stable)
+        [ -f "$STABLE/shell.qml" ] || fail "version de base introuvable : $STABLE"
+        stop_all
+        if [ -f "$DEVROOT/plugin-built" ]; then
+            plugin_rebuild "$(base_repo)" && rm -f "$DEVROOT/plugin-built"
+        fi
+        launch lickintosh
+        echo "version de base lancee"
+        ;;
+    status)
+        if [ -f "$DEV/.dev-source" ]; then
+            echo "test : $(cat "$DEV/.dev-source")"
+        else
+            echo "test : aucune"
+        fi
+        if pgrep -f 'qs -c lickintosh-dev' >/dev/null 2>&1; then
+            echo "en cours : version de test"
+        elif pgrep -f 'qs -c lickintosh' >/dev/null 2>&1; then
+            echo "en cours : version de base"
+        else
+            echo "en cours : aucune"
+        fi
+        ;;
+    *) usage ;;
+esac

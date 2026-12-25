@@ -13,4 +13,9 @@ Singleton {
         root.pendingAction = "applications"
         root.requested()
     }
+
+    function openClipboard() {
+        root.pendingAction = "clipboard"
+        root.requested()
+    }
 }
