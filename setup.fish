@@ -1715,6 +1715,12 @@ else
     end
 end
 
+if test -e ~/.local/bin/lickintosh-finder
+    rm -f ~/.local/bin/lickintosh-finder ~/.local/share/applications/lickintosh-finder.desktop
+    rm -rf ~/.cache/lickintosh/finder
+    test -f ~/.config/lickintosh/dock/dock-state.json; and sed -i 's/"lickintosh-finder"/"dolphin"/g' ~/.config/lickintosh/dock/dock-state.json
+end
+
 say "Barres de titre"
 if test $dev_mode -eq 1
     msg "    version de test : barres de la version stable inchangees"

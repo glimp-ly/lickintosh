@@ -10,7 +10,6 @@ end
 return {
     terminal = firstAvailable({ "kitty", "foot", "alacritty", "wezterm", "ghostty", "konsole", "gnome-terminal", "xterm" }),
     fileManager = firstAvailable({ "dolphin", "nautilus", "thunar", "pcmanfm-qt", "pcmanfm", "nemo", "caja" }),
-    fileManager = firstAvailable({ "dolphin", "nautilus", "thunar", "pcmanfm-qt", "pcmanfm", "nemo", "caja" }),
     browser = firstAvailable({ "helium-browser", "zen-browser", "firefox", "brave", "google-chrome-stable", "chromium", "librewolf", "microsoft-edge-stable", "vivaldi", "opera" }),
     codeEditor = firstAvailable({ "code", "codium", "cursor", "zeditor", "zed", "kate", "gnome-text-editor", "gedit" }),
     mediaPlayer = firstAvailable({ "mpv", "vlc", "celluloid", "haruna", "totem" }),
