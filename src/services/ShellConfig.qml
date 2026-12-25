@@ -61,6 +61,7 @@ Singleton {
 
             property JsonObject topbar: JsonObject {
                 property bool notchVisible:      true
+                property string notchPosition:   "auto"
                 property bool clockVisible:      true
                 property bool clockTextVisible:  true
                 property bool clockBadgeVisible: true
@@ -271,6 +272,10 @@ Singleton {
                     { "uid": "displayWidget", "type": "displayWidget", "x": 0, "y": 4 },
                     { "uid": "volumeWidget", "type": "volumeWidget", "x": 0, "y": 5 }
                 ]
+            }
+
+            property JsonObject shortcuts: JsonObject {
+                property list<var> items: []
             }
         }
     }

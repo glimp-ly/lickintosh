@@ -1134,8 +1134,12 @@ Scope {
                     color:        Theme.popup("#EE181818")
                     border.color: "#33ffffff"
                     border.width: 1
-                    x: Math.max(4, Math.min(dockRoot.menuX - width / 2, parent.width - width - 4))
-                    y: dockRoot.menuY - height - 45
+                    x: dockRoot.isLeft ? Math.min(dockRoot.menuX + dockRoot.baseIconSize / 2 + 18, parent.width - width - 4)
+                     : dockRoot.isRight ? Math.max(4, dockRoot.menuX - dockRoot.baseIconSize / 2 - 18 - width)
+                     : Math.max(4, Math.min(dockRoot.menuX - width / 2, parent.width - width - 4))
+                    y: dockRoot.isVertical ? Math.max(4, Math.min(dockRoot.menuY - height / 2, parent.height - height - 4))
+                     : dockRoot.isTop ? Math.min(dockRoot.menuY + 45, parent.height - height - 4)
+                     : dockRoot.menuY - height - 45
 
                     MouseArea {
                         anchors.fill: parent
@@ -1290,9 +1294,14 @@ Scope {
                     border.color: "#33ffffff"
                     border.width: 1
                     x: {
+                        var leftX = _ctxMenu.x - width - 6
                         var rightX = _ctxMenu.x + _ctxMenu.width + 6
+                        if (dockRoot.isRight) {
+                            if (leftX >= 4) return leftX
+                            return Math.min(rightX, parent.width - width - 4)
+                        }
                         if (rightX + width <= parent.width - 4) return rightX
-                        return Math.max(4, _ctxMenu.x - width - 6)
+                        return Math.max(4, leftX)
                     }
                     y: Math.max(4, Math.min(dockRoot.submenuY, parent.height - height - 4))
 

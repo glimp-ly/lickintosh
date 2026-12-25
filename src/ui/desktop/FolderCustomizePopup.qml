@@ -16,18 +16,21 @@ Item {
     readonly property string activeTag: root.currentStyle.tag || ""
     readonly property string activeEmblem: root.currentStyle.emblem || ""
     property bool customColorOpen: false
+    property string emojiQuery: ""
 
     readonly property var extraColors: ["#ff2d55", "#ff6b35", "#34c759", "#00c7be", "#32ade6", "#5856d6", "#af52de", "#a2845e"]
-    readonly property var emblems: [
-        "", "\u2b50", "\u2764\ufe0f", "\ud83d\udd25", "\u26a1", "\ud83d\ude80", "\ud83c\udfa8", "\ud83c\udfb5",
-        "\ud83d\udcf7", "\ud83c\udfac", "\ud83d\udcbb", "\ud83d\udee0\ufe0f", "\ud83d\udcda", "\ud83d\udcdd", "\ud83d\udce6", "\ud83d\udd12",
-        "\ud83c\udfae", "\ud83c\udf0d", "\ud83c\udfe0", "\ud83d\udcbc", "\ud83e\udde0", "\ud83e\udd13", "\ud83d\udc4d", "\ud83d\udc4b",
-        "\ud83c\udf19", "\u2600\ufe0f", "\ud83c\udf3f", "\ud83c\udf4e", "\ud83d\udc8e", "\ud83c\udfc6", "\ud83c\udfaf", "\ud83d\udca1"
-    ]
+    readonly property var emblems: [""].concat(Emojis.search(root.emojiQuery, 120).map(function(e) { return e[0] }))
 
     anchors.fill: parent
     visible: root.target !== null
     z: 950
+
+    onTargetChanged: {
+        if (root.target !== null) {
+            root.emojiQuery = ""
+            _emojiSearch.text = ""
+        }
+    }
 
     MouseArea {
         anchors.fill: parent
@@ -36,9 +39,11 @@ Item {
 
     Item {
         id: card
+        readonly property point pos: DesktopFiles.popupPos(root.target, width, height, root.width, root.height)
+        x: pos.x
+        y: pos.y
         width: 316
-        height: Math.min(440, root.height - 80)
-        anchors.centerIn: parent
+        height: Math.min(460, root.height - 80)
 
         BoxGlass {
             anchors.fill: parent
@@ -218,6 +223,39 @@ Item {
                 color: "#22ffffff"
             }
 
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 30
+                radius: 8
+                color: "#1affffff"
+                border.width: 1
+                border.color: _emojiSearch.activeFocus ? Theme.accent : "#20ffffff"
+
+                TextInput {
+                    id: _emojiSearch
+                    anchors.fill: parent
+                    anchors.leftMargin: 10
+                    anchors.rightMargin: 10
+                    verticalAlignment: TextInput.AlignVCenter
+                    color: "#ffffff"
+                    font.pixelSize: 12
+                    font.family: "SF Pro Text"
+                    selectByMouse: true
+                    onTextChanged: root.emojiQuery = text
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.left: parent.left
+                    anchors.leftMargin: 10
+                    visible: _emojiSearch.text === ""
+                    text: I18n.tr("Rechercher un emoji")
+                    color: "#80ffffff"
+                    font.pixelSize: 12
+                    font.family: "SF Pro Text"
+                }
+            }
+
             Flickable {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -244,8 +282,21 @@ Item {
                             border.width: picked ? 1 : 0
                             border.color: "#55ffffff"
 
+                            Image {
+                                id: _emIco
+                                anchors.centerIn: parent
+                                width: 24
+                                height: 24
+                                visible: modelData !== "" && status === Image.Ready
+                                source: root.visible && modelData !== "" ? Emojis.cdnUrl(modelData) : ""
+                                fillMode: Image.PreserveAspectFit
+                                asynchronous: true
+                                smooth: true
+                            }
+
                             Text {
                                 anchors.centerIn: parent
+                                visible: modelData === "" || _emIco.status !== Image.Ready
                                 text: modelData === "" ? "\u2205" : modelData
                                 font.pixelSize: modelData === "" ? 16 : 20
                                 color: modelData === "" ? "#99ffffff" : "#ffffff"

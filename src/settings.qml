@@ -59,6 +59,7 @@ FloatingWindow {
             title: I18n.tr("Système"),
             items: [
                 { name: "Général",                  icon: "settings/general.svg",       component: "GeneralPage", implemented: true },
+                { name: "Raccourcis",               icon: "settings/accessibility.svg", component: "ShortcutsPage", implemented: true },
                 { name: "Apparence",                 icon: "settings/appearance.svg",    component: "AppearancePage", implemented: true },
                 { name: "IA",                         icon: "ai.svg",                     component: "AiSettingsPage", implemented: true },
                 { name: "Control Center",             icon: "control-center.svg",         component: "ControlCenterPage", implemented: true },
@@ -540,6 +541,7 @@ FloatingWindow {
                                 case "TopBarPage":    return _topbarComp
                                 case "DockPage":      return _dockComp
                                 case "GeneralPage":   return _generalComp
+                                case "ShortcutsPage": return _shortcutsComp
                                 case "AiSettingsPage": return _aiComp
                                 case "ControlCenterPage": return _ccPageComp
                                 case "MonitorsPage": return _monitorsComp
@@ -564,6 +566,7 @@ FloatingWindow {
     Component { id: _topbarComp; TopBarPage {} }
     Component { id: _dockComp;   DockPage {} }
     Component { id: _generalComp; GeneralPage {} }
+    Component { id: _shortcutsComp; ShortcutsPage {} }
     Component { id: _aiComp; AiSettingsPage {} }
     Component { id: _ccPageComp; ControlCenterPage {} }
     Component { id: _monitorsComp; MonitorsPage {} }

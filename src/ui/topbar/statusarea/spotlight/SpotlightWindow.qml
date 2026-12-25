@@ -9,7 +9,6 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import qs.components.glass
 import qs.services
-import "SpotlightEmojiData.js" as EmojiData
 import "SpotlightCalc.js" as Calc
 import "SpotlightUnits.js" as Units
 import "SpotlightFrecency.js" as Frecency
@@ -409,28 +408,28 @@ Scope {
 
     function refreshUserActions() { userActionsProc.running = true }
 
-    readonly property var allActions: root.systemActions.concat(root.userActions).filter(function(a) {
+    readonly property var allActions: root.systemActions.concat(root.userActions).concat(
+        ShortcutsState.items.map(function(s) {
+            return {
+                title: s.name,
+                description: I18n.tr("Raccourci personnalisé"),
+                icon: "notch/command.svg",
+                cmd: s.command,
+                keywords: [String(s.name || "").toLowerCase()]
+            }
+        })
+    ).filter(function(a) {
         return ShellConfig.options.spotlight.disabledActions.indexOf(a.title) === -1
     })
 
-    function emojiCdnUrl(emoji) {
-        var codes = []
-        var arr = Array.from(emoji)
-        for (var i = 0; i < arr.length; i++) {
-            var cp = arr[i].codePointAt(0)
-            if (cp === 0xFE0F) continue
-            codes.push(cp.toString(16))
-        }
-        return "https://cdn.jsdelivr.net/npm/emoji-datasource-apple@15.1.2/img/apple/64/" + codes.join("-") + ".png"
-    }
-
-    readonly property var calcAliases:   [ShellConfig.options.spotlight.aliases.calc,   "calc "]
-    readonly property var searchAliases: [ShellConfig.options.spotlight.aliases.search, "search "]
-    readonly property var wallAliases:   [ShellConfig.options.spotlight.aliases.wall,   "wall"]
-    readonly property var emojiAliases:  [ShellConfig.options.spotlight.aliases.emoji,  "emoji "]
-    readonly property var shellAliases:  [ShellConfig.options.spotlight.aliases.sh,     "sh "]
-    readonly property var todoAliases:   [ShellConfig.options.spotlight.aliases.todo,   "todo "]
-    readonly property var prefixWords:   ["calc ", "search ", "wall", "emoji ", "sh ", "todo "]
+    readonly property var calcAliases:      [ShellConfig.options.spotlight.aliases.calc,   "calc "]
+    readonly property var searchAliases:    [ShellConfig.options.spotlight.aliases.search, "search "]
+    readonly property var wallAliases:      [ShellConfig.options.spotlight.aliases.wall,   "wall"]
+    readonly property var emojiAliases:     [ShellConfig.options.spotlight.aliases.emoji,  "emoji "]
+    readonly property var shellAliases:     [ShellConfig.options.spotlight.aliases.sh,     "sh "]
+    readonly property var todoAliases:      [ShellConfig.options.spotlight.aliases.todo,   "todo "]
+    readonly property var translateAliases: ["tr ", "traduire "]
+    readonly property var prefixWords:      ["calc ", "search ", "wall", "emoji ", "sh ", "todo ", "tr "]
 
     function extractRest(sub, aliases) {
         var lower = sub.toLowerCase()
@@ -983,15 +982,46 @@ Scope {
                                     var emojiRest = root.extractRest(sub, root.emojiAliases)
                                     if (emojiRest !== null) {
                                         var eq = emojiRest.trim().toLowerCase()
-                                        var edata = EmojiData.list()
-                                        for (var ei = 0; ei < edata.length && out.length < 40; ei++) {
+                                        var edata = Emojis.search(eq, 40)
+                                        for (var ei = 0; ei < edata.length; ei++) {
                                             var erow = edata[ei]
-                                            if (eq === "" || erow[1].indexOf(eq) !== -1 || erow[2].indexOf(eq) !== -1) {
-                                                out.push({ title: erow[1], description: "Emoji · Entrée pour copier", isEmoji: true, value: erow[0], emojiUrl: root.emojiCdnUrl(erow[0]) })
-                                            }
+                                            out.push({ title: erow[1], description: "Emoji · Entrée pour copier", isEmoji: true, value: erow[0], emojiUrl: Emojis.cdnUrl(erow[0]) })
                                         }
                                     }
                                     else {
+                                        var trRest = root.extractRest(sub, root.translateAliases)
+                                        if (trRest !== null) {
+                                            var trRaw = trRest.trim()
+                                            if (trRaw === "") {
+                                                out.push({ title: I18n.tr("Traduction"), description: "Prefix: >tr [langue] texte", icon: "notch/globe.svg", dummy: true, targetPrefix: ">tr " })
+                                            } else if (!TranslationState.available) {
+                                                out.push({ title: I18n.tr("translate-shell (trans) n'est pas installé"), description: I18n.tr("Installez le paquet translate-shell pour traduire depuis Spotlight"), icon: "notch/globe.svg", dummy: true })
+                                            } else {
+                                                var trLangs = ["en", "fr", "es", "de", "it", "pt", "nl", "ru", "ja", "zh", "ar", "no"]
+                                                var trTarget = "en"
+                                                var trText = trRaw
+                                                var sp = trRaw.indexOf(" ")
+                                                if (sp > 0) {
+                                                    var firstWord = trRaw.slice(0, sp).toLowerCase()
+                                                    if (trLangs.indexOf(firstWord) !== -1) {
+                                                        trTarget = firstWord
+                                                        trText = trRaw.slice(sp + 1).trim()
+                                                    }
+                                                }
+                                                if (trText !== "") {
+                                                    Qt.callLater(function() { TranslationState.request(trText, trTarget) })
+                                                    var ready = TranslationState.lastQuery === trText && TranslationState.targetLang === trTarget && TranslationState.lastResult !== ""
+                                                    out.push({
+                                                        title: ready ? TranslationState.lastResult : I18n.tr("Traduction…"),
+                                                        description: I18n.tr("Traduction · Entrée pour copier"),
+                                                        icon: "notch/globe.svg",
+                                                        isTranslate: true,
+                                                        value: ready ? TranslationState.lastResult : ""
+                                                    })
+                                                }
+                                            }
+                                        }
+                                        else {
                                         var shellRest = root.extractRest(sub, root.shellAliases)
                                         if (shellRest !== null) {
                                             var scmd = shellRest.trim()
@@ -1028,6 +1058,7 @@ Scope {
                                                     out.push({ title: "Recherche", description: "Prefix: >? ou >search",  icon: "internet-web-browser",   dummy: true, targetPrefix: ">search " })
                                                     out.push({ title: "Fonds d'écran",   description: "Prefix: >~ ou >wall",    icon: "image-x-generic",        dummy: true, targetPrefix: ">wall " })
                                                     out.push({ title: "Emoji",           description: "Prefix: >: ou >emoji",   icon: "face-smile",             dummy: true, targetPrefix: ">emoji " })
+                                                    out.push({ title: I18n.tr("Traduction"), description: "Prefix: >tr [langue] texte", icon: "notch/globe.svg", dummy: true, targetPrefix: ">tr " })
                                                     out.push({ title: "Commande shell",  description: "Prefix: >$ ou >sh",      icon: "utilities-terminal",     dummy: true, targetPrefix: ">sh " })
                                                     out.push({ title: "Todo",            description: "Prefix: >+ ou >todo — vide pour voir la liste",    icon: "notch/check-circle.svg",               dummy: true, targetPrefix: ">todo " })
                                                 }
@@ -1043,6 +1074,7 @@ Scope {
                                                 })
                                                 for (var j = 0; j < sys2.length; j++) out.push(sys2[j])
                                             }
+                                        }
                                         }
                                     }
                                 }
@@ -1097,6 +1129,7 @@ Scope {
                     if (a.clipFile) return I18n.tr("Copier")
                     if (a.clipImage) return I18n.tr("Copier")
                     if (a.isEmoji) return I18n.tr("Copier")
+                    if (a.isTranslate) return I18n.tr("Copier")
                     if (a.isShellCmd) return I18n.tr("Exécuter")
                     if (a.isTodoAdd) return I18n.tr("Enregistrer")
                     if (a.isTodoItem) return a.todoDone ? I18n.tr("Supprimer") : I18n.tr("Marquer fait")

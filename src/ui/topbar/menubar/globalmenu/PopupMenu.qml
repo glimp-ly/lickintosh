@@ -13,6 +13,7 @@ Scope {
     id: root
 
     property bool opened: false
+    property bool isSub: false
     property int xPos: 0
     property int yPos: 36
     property list<var> items: []
@@ -108,8 +109,20 @@ Scope {
 
                 BoxGlass {
                     id: menuContainer
-                    x: root.xPos
-                    y: root.yPos
+                    x: root.isSub
+                        ? (root.xPos + 6 + width <= screen.width - 8 ? root.xPos + 6 : Math.max(8, root.xPos - 2 * width - 6))
+                        : StatusLayout.isLeftBar
+                            ? (StatusLayout.edgeInset + 6)
+                            : StatusLayout.isRightBar
+                                ? Math.max(8, screen.width - StatusLayout.edgeInset - 6 - width)
+                                : Math.max(8, Math.min(root.xPos, screen.width - width - 8))
+                    y: root.isSub
+                        ? Math.max(8, Math.min(root.yPos, screen.height - height - 8))
+                        : StatusLayout.isBottomBar
+                            ? Math.max(8, screen.height - StatusLayout.edgeInset - 4 - height)
+                            : StatusLayout.isVerticalBar
+                                ? Math.max(8, Math.min(root.yPos - 14, screen.height - height - 8))
+                                : (StatusLayout.edgeInset + 4)
                     width: 300
                     height: itemsColumn.implicitHeight + 12
                     z: 1
@@ -119,7 +132,11 @@ Scope {
                     light: "#14ffffff"
                     opacity:         (root.opened && panel.entered) ? 1 : 0
                     scale:           (root.opened && panel.entered) ? 1 : 0.95
-                    transformOrigin: Item.Top
+                    transformOrigin: root.isSub ? Item.TopLeft
+                                   : StatusLayout.isBottomBar ? Item.Bottom
+                                   : StatusLayout.isLeftBar ? Item.Left
+                                   : StatusLayout.isRightBar ? Item.Right
+                                   : Item.Top
                     Behavior on opacity { NumberAnimation { duration: ShellMotion.fade(); easing.type: Easing.BezierSpline; easing.bezierCurve: ShellMotion.effectsCurve } }
                     Behavior on scale { NumberAnimation { duration: ShellMotion.fade(); easing.type: Easing.BezierSpline; easing.bezierCurve: ShellMotion.effectsCurve } }
 
@@ -243,6 +260,7 @@ Scope {
         active: root.subKeep && presence.present
         source: "PopupMenu.qml"
         onLoaded: {
+            item.isSub = true
             item.opened = Qt.binding(function() { return root.subIndex !== -1 })
             item.xPos = Qt.binding(function() { return root.subX })
             item.yPos = Qt.binding(function() { return root.subY })

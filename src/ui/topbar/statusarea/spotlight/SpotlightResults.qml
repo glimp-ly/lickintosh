@@ -90,6 +90,11 @@ ListView {
             } else if (row.modelData.isEmoji) {
                 Quickshell.execDetached(["sh", "-c", "printf '%s' " + root.shQuote(row.modelData.value) + " | wl-copy"])
                 root.itemClicked(row.modelData)
+            } else if (row.modelData.isTranslate) {
+                if (row.modelData.value) {
+                    Quickshell.execDetached(["sh", "-c", "printf '%s' " + root.shQuote(row.modelData.value) + " | wl-copy"])
+                    root.itemClicked(row.modelData)
+                }
             } else if (row.modelData.isShellCmd) {
                 root.shellCmdRequested(row.modelData.value)
             } else if (row.modelData.isTodoAdd) {

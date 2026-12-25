@@ -71,6 +71,11 @@ GridLayout {
         }
     }
 
+    function anchorOf(item) {
+        if (root.vertical) return Math.round(item.mapToItem(null, item.width / 2, item.height / 2).y)
+        return Math.round(item.mapToItem(null, item.width, 0).x)
+    }
+
     function recalcOther() {
         var w = 0
         var n = 0
@@ -145,7 +150,7 @@ GridLayout {
                 id: systemTray
                 anchors.fill: parent
                 hostWindow: root.hostWindow
-                maxWidth: Math.max(60, root.barWidth / 2 - root.otherWidth - root.spacing)
+                maxWidth: Math.max(60, root.barWidth / 2 - root.otherWidth - root.columnSpacing)
             }
         }
     }
@@ -174,7 +179,8 @@ GridLayout {
             Volume {
                 id: volumeIcon
                 anchors.fill: parent
-                onToggleVolume: (x) => root.toggleVolume(x)
+                vertical: root.vertical
+                onToggleVolume: (x, y) => root.toggleVolume(root.vertical ? y : x)
             }
         }
     }
@@ -183,13 +189,14 @@ GridLayout {
         id: batteryComp
 
         Item {
-            implicitWidth:  batteryIcon.visible ? batteryIcon.implicitWidth : 0
-            implicitHeight: batteryIcon.implicitHeight
+            implicitWidth:  ShellConfig.options.topbar.batteryVisible ? batteryIcon.implicitWidth : 0
+            implicitHeight: ShellConfig.options.topbar.batteryVisible ? batteryIcon.implicitHeight : 0
 
             Battery {
                 id: batteryIcon
                 anchors.fill: parent
-                onToggleBattery: (x) => root.toggleBattery(x)
+                vertical: root.vertical
+                onToggleBattery: (x, y) => root.toggleBattery(root.vertical ? y : x)
             }
         }
     }
@@ -208,7 +215,7 @@ GridLayout {
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: root.toggleBluetooth(btIcon.mapToItem(null, btIcon.width, 0).x)
+                    onClicked: root.toggleBluetooth(root.anchorOf(btIcon))
                 }
             }
         }
@@ -228,7 +235,7 @@ GridLayout {
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: root.toggleWifi(wifiIcon.mapToItem(null, wifiIcon.width, 0).x)
+                    onClicked: root.toggleWifi(root.anchorOf(wifiIcon))
                 }
             }
         }
@@ -432,7 +439,7 @@ GridLayout {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: root.toggleDisplay(_dispItem.mapToItem(null, _dispItem.width, 0).x)
+                onClicked: root.toggleDisplay(root.anchorOf(_dispItem))
             }
         }
     }
@@ -500,7 +507,7 @@ GridLayout {
             MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
-                onClicked: root.toggleMirror(_mir.mapToItem(null, _mir.width, 0).x)
+                onClicked: root.toggleMirror(root.anchorOf(_mir))
             }
 
             Process {

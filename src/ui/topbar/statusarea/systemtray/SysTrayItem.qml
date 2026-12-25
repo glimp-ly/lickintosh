@@ -38,7 +38,9 @@ MouseArea {
     }
 
     function openContextMenu(x) {
-        root.contextMenuX = root.mapToItem(null, x, 0).x
+        root.contextMenuX = StatusLayout.isVerticalBar
+            ? Math.round(root.mapToItem(null, 0, root.height / 2).y)
+            : root.mapToItem(null, x, 0).x
         root.contextMenuOpen = true
     }
 

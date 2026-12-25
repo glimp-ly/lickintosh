@@ -103,48 +103,55 @@ Item {
             }
         }
 
-        Text {
+        Item {
             visible: root.fileIsDir && root.emblem !== ""
             anchors.centerIn: parent
             anchors.verticalCenterOffset: 3
-            text: root.emblem
-            font.pixelSize: 22
-            color: Qt.rgba(0, 0, 0, 0.55)
+            width: 24
+            height: 24
+
+            Image {
+                id: _embImg
+                anchors.fill: parent
+                source: root.emblem !== "" ? Emojis.cdnUrl(root.emblem) : ""
+                fillMode: Image.PreserveAspectFit
+                asynchronous: true
+                smooth: true
+                visible: status === Image.Ready
+            }
+
+            Text {
+                anchors.centerIn: parent
+                visible: _embImg.status !== Image.Ready
+                text: root.emblem
+                font.pixelSize: 20
+                color: Qt.rgba(0, 0, 0, 0.55)
+            }
         }
     }
 
-    Row {
+    function escapeHtml(s) {
+        return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    }
+
+    Text {
         anchors.top: glyphBox.bottom
         anchors.topMargin: 4
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: 4
+        width: Math.min(implicitWidth, root.width - 8)
         visible: !root.editing
-
-        Rectangle {
-            visible: root.tagColor !== ""
-            width: 8
-            height: 8
-            radius: 4
-            color: root.tagColor !== "" ? root.tagColor : "transparent"
-            border.width: 1
-            border.color: Qt.rgba(1, 1, 1, 0.45)
-            anchors.verticalCenter: parent.verticalCenter
-        }
-
-        Text {
-            width: Math.min(implicitWidth, root.width - (root.tagColor !== "" ? 20 : 8))
-            horizontalAlignment: Text.AlignHCenter
-            text: DesktopFiles.labelFor(root.fileName)
-            wrapMode: Text.Wrap
-            maximumLineCount: 2
-            elide: Text.ElideRight
-            color: "#ffffff"
-            style: Text.Outline
-            styleColor: Qt.rgba(0, 0, 0, 0.55)
-            font.pixelSize: 12
-            font.family: "SF Pro Text"
-            renderType: Text.NativeRendering
-        }
+        horizontalAlignment: Text.AlignHCenter
+        textFormat: Text.StyledText
+        text: (root.tagColor !== "" ? "<font color=\"" + root.tagColor + "\">\u25CF</font> " : "") + root.escapeHtml(DesktopFiles.labelFor(root.fileName))
+        wrapMode: Text.Wrap
+        maximumLineCount: 2
+        elide: Text.ElideRight
+        color: "#ffffff"
+        style: Text.Outline
+        styleColor: Qt.rgba(0, 0, 0, 0.55)
+        font.pixelSize: 12
+        font.family: "SF Pro Text"
+        renderType: Text.NativeRendering
     }
 
     Rectangle {
@@ -174,13 +181,13 @@ Item {
             font.family: "SF Pro Text"
             renderType: Text.NativeRendering
             onAccepted: {
-                DesktopFiles.rename(root.filePath, renameInput.text)
+                DesktopFiles.rename(root.filePath, renameInput.text, root.fileIsDir)
                 DesktopFiles.renaming = ""
             }
             Keys.onEscapePressed: DesktopFiles.renaming = ""
             onActiveFocusChanged: {
                 if (renameInput.activeFocus || !root.editing) return
-                DesktopFiles.rename(root.filePath, renameInput.text)
+                DesktopFiles.rename(root.filePath, renameInput.text, root.fileIsDir)
                 DesktopFiles.renaming = ""
             }
         }

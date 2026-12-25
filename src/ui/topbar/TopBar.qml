@@ -7,6 +7,7 @@ import Quickshell
 import qs.services
 import qs.components.glass
 import qs.ui.topbar.menubar
+import qs.ui.topbar.menubar.globalmenu
 import qs.ui.topbar.notch
 import qs.ui.topbar.statusarea
 import qs.ui.topbar.statusarea.notifcenter
@@ -32,7 +33,7 @@ Rectangle {
     property bool spotlightOpened:  false
     property int  notifUnreadCount: 0
 
-    readonly property alias notchExpandedPanel: notchPill
+    readonly property Item notchExpandedPanel: notchHost.pill
 
     readonly property color themeBackground: "transparent"
     readonly property int   themeHeight:     32
@@ -56,28 +57,35 @@ Rectangle {
     anchors.rightMargin:  root.floating && !StatusLayout.isLeftBar ? (root.vertical ? 6 : 10) : 0
 
 
-    readonly property real notchZoneLeft:  root.themeMargin + menuBarItem.width
-    readonly property real notchZoneRight: root.width - root.themeMargin - statusAreaItem.width
-
-    readonly property bool notchEnabled: ShellConfig.options.topbar.notchVisible && !root.vertical
-
-    onNotchEnabledChanged: {
-        if (!notchEnabled && NotchState.expanded) NotchState.toggleExpanded()
+    property bool entered: false
+    Timer {
+        interval: 40
+        running: true
+        onTriggered: root.entered = true
     }
-
-    Binding {
-        target: NotchState
-        property: "topbarZoneWidth"
-        value: root.notchZoneRight - root.notchZoneLeft
-    }
-
-    Connections {
-        target: root.notifServer
-        function onNotification(notification) {
-            if (NotifService.dndEnabled || !root.notchEnabled) return
-            NotchState.notifyIncoming(notification.appName, notification.summary, notification.appIcon)
+    property real slideOffset: (!root.entered || StatusLayout.barHidden) ? (StatusLayout.barThickness + 16) : 0
+    Behavior on slideOffset {
+        NumberAnimation {
+            duration: ShellMotion.spatial()
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: ShellMotion.spatialCurve
         }
     }
+    transform: Translate {
+        x: StatusLayout.isLeftBar ? -root.slideOffset : (StatusLayout.isRightBar ? root.slideOffset : 0)
+        y: StatusLayout.isTopBar ? -root.slideOffset : (StatusLayout.isBottomBar ? root.slideOffset : 0)
+    }
+    opacity: (!root.entered || StatusLayout.barHidden) ? 0 : 1
+    Behavior on opacity {
+        NumberAnimation {
+            duration: ShellMotion.fade()
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: ShellMotion.effectsCurve
+        }
+    }
+
+    readonly property real notchZoneLeft:  root.themeMargin + menuBarItem.width
+    readonly property real notchZoneRight: root.width - root.themeMargin - statusAreaItem.width
 
     Rectangle {
         anchors.fill: parent
@@ -184,6 +192,11 @@ Rectangle {
             }
         }
 
+        GlobalMenuBar {
+            vertical: true
+            Layout.alignment: Qt.AlignHCenter
+        }
+
         Item { Layout.fillHeight: true }
 
         StatusArea {
@@ -206,115 +219,15 @@ Rectangle {
         }
     }
 
-    readonly property bool notchIdle:      NotchState.visualState === "idle"
-    readonly property bool notchPeek:      NotchState.visualState === "peek"
-    readonly property bool notchExpanded:  NotchState.expanded
-    readonly property bool notchDashboard: root.notchExpanded && !NotchState.hasUrgentActivity
-
-    readonly property real notchTargetWidth: root.notchDashboard ? Math.min(1200, root.width - 2 * root.themeMargin)
-                                            : root.notchExpanded   ? 440
-                                            : root.notchPeek       ? Math.min(260, root.notchZoneRight - root.notchZoneLeft - 24)
-                                            : NotchState.primaryKind === "media" ? 156
-                                                                    : 130
-    readonly property real notchTargetHeight: root.notchDashboard ? 270
-                                             : root.notchExpanded   ? 300
-                                             : root.notchPeek       ? 40
-                                                                     : 26
-
-    property real expandedWidth: 1200
-    property real expandedHeight: 270
-
-    Binding { target: root; property: "expandedWidth";  value: root.notchTargetWidth;  when: root.notchExpanded }
-    Binding { target: root; property: "expandedHeight"; value: root.notchTargetHeight; when: root.notchExpanded }
-
-    readonly property real notchTargetRadius: root.notchExpanded ? 26
-                                             : root.notchPeek     ? 20
-                                                                   : 13
-
-    Rectangle {
-        id: notchPill
-        visible: root.notchEnabled
-        readonly property real _safeHalfWidth: 65
-        readonly property real notchCenterX: Math.max(root.notchZoneLeft + _safeHalfWidth,
-                                                        Math.min(root.width / 2, root.notchZoneRight - _safeHalfWidth))
-        x: notchCenterX - width / 2
-        y: StatusLayout.isBottomBar ? (root.height - height - (root.themeHeight - 26) / 2) : ((root.themeHeight - 26) / 2)
-        width:  root.notchTargetWidth
-        height: root.notchTargetHeight
-        radius: root.notchTargetRadius
-        color:  "#0A0A0A"
-        clip:   true
-
-        Behavior on width  { NumberAnimation { duration: ShellMotion.spatial(); easing.type: Easing.BezierSpline; easing.bezierCurve: ShellMotion.spatialCurve } }
-        Behavior on height { NumberAnimation { duration: ShellMotion.spatial(); easing.type: Easing.BezierSpline; easing.bezierCurve: ShellMotion.spatialCurve } }
-        Behavior on radius { NumberAnimation { duration: ShellMotion.spatial(); easing.type: Easing.BezierSpline; easing.bezierCurve: ShellMotion.spatialCurve } }
-
-        FadeLoader {
-            anchors.fill: parent
-            anchors.margins: 4
-            shouldBeActive: !root.notchExpanded
-            fadeDuration: ShellMotion.effects()
-            fadeCurve: ShellMotion.effectsCurve
-            enterDelay: ShellMotion.spatial(0.4)
-            sourceComponent: NotchPill { peek: root.notchPeek }
-        }
-
-        FadeLoader {
-            width: root.expandedWidth - 32
-            height: root.expandedHeight - 32
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.top: parent.top
-            anchors.topMargin: 16
-            shouldBeActive: root.notchExpanded
-            fadeDuration: ShellMotion.effects()
-            fadeCurve: ShellMotion.effectsCurve
-            enterDelay: ShellMotion.spatial(0.3)
-            sourceComponent: NotchExpandedContent {}
-        }
-
-        MouseArea {
-            anchors.fill: parent
-            enabled: !root.notchExpanded
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onEntered: NotchState.setHovered(true)
-            onExited:  NotchState.setHovered(false)
-            onClicked: NotchState.toggleExpanded()
-        }
-    }
-
-    component FadeLoader: Loader {
-        id: fl
-        property bool shouldBeActive: false
-        property int fadeDuration: 200
-        property int enterDelay: 0
-        property var fadeCurve: [0.34, 0.8, 0.34, 1, 1, 1]
-
-        active: false
-        opacity: 0
-
-        states: State {
-            name: "active"
-            when: fl.shouldBeActive
-            PropertyChanges { fl.opacity: 1; fl.active: true }
-        }
-
-        transitions: [
-            Transition {
-                from: ""; to: "active"
-                SequentialAnimation {
-                    PropertyAction { property: "active" }
-                    NumberAnimation { property: "opacity"; from: 0; to: 0; duration: fl.enterDelay }
-                    NumberAnimation { property: "opacity"; duration: fl.fadeDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: fl.fadeCurve }
-                }
-            },
-            Transition {
-                from: "active"; to: ""
-                SequentialAnimation {
-                    NumberAnimation { property: "opacity"; duration: fl.fadeDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: fl.fadeCurve }
-                    PropertyAction { property: "active" }
-                }
-            }
-        ]
+    NotchHost {
+        id: notchHost
+        anchors.fill: parent
+        hostActive: !root.vertical && StatusLayout.notchInBar
+        zoneLeft: root.notchZoneLeft
+        zoneRight: root.notchZoneRight
+        edge: StatusLayout.isBottomBar ? "bottom" : "top"
+        topOffset: (root.themeHeight - 26) / 2
+        themeMargin: root.themeMargin
+        notifServer: root.notifServer
     }
 }

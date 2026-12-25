@@ -361,13 +361,15 @@ Scope {
                     onDropped: function(centerX, centerY) { stage.dropIcon(icon.fileName, centerX, centerY) }
                     onContextRequested: function(x, y) {
                         if (!icon.selected) DesktopFiles.selectOnly(icon.filePath)
+                        var iconPt = icon.mapToItem(null, 0, 0)
                         menu.target = {
                             kind: "icon",
                             path: icon.filePath,
                             name: icon.fileName,
                             isDir: icon.fileIsDir,
                             size: icon.fileSize,
-                            modified: icon.fileModified
+                            modified: icon.fileModified,
+                            rect: { x: iconPt.x, y: iconPt.y, w: icon.width, h: icon.height }
                         }
                         var p = stage.mapToItem(menu, x, y)
                         menu.openAt(p.x, p.y, DesktopFiles.fileMenu(menu.target, DesktopFiles.selection.length))
@@ -566,7 +568,9 @@ Scope {
             }
 
             Item {
-                anchors.centerIn: parent
+                readonly property point pos: DesktopFiles.popupPos(DesktopFiles.infoTarget, width, height, parent.width, parent.height)
+                x: pos.x
+                y: pos.y
                 width: 330
                 height: infoColumn.implicitHeight + 36
 
@@ -688,7 +692,7 @@ Scope {
 
             Item {
                 anchors.centerIn: parent
-                width: 340
+                width: 390
                 height: _confCol.implicitHeight + 36
 
                 BoxGlass {
@@ -727,7 +731,7 @@ Scope {
                     Text {
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
-                        text: DesktopFiles.renameConflict ? I18n.tr("Un élément nommé « %1 » existe déjà sur le bureau. Voulez-vous le remplacer ?").split("%1").join(DesktopFiles.renameConflict.newName) : ""
+                        text: DesktopFiles.renameConflict ? I18n.tr("« %1 » existe déjà sur le bureau. Voulez-vous le remplacer ?").split("%1").join(DesktopFiles.renameConflict.newName) : ""
                         color: Theme.isLight ? Qt.rgba(0, 0, 0, 0.72) : Qt.rgba(1, 1, 1, 0.78)
                         font.pixelSize: 13
                         font.family: "SF Pro Text"
@@ -758,6 +762,28 @@ Scope {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: DesktopFiles.cancelRenameConflict()
+                            }
+                        }
+
+                        Rectangle {
+                            implicitWidth: _cKeepTxt.implicitWidth + 20
+                            implicitHeight: 30
+                            radius: 9
+                            color: Theme.isLight ? "#18000000" : "#20ffffff"
+
+                            Text {
+                                id: _cKeepTxt
+                                anchors.centerIn: parent
+                                text: I18n.tr("Conserver les deux")
+                                color: Theme.isLight ? "#1c1c1e" : "#ffffff"
+                                font.pixelSize: 13
+                                font.family: "SF Pro Text"
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: DesktopFiles.keepBothRename()
                             }
                         }
 

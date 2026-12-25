@@ -13,6 +13,7 @@ import qs.ui.topbar.statusarea.display
 import qs.ui.topbar.statusarea.controlcenter.panels
 import qs.ui.topbar.statusarea.notifcenter
 import qs.ui.topbar
+import qs.ui.topbar.notch
 import qs.ui.topbar.statusarea.controlcenter
 import qs.ui.topbar.menubar.applemenu
 import qs.ui.dock
@@ -79,6 +80,10 @@ ShellRoot {
             appRoot.topBarsReady = false
             Qt.callLater(function() { appRoot.topBarsReady = true })
         }
+        function onNotchPosChanged() {
+            appRoot.topBarsReady = false
+            Qt.callLater(function() { appRoot.topBarsReady = true })
+        }
     }
 
     // One focus grab shared by every top bar. Each screen's bar used to carry its
@@ -87,8 +92,36 @@ ShellRoot {
     // the notch a few ms after it started opening.
     HyprlandFocusGrab {
         active: NotchState.expanded
-        windows: topBars.instances
+        windows: topBars.instances.concat(notchBars.instances)
         onCleared: NotchState.close()
+    }
+
+    Variants {
+        id: notchBars
+        model: (appRoot.interfaceShown && appRoot.topBarsReady && !StatusLayout.notchInBar) ? Quickshell.screens : []
+
+        PanelWindow {
+            required property var modelData
+            screen: modelData
+            anchors { top: true; bottom: true; left: true; right: true }
+            color: "transparent"
+            exclusionMode: ExclusionMode.Ignore
+            WlrLayershell.layer: WlrLayer.Top
+            WlrLayershell.namespace: "quickshell:notch"
+            WlrLayershell.keyboardFocus: NotchState.expanded ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+            mask: Region { item: _nh.pill }
+
+            NotchHost {
+                id: _nh
+                anchors.fill: parent
+                hostActive: true
+                edge: StatusLayout.notchPos
+                topOffset: StatusLayout.notchEdgeOffset
+                zoneLeft: 20 + (StatusLayout.isLeftBar ? StatusLayout.edgeInset : 0)
+                zoneRight: width - 20 - (StatusLayout.isRightBar ? StatusLayout.edgeInset : 0)
+                notifServer: _globalNotifServer
+            }
+        }
     }
 
     Variants {

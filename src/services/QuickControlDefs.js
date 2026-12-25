@@ -136,21 +136,6 @@ function defs(tr) {
             title: "Raccourcis", icon: "notch/command.svg", category: "utilities", kind: "action", internal: "shortcuts",
             avail: "true",
             cmd: "true"
-        },
-        weatherTileWidget: {
-            title: "Météo", icon: "notch/cloud.svg", category: "utilities", kind: "action", internal: "weather",
-            avail: "true",
-            cmd: "true"
-        },
-        translateTileWidget: {
-            title: "Traduction", icon: "notch/globe.svg", category: "utilities", kind: "action", internal: "translate",
-            avail: "true",
-            cmd: "true"
-        },
-        airpodsWidget: {
-            title: "Audio Bluetooth", icon: "notch/headphones.svg", category: "connectivity", kind: "action", internal: "bluetooth",
-            avail: "command -v bluetoothctl",
-            cmd: "true"
         }
     }
 }

@@ -61,25 +61,12 @@ Singleton {
             SettingsLauncher.open("MonitorsPage")
             return
         }
-        if (c.internal === "bluetooth") {
-            SettingsLauncher.open("BluetoothPage")
-            return
-        }
         if (c.internal === "shortcuts") {
-            SettingsLauncher.open("KeybindsPage")
+            SettingsLauncher.open("ShortcutsPage")
             return
         }
         if (c.internal === "note") {
             WidgetState.openGallery("desktop")
-            return
-        }
-        if (c.internal === "weather") {
-            WeatherState.refresh()
-            Quickshell.execDetached(["sh", "-c", "command -v notify-send >/dev/null 2>&1 && notify-send \"$1\" \"$2\"", "sh", I18n.tr("Météo"), WeatherState.city + " · " + WeatherState.temp + "° " + WeatherState.condition])
-            return
-        }
-        if (c.internal === "translate") {
-            Quickshell.execDetached(["qs", "-c", "lickintosh", "ipc", "call", "spotlight", "toggle"])
             return
         }
         if (c.kind === "memo") {

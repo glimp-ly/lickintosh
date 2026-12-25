@@ -67,7 +67,7 @@ Scope {
                           : StatusLayout.isRightBar ? Math.max(10, screen.width - width - StatusLayout.edgeInset - 8)
                           : Math.min(Math.max(root.xPos - 20, 10), screen.width - width - 10)
                     y:      StatusLayout.isBottomBar   ? Math.max(10, screen.height - height - StatusLayout.edgeInset - 6)
-                          : StatusLayout.isVerticalBar ? Math.max(12, screen.height - height - 16)
+                          : StatusLayout.isVerticalBar ? Math.max(12, Math.min(root.xPos - 24, screen.height - height - 12))
                           : (StatusLayout.edgeInset + 6)
                     width:  320
                     height: loader.item ? loader.item.implicitHeight : 0

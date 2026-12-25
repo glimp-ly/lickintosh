@@ -40,6 +40,53 @@ ContentPage {
             checked: ShellConfig.options.topbar.notchVisible
             onToggled: function(v) { ShellConfig.options.topbar.notchVisible = v }
         }
+
+        CFText {
+            Layout.fillWidth: true
+            visible: ShellConfig.options.topbar.notchVisible
+            text: I18n.tr("Position du notch")
+            font.pixelSize: 13
+            color: Theme.textPrimary
+        }
+
+        Flow {
+            Layout.fillWidth: true
+            visible: ShellConfig.options.topbar.notchVisible
+            spacing: 8
+
+            Repeater {
+                model: [
+                    { id: "auto",   name: I18n.tr("Automatique (suit la barre)") },
+                    { id: "top",    name: I18n.tr("Haut") },
+                    { id: "bottom", name: I18n.tr("Bas") },
+                    { id: "left",   name: I18n.tr("Gauche") },
+                    { id: "right",  name: I18n.tr("Droite") }
+                ]
+
+                Rectangle {
+                    required property var modelData
+                    readonly property bool active: (ShellConfig.options.topbar.notchPosition || "auto") === modelData.id
+                    width: _nPosTxt.implicitWidth + 24
+                    height: 28
+                    radius: 14
+                    color: active ? "#0a84ff" : Theme.fillRow
+
+                    CFText {
+                        id: _nPosTxt
+                        anchors.centerIn: parent
+                        text: parent.modelData.name
+                        font.pixelSize: 13
+                        color: parent.active ? "#ffffff" : Theme.textPrimary
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: ShellConfig.options.topbar.notchPosition = parent.modelData.id
+                    }
+                }
+            }
+        }
     }
 
     ContentSection {

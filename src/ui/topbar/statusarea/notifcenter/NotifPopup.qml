@@ -38,10 +38,14 @@ Scope {
                 color:         "transparent"
                 exclusiveZone: -1
                 mask:          Region { item: _col }
-                anchors { top: true; right: true }
+                anchors {
+                    top: !StatusLayout.isBottomBar
+                    bottom: StatusLayout.isBottomBar
+                    right: true
+                }
 
                 implicitWidth:  root.popupWidth + root.rightMargin
-                implicitHeight: Math.max(1, _col.implicitHeight + root.topOffset + root.gap)
+                implicitHeight: Math.max(1, _col.implicitHeight + (StatusLayout.isBottomBar ? (StatusLayout.edgeInset + 10) : root.topOffset) + root.gap)
 
                 Connections {
                     target: NotifService
@@ -59,10 +63,12 @@ Scope {
 
                 Column {
                     id: _col
-                    anchors.top:         parent.top
-                    anchors.right:       parent.right
-                    anchors.topMargin:   root.topOffset
-                    anchors.rightMargin: root.rightMargin
+                    anchors.top:          StatusLayout.isBottomBar ? undefined : parent.top
+                    anchors.bottom:       StatusLayout.isBottomBar ? parent.bottom : undefined
+                    anchors.right:        parent.right
+                    anchors.topMargin:    StatusLayout.isBottomBar ? 0 : root.topOffset
+                    anchors.bottomMargin: StatusLayout.isBottomBar ? (StatusLayout.edgeInset + 10) : 0
+                    anchors.rightMargin:  root.rightMargin
                     spacing: root.gap
 
                     Repeater {

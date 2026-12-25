@@ -333,22 +333,53 @@ Singleton {
         root.open(path.slice(0, path.lastIndexOf("/")), "")
     }
 
+    function popupPos(target, cw, ch, pw, ph) {
+        if (!target || !target.rect) return Qt.point(Math.round((pw - cw) / 2), Math.round((ph - ch) / 2))
+        var r = target.rect
+        var x = r.x - cw - 12
+        if (x < 12) x = r.x + r.w + 12
+        x = Math.max(12, Math.min(x, pw - cw - 12))
+        var y = Math.max(12, Math.min(r.y, ph - ch - 12))
+        return Qt.point(Math.round(x), Math.round(y))
+    }
+
     Process {
         id: _renameCheck
         property string srcPath: ""
         property string dstPath: ""
         property string oldName: ""
         property string newName: ""
+        property bool isDir: false
         onExited: function(code) {
             if (code === 0) {
                 root.renameConflict = {
                     srcPath: _renameCheck.srcPath,
                     dstPath: _renameCheck.dstPath,
                     oldName: _renameCheck.oldName,
-                    newName: _renameCheck.newName
+                    newName: _renameCheck.newName,
+                    isDir: _renameCheck.isDir
                 }
             } else {
                 root._commitRename(_renameCheck.srcPath, _renameCheck.dstPath, _renameCheck.oldName, _renameCheck.newName, false)
+            }
+        }
+    }
+
+    Process {
+        id: _keepBothProc
+        property string oldName: ""
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var finalName = text.trim()
+                if (finalName === "") return
+                WidgetState.renameIcon(_keepBothProc.oldName, finalName)
+                if (root.folderStyles[_keepBothProc.oldName]) {
+                    var next = Object.assign({}, root.folderStyles)
+                    next[finalName] = next[_keepBothProc.oldName]
+                    delete next[_keepBothProc.oldName]
+                    root.folderStyles = next
+                    root.saveStyles()
+                }
             }
         }
     }
@@ -376,11 +407,36 @@ Singleton {
         root._commitRename(c.srcPath, c.dstPath, c.oldName, c.newName, true)
     }
 
+    function keepBothRename() {
+        var c = root.renameConflict
+        root.renameConflict = null
+        if (!c || _keepBothProc.running) return
+        var base = c.newName
+        var ext = ""
+        if (!c.isDir) {
+            var dot = c.newName.lastIndexOf(".")
+            if (dot > 0) {
+                base = c.newName.slice(0, dot)
+                ext = c.newName.slice(dot)
+            }
+        }
+        var dir = c.dstPath.slice(0, c.dstPath.lastIndexOf("/"))
+        _keepBothProc.oldName = c.oldName
+        _keepBothProc.command = [
+            "sh", "-c",
+            'src="$1"; dir="$2"; base="$3"; ext="$4"; n=2; ' +
+            'while [ -e "$dir/$base $n$ext" ] || [ -L "$dir/$base $n$ext" ]; do n=$((n+1)); done; ' +
+            'mv -T -- "$src" "$dir/$base $n$ext" && printf "%s" "$base $n$ext"',
+            "sh", c.srcPath, dir, base, ext
+        ]
+        _keepBothProc.running = true
+    }
+
     function cancelRenameConflict() {
         root.renameConflict = null
     }
 
-    function rename(path, newName) {
+    function rename(path, newName, isDir) {
         var name = newName.trim()
         if (name === "" || name.indexOf("/") >= 0) return
         var oldName = path.slice(path.lastIndexOf("/") + 1)
@@ -391,6 +447,7 @@ Singleton {
         _renameCheck.dstPath = dst
         _renameCheck.oldName = oldName
         _renameCheck.newName = name
+        _renameCheck.isDir = !!isDir
         _renameCheck.command = ["sh", "-c", '[ -e "$1" ] || [ -L "$1" ]', "sh", dst]
         _renameCheck.running = true
     }
