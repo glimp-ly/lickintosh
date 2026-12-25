@@ -370,7 +370,10 @@ ShellRoot {
         }
     }
 
-    Component.onCompleted: appRoot.decideStartup()
+    Component.onCompleted: {
+        void ResourcesState.cpuPercent
+        appRoot.decideStartup()
+    }
 
     StatusSubMenuWindow {
         opened: appRoot.wifiOpened

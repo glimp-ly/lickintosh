@@ -36,6 +36,11 @@ Singleton {
     property var topMemory: []
     property int topMemoryWatchers: 0
 
+    onTopMemoryWatchersChanged: {
+        if (root.topMemoryWatchers > 0 && root.topMemory.length === 0 && !GameMode.enabled && !_topProc.running)
+            _topProc.running = true
+    }
+
     function _pushHistory(list, value) {
         var next = list.concat([value])
         return next.length > 40 ? next.slice(next.length - 40) : next
@@ -192,7 +197,8 @@ Singleton {
             if (!_cpuProc.running)  _cpuProc.running = true
             if (!_memProc.running)  _memProc.running = true
             if (!_netProc.running)  _netProc.running = true
-            root.batteryHistory = root._pushHistory(root.batteryHistory, NotchState.batteryPercent)
+            if (NotchState.batteryReady)
+                root.batteryHistory = root._pushHistory(root.batteryHistory, NotchState.batteryPercent)
             if (root.topMemoryWatchers > 0 && !_topProc.running) _topProc.running = true
         }
     }

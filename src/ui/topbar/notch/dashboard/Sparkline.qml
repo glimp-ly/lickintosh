@@ -13,6 +13,7 @@ Item {
     onLineColorChanged: canvas.requestPaint()
     onWidthChanged: canvas.requestPaint()
     onHeightChanged: canvas.requestPaint()
+    Component.onCompleted: canvas.requestPaint()
 
     Rectangle {
         anchors.fill: parent
@@ -24,19 +25,34 @@ Item {
         id: canvas
         anchors.fill: parent
         anchors.margins: 4
+        onAvailableChanged: if (available) requestPaint()
         onPaint: {
             var ctx = getContext("2d")
             ctx.reset()
             var v = root.values
-            if (v.length < 2) return
-            var step = width / (v.length - 1)
-            ctx.beginPath()
-            for (var i = 0; i < v.length; i++) {
-                var x = i * step
-                var y = height - height * Math.min(1, Math.max(0, v[i] / 100))
-                if (i === 0) ctx.moveTo(x, y)
-                else ctx.lineTo(x, y)
+            if (!v || v.length === 0 || width <= 0 || height <= 0) return
+
+            function yAt(raw) {
+                var n = Number(raw)
+                if (!isFinite(n)) n = 0
+                return height - height * Math.min(1, Math.max(0, n / 100))
             }
+
+            ctx.beginPath()
+            if (v.length === 1) {
+                var y0 = yAt(v[0])
+                ctx.moveTo(0, y0)
+                ctx.lineTo(width, y0)
+            } else {
+                var step = width / (v.length - 1)
+                for (var i = 0; i < v.length; i++) {
+                    var x = i * step
+                    var y = yAt(v[i])
+                    if (i === 0) ctx.moveTo(x, y)
+                    else ctx.lineTo(x, y)
+                }
+            }
+            ctx.globalAlpha = 1.0
             ctx.strokeStyle = root.lineColor
             ctx.lineWidth = 1.5
             ctx.lineJoin = "round"
