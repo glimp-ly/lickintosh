@@ -1,4 +1,6 @@
 #define _GNU_SOURCE
+#include <errno.h>
+#include <limits.h>
 #include <linux/dma-buf.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -31,29 +33,64 @@ static int                                configured;
 static int                                committed;
 static int                                running = 1;
 
-static void make_window_buffer(void) {
+static int dma_buf_sync(int fd, uint64_t flags) {
+    struct dma_buf_sync sync = {.flags = flags};
+    int                 r;
+    do {
+        r = ioctl(fd, DMA_BUF_IOCTL_SYNC, &sync);
+    } while (r < 0 && (errno == EINTR || errno == EAGAIN));
+    return r;
+}
+
+static int make_window_buffer(void) {
+    if (win_w <= 0 || win_h <= 0 || (size_t)win_w > SIZE_MAX / 4 || (size_t)win_h > SIZE_MAX / ((size_t)win_w * 4))
+        return -1;
     size_t size = (size_t)win_w * win_h * 4;
-    int    fd   = memfd_create("window", 0);
-    ftruncate(fd, size);
+    if (size > INT32_MAX)
+        return -1;
+    int fd = memfd_create("window", 0);
+    if (fd < 0)
+        return -1;
+    if (ftruncate(fd, (off_t)size) < 0) {
+        close(fd);
+        return -1;
+    }
     window_pixels = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    if (window_pixels == MAP_FAILED) {
+        window_pixels = NULL;
+        close(fd);
+        return -1;
+    }
     memset(window_pixels, 0, size);
-    struct wl_shm_pool* pool = wl_shm_create_pool(shm, fd, size);
+    struct wl_shm_pool* pool = wl_shm_create_pool(shm, fd, (int32_t)size);
+    if (!pool) {
+        munmap(window_pixels, size);
+        window_pixels = NULL;
+        close(fd);
+        return -1;
+    }
     window_buffer = wl_shm_pool_create_buffer(pool, 0, win_w, win_h, win_w * 4, WL_SHM_FORMAT_XRGB8888);
     wl_shm_pool_destroy(pool);
     close(fd);
+    return window_buffer ? 0 : -1;
 }
 
 static void show(const struct buf* b) {
-    if (!configured)
+    if (!configured || b->fd < 0 || b->width == 0 || b->height == 0)
         return;
-
-    size_t len = (size_t)b->offset + (size_t)b->stride * b->height;
+    if ((uint64_t)b->stride < (uint64_t)b->width * 4)
+        return;
+    if ((size_t)b->height > SIZE_MAX / b->stride)
+        return;
+    size_t span = (size_t)b->stride * b->height;
+    if ((size_t)b->offset > SIZE_MAX - span)
+        return;
+    size_t len = (size_t)b->offset + span;
     void*  map = mmap(NULL, len, PROT_READ, MAP_SHARED, b->fd, 0);
     if (map == MAP_FAILED)
         return;
 
-    struct dma_buf_sync sync = {.flags = DMA_BUF_SYNC_START | DMA_BUF_SYNC_READ};
-    ioctl(b->fd, DMA_BUF_IOCTL_SYNC, &sync);
+    dma_buf_sync(b->fd, DMA_BUF_SYNC_START | DMA_BUF_SYNC_READ);
 
     int changed = 0;
     for (int32_t y = 0; y < win_h; y++) {
@@ -72,8 +109,7 @@ static void show(const struct buf* b) {
         }
     }
 
-    sync.flags = DMA_BUF_SYNC_END | DMA_BUF_SYNC_READ;
-    ioctl(b->fd, DMA_BUF_IOCTL_SYNC, &sync);
+    dma_buf_sync(b->fd, DMA_BUF_SYNC_END | DMA_BUF_SYNC_READ);
     munmap(map, len);
 
     if (changed || !committed) {
@@ -86,7 +122,7 @@ static void show(const struct buf* b) {
 
 static void on_reset(void* d, struct lickintosh_capture_scene_v1* s) {
     for (int i = 0; i < 4; i++) {
-        if (bufs[i].fd > 0)
+        if (bufs[i].fd >= 0)
             close(bufs[i].fd);
         bufs[i].fd = -1;
     }
@@ -96,14 +132,19 @@ static void on_buffer(void* d, struct lickintosh_capture_scene_v1* s, uint32_t i
                       uint32_t height, uint32_t stride, uint32_t offset, uint32_t format, uint32_t mod_hi,
                       uint32_t mod_lo, uint32_t flags) {
     if (index >= 4) {
-        close(fd);
+        if (fd >= 0)
+            close(fd);
         return;
     }
+    if (bufs[index].fd >= 0)
+        close(bufs[index].fd);
     bufs[index] = (struct buf){fd, width, height, stride, offset};
 }
 
 static void on_frame(void* d, struct lickintosh_capture_scene_v1* s, uint32_t index, uint32_t serial,
                      uint32_t sec_hi, uint32_t sec_lo, uint32_t nsec) {
+    if (index >= 4)
+        return;
     show(&bufs[index]);
     lickintosh_capture_scene_v1_release(s, index);
 }
@@ -150,7 +191,13 @@ int main(int argc, char** argv) {
     win_y = atoi(argv[3]);
     win_w = atoi(argv[4]);
     win_h = atoi(argv[5]);
+    if (win_w <= 0 || win_h <= 0) {
+        fprintf(stderr, "invalid size: %dx%d\n", win_w, win_h);
+        return 1;
+    }
     memset(bufs, 0, sizeof(bufs));
+    for (int i = 0; i < 4; i++)
+        bufs[i].fd = -1;
 
     struct wl_display* display = wl_display_connect(NULL);
     if (!display) {
@@ -169,7 +216,10 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    make_window_buffer();
+    if (make_window_buffer() < 0) {
+        fprintf(stderr, "failed to create window buffer\n");
+        return 1;
+    }
     surface = wl_compositor_create_surface(compositor);
     struct zwlr_layer_surface_v1* layer =
         zwlr_layer_shell_v1_get_layer_surface(layer_shell, surface, NULL, ZWLR_LAYER_SHELL_V1_LAYER_TOP, "scene");

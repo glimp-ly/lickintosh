@@ -2,6 +2,8 @@
 
 // Mainteneur : tom-jm69 (https://github.com/tom-jm69)
 
+#include <QtCore/QMetaObject>
+#include <QtCore/QPointer>
 #include <QtQuick/QQuickItem>
 #include <QtQml/qqmlregistration.h>
 #include <atomic>
@@ -9,6 +11,7 @@
 #include <thread>
 
 class QOpenGLContext;
+class QQuickWindow;
 struct wl_display;
 struct lickintosh_capture_scene_v1;
 
@@ -65,8 +68,12 @@ private:
 
     void restart();
     void stop();
-    void run();
+    void loop(QString output, QString level);
+    void run(const QString &output, const QString &level);
     void freeGl(Buf &b);
+    void onAfterFrameEnd();
+    void updateWindowConnection(QQuickWindow *win);
+    void wakeLocked();
     void setAvailable(bool v);
     void setError(const QString &e);
 
@@ -79,18 +86,21 @@ private:
     std::atomic<bool> m_quit{false};
     int m_wake = -1;
     int m_retryMs = 1000;
-    void loop();
 
     // état partagé (thread Wayland <-> thread de rendu)
     std::mutex m_mx;
     static constexpr int kMaxBufs = 4;
     Buf m_buf[kMaxBufs];
     uint32_t m_gen = 1;
-    int m_latest = -1;      // index du dernier frame reçu non encore consommé
-    int m_current = -1;     // index affiché
-    uint32_t m_releaseMask = 0; // buffers à rendre
+    int m_latest = -1;                  // index du dernier frame reçu non encore consommé
+    int m_current = -1;                 // index affiché
+    uint32_t m_deferredReleaseMask = 0; // buffers à libérer après afterFrameEnd
+    uint32_t m_releaseMask = 0;         // buffers à rendre
     bool m_resetPending = false;
-    QOpenGLContext *m_glCtx = nullptr; // context owning the imports (render thread)
+    QOpenGLContext *m_glCtx = nullptr;  // context owning the imports (render thread)
+
+    QPointer<QQuickWindow> m_connectedWindow;
+    QMetaObject::Connection m_afterFrameConn;
 
     // callbacks Wayland (thread Wayland)
     static void onReset(void *, lickintosh_capture_scene_v1 *);

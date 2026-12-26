@@ -11,7 +11,11 @@
 
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
+#include <cerrno>
+#include <chrono>
+#include <cstring>
 #include <poll.h>
+#include <string_view>
 #include <sys/eventfd.h>
 #include <unistd.h>
 #include <vector>
@@ -29,11 +33,29 @@ PFNGLEGLIMAGETARGETTEXTURE2DOESPROC pImageTarget = nullptr;
 bool loadEgl()
 {
     if (pCreateImage)
-        return true;
+        return pDestroyImage && pImageTarget;
     pCreateImage = reinterpret_cast<PFNEGLCREATEIMAGEKHRPROC>(eglGetProcAddress("eglCreateImageKHR"));
     pDestroyImage = reinterpret_cast<PFNEGLDESTROYIMAGEKHRPROC>(eglGetProcAddress("eglDestroyImageKHR"));
     pImageTarget = reinterpret_cast<PFNGLEGLIMAGETARGETTEXTURE2DOESPROC>(eglGetProcAddress("glEGLImageTargetTexture2DOES"));
     return pCreateImage && pDestroyImage && pImageTarget;
+}
+
+bool hasEglExt(EGLDisplay dpy, std::string_view name)
+{
+    const char *exts = eglQueryString(dpy, EGL_EXTENSIONS);
+    if (!exts)
+        return false;
+    std::string_view sv(exts);
+    size_t pos = 0;
+    while (pos < sv.size()) {
+        auto end = sv.find(' ', pos);
+        if (end == std::string_view::npos)
+            end = sv.size();
+        if (sv.substr(pos, end - pos) == name)
+            return true;
+        pos = end + 1;
+    }
+    return false;
 }
 
 // GL imports (texture + EGLImage) of items removed from their window: releaseResources() runs on the
@@ -49,6 +71,7 @@ std::vector<PendingGl> g_pending;
 void drainPending(QOpenGLContext *ctx)
 {
     std::lock_guard<std::mutex> l(g_pendingMx);
+    EGLDisplay dpy = eglGetCurrentDisplay();
     for (auto it = g_pending.begin(); it != g_pending.end();) {
         if (it->ctx != ctx) {
             ++it;
@@ -56,8 +79,8 @@ void drainPending(QOpenGLContext *ctx)
         }
         if (it->tex)
             ctx->functions()->glDeleteTextures(1, &it->tex);
-        if (it->image && pDestroyImage)
-            pDestroyImage(eglGetCurrentDisplay(), static_cast<EGLImageKHR>(it->image));
+        if (it->image && pDestroyImage && dpy != EGL_NO_DISPLAY)
+            pDestroyImage(dpy, static_cast<EGLImageKHR>(it->image));
         it = g_pending.erase(it);
     }
 }
@@ -84,6 +107,7 @@ CaptureScene::CaptureScene(QQuickItem *parent) : QQuickItem(parent)
 
 CaptureScene::~CaptureScene()
 {
+    updateWindowConnection(nullptr);
     stop();
     if (m_wake >= 0)
         close(m_wake);
@@ -128,6 +152,38 @@ void CaptureScene::setError(const QString &e)
     emit errorChanged();
 }
 
+void CaptureScene::wakeLocked()
+{
+    if (m_wake >= 0) {
+        uint64_t one = 1;
+        (void)!write(m_wake, &one, sizeof one);
+    }
+}
+
+void CaptureScene::updateWindowConnection(QQuickWindow *win)
+{
+    if (m_connectedWindow == win)
+        return;
+    if (m_afterFrameConn)
+        QObject::disconnect(m_afterFrameConn);
+    m_connectedWindow = win;
+    if (win) {
+        m_afterFrameConn = QObject::connect(win, &QQuickWindow::afterFrameEnd,
+                                            this, &CaptureScene::onAfterFrameEnd,
+                                            Qt::DirectConnection);
+    }
+}
+
+void CaptureScene::onAfterFrameEnd()
+{
+    std::lock_guard<std::mutex> l(m_mx);
+    if (!m_deferredReleaseMask)
+        return;
+    m_releaseMask |= m_deferredReleaseMask;
+    m_deferredReleaseMask = 0;
+    wakeLocked();
+}
+
 void CaptureScene::restart()
 {
     stop();
@@ -136,7 +192,9 @@ void CaptureScene::restart()
         return;
     setError({});
     m_quit = false;
-    m_thread = std::thread([this] { loop(); });
+    QString out = m_output;
+    QString lvl = m_level;
+    m_thread = std::thread([this, out, lvl] { loop(out, lvl); });
 }
 
 void CaptureScene::stop()
@@ -144,8 +202,7 @@ void CaptureScene::stop()
     if (!m_thread.joinable())
         return;
     m_quit = true;
-    uint64_t one = 1;
-    (void)!write(m_wake, &one, sizeof one);
+    wakeLocked();
     m_thread.join();
     std::lock_guard<std::mutex> l(m_mx);
     for (auto &b : m_buf) {
@@ -156,6 +213,7 @@ void CaptureScene::stop()
     }
     m_gen++;
     m_latest = m_current = -1;
+    m_deferredReleaseMask = 0;
     m_releaseMask = 0;
     m_resetPending = true;
 }
@@ -173,6 +231,7 @@ void CaptureScene::onReset(void *d, lickintosh_capture_scene_v1 *)
     }
     s->m_gen++;
     s->m_latest = s->m_current = -1;
+    s->m_deferredReleaseMask = 0;
     s->m_releaseMask = 0;
     s->m_resetPending = true;
 }
@@ -183,7 +242,8 @@ void CaptureScene::onBuffer(void *d, lickintosh_capture_scene_v1 *, uint32_t idx
 {
     auto *s = static_cast<CaptureScene *>(d);
     if (idx >= uint32_t(kMaxBufs)) {
-        close(fd);
+        if (fd >= 0)
+            close(fd);
         return;
     }
     std::lock_guard<std::mutex> l(s->m_mx);
@@ -232,7 +292,7 @@ void CaptureScene::onFailed(void *d, lickintosh_capture_scene_v1 *, uint32_t rea
 // Reconnexion automatique : plugin absent au démarrage, déchargé puis rechargé, scène terminée.
 // Tant que la scène n'est pas disponible, `available` reste faux et `error` dit pourquoi ;
 // le client peut donc basculer sur un repli et revenir dès que le plugin est là.
-void CaptureScene::loop()
+void CaptureScene::loop(QString output, QString level)
 {
     while (!m_quit) {
         m_retryMs = 1000;
@@ -246,23 +306,32 @@ void CaptureScene::loop()
             }
             m_gen++;
             m_latest = m_current = -1;
+            m_deferredReleaseMask = 0;
             m_releaseMask = 0;
             m_resetPending = true;
         }
         QMetaObject::invokeMethod(this, [this] { update(); }, Qt::QueuedConnection);
-        run();
+        run(output, level);
         if (m_quit)
             break;
-        pollfd p = {m_wake, POLLIN, 0};
-        poll(&p, 1, m_retryMs);
-        if (p.revents & POLLIN) {
-            uint64_t v;
-            (void)!read(m_wake, &v, sizeof v);
+        if (m_wake >= 0) {
+            pollfd p = {m_wake, POLLIN, 0};
+            poll(&p, 1, m_retryMs);
+            if (p.revents & POLLIN) {
+                uint64_t v;
+                (void)!read(m_wake, &v, sizeof v);
+            }
+        } else {
+            int slept = 0;
+            while (!m_quit && slept < m_retryMs) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(50));
+                slept += 50;
+            }
         }
     }
 }
 
-void CaptureScene::run()
+void CaptureScene::run(const QString &output, const QString &level)
 {
     wl_display *dpy = wl_display_connect(nullptr);
     auto fail = [this](const QString &m) {
@@ -274,6 +343,11 @@ void CaptureScene::run()
     }
     Reg reg;
     wl_registry *registry = wl_display_get_registry(dpy);
+    if (!registry) {
+        fail(QStringLiteral("registre Wayland indisponible"));
+        wl_display_disconnect(dpy);
+        return;
+    }
     wl_registry_add_listener(registry, &kRegListener, &reg);
     wl_display_roundtrip(dpy);
     if (!reg.mgr) {
@@ -283,24 +357,44 @@ void CaptureScene::run()
         return;
     }
     static const lickintosh_capture_scene_v1_listener lst = {onReset, onBuffer, onFrame, onFailed};
-    uint32_t lvl = m_level == QLatin1String("bottom") ? 0 : m_level == QLatin1String("overlay") ? 2 : 1;
-    lickintosh_capture_scene_v1 *scene = lickintosh_capture_manager_v1_get_scene(reg.mgr, m_output.toUtf8().constData(), lvl);
+    uint32_t lvl = level == QLatin1String("bottom") ? 0 : level == QLatin1String("overlay") ? 2 : 1;
+    const QByteArray outUtf8 = output.toUtf8();
+    lickintosh_capture_scene_v1 *scene = lickintosh_capture_manager_v1_get_scene(reg.mgr, outUtf8.constData(), lvl);
+    if (!scene) {
+        fail(QStringLiteral("création du flux de scène impossible"));
+        lickintosh_capture_manager_v1_destroy(reg.mgr);
+        wl_registry_destroy(registry);
+        wl_display_disconnect(dpy);
+        return;
+    }
     lickintosh_capture_scene_v1_add_listener(scene, &lst, this);
     m_failed = false;
     wl_display_flush(dpy);
 
-    bool sceneDead = false;
     while (!m_quit) {
         while (wl_display_prepare_read(dpy) != 0)
             wl_display_dispatch_pending(dpy);
         wl_display_flush(dpy);
         pollfd fds[2] = {{wl_display_get_fd(dpy), POLLIN, 0}, {m_wake, POLLIN, 0}};
-        poll(fds, 2, -1);
+        nfds_t nfds = m_wake >= 0 ? 2 : 1;
+        int pr = poll(fds, nfds, m_wake >= 0 ? -1 : 100);
+        if (pr < 0) {
+            wl_display_cancel_read(dpy);
+            if (errno == EINTR)
+                continue;
+            fail(QStringLiteral("erreur poll Wayland"));
+            break;
+        }
+        if (fds[0].revents & (POLLERR | POLLHUP | POLLNVAL)) {
+            wl_display_cancel_read(dpy);
+            fail(QStringLiteral("connexion Wayland fermée"));
+            break;
+        }
         if (fds[0].revents & POLLIN)
             wl_display_read_events(dpy);
         else
             wl_display_cancel_read(dpy);
-        if (fds[1].revents & POLLIN) {
+        if (nfds == 2 && (fds[1].revents & POLLIN)) {
             uint64_t v;
             (void)!read(m_wake, &v, sizeof v);
         }
@@ -312,8 +406,7 @@ void CaptureScene::run()
                                : QStringLiteral("connexion Wayland perdue"));
             break;
         }
-        if (m_failed && !sceneDead) {
-            sceneDead = true;
+        if (m_failed) {
             fail(m_failMsg);
             break; // loop() retente dans une seconde
         }
@@ -323,14 +416,11 @@ void CaptureScene::run()
             mask = m_releaseMask;
             m_releaseMask = 0;
         }
-        if (!sceneDead) {
-            for (uint32_t i = 0; i < uint32_t(kMaxBufs); i++)
-                if (mask & (1u << i))
-                    lickintosh_capture_scene_v1_release(scene, i);
-        }
+        for (uint32_t i = 0; i < uint32_t(kMaxBufs); i++)
+            if (mask & (1u << i))
+                lickintosh_capture_scene_v1_release(scene, i);
     }
-    if (!sceneDead || true)
-        lickintosh_capture_scene_v1_destroy(scene);
+    lickintosh_capture_scene_v1_destroy(scene);
     lickintosh_capture_manager_v1_destroy(reg.mgr);
     wl_registry_destroy(registry);
     wl_display_flush(dpy);
@@ -342,10 +432,11 @@ void CaptureScene::run()
 void CaptureScene::freeGl(Buf &b)
 {
     auto *ctx = QOpenGLContext::currentContext();
+    EGLDisplay dpy = eglGetCurrentDisplay();
     if (b.tex && ctx)
         ctx->functions()->glDeleteTextures(1, &b.tex);
-    if (b.image && pDestroyImage)
-        pDestroyImage(eglGetCurrentDisplay(), static_cast<EGLImageKHR>(b.image));
+    if (b.image && pDestroyImage && dpy != EGL_NO_DISPLAY)
+        pDestroyImage(dpy, static_cast<EGLImageKHR>(b.image));
     b.tex = 0;
     b.image = nullptr;
     b.texGen = ~0u;
@@ -355,11 +446,47 @@ QSGNode *CaptureScene::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
 {
     auto *node = static_cast<QSGSimpleTextureNode *>(old);
     auto *ctx = QOpenGLContext::currentContext();
-    if (!ctx || !loadEgl() || !window()) {
+    if (!ctx) {
+        QMetaObject::invokeMethod(this, [this] {
+            setError(QStringLiteral("backend OpenGL requis (QSG_RHI_BACKEND=opengl)"));
+        }, Qt::QueuedConnection);
         delete node;
         return nullptr;
     }
+    if (!loadEgl() || !window()) {
+        delete node;
+        return nullptr;
+    }
+    updateWindowConnection(window());
+
+    EGLDisplay dpy = eglGetCurrentDisplay();
+    if (dpy == EGL_NO_DISPLAY) {
+        delete node;
+        return nullptr;
+    }
+
     drainPending(ctx);
+
+    auto *f = ctx->functions();
+    GLint prevActive = GL_TEXTURE0;
+    GLint prevTex = 0;
+    bool glSaved = false;
+    auto saveGl = [&] {
+        if (glSaved)
+            return;
+        f->glGetIntegerv(GL_ACTIVE_TEXTURE, &prevActive);
+        f->glActiveTexture(GL_TEXTURE0);
+        f->glGetIntegerv(GL_TEXTURE_BINDING_2D, &prevTex);
+        glSaved = true;
+    };
+    auto restoreGl = [&] {
+        if (!glSaved)
+            return;
+        f->glBindTexture(GL_TEXTURE_2D, GLuint(prevTex));
+        f->glActiveTexture(GLenum(prevActive));
+        glSaved = false;
+    };
+
     std::lock_guard<std::mutex> l(m_mx);
     m_glCtx = ctx;
     if (m_resetPending) {
@@ -372,8 +499,11 @@ QSGNode *CaptureScene::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
     int idx = m_latest;
     if (idx >= 0) {
         Buf &b = m_buf[idx];
+        bool recreated = false;
+        bool failed = false;
         if (b.fd >= 0 && b.texGen != b.gen) {
             freeGl(b);
+            recreated = true;
             EGLint attr[32];
             int n = 0;
             auto put = [&](EGLint k, EGLint v) { attr[n++] = k; attr[n++] = v; };
@@ -383,46 +513,79 @@ QSGNode *CaptureScene::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
             put(EGL_DMA_BUF_PLANE0_FD_EXT, b.fd);
             put(EGL_DMA_BUF_PLANE0_OFFSET_EXT, EGLint(b.offset));
             put(EGL_DMA_BUF_PLANE0_PITCH_EXT, EGLint(b.stride));
-            if (b.modifier != kModInvalid) {
+            if (b.modifier != kModInvalid && hasEglExt(dpy, "EGL_EXT_image_dma_buf_import_modifiers")) {
                 put(EGL_DMA_BUF_PLANE0_MODIFIER_LO_EXT, EGLint(b.modifier & 0xffffffffu));
                 put(EGL_DMA_BUF_PLANE0_MODIFIER_HI_EXT, EGLint(b.modifier >> 32));
             }
             attr[n++] = EGL_NONE;
-            EGLImageKHR img = pCreateImage(eglGetCurrentDisplay(), EGL_NO_CONTEXT, EGL_LINUX_DMA_BUF_EXT, nullptr, attr);
+            EGLImageKHR img = pCreateImage(dpy, EGL_NO_CONTEXT, EGL_LINUX_DMA_BUF_EXT, nullptr, attr);
             if (img == EGL_NO_IMAGE_KHR) {
                 qWarning("CaptureScene: eglCreateImageKHR a échoué (0x%x)", eglGetError());
+                failed = true;
             } else {
-                auto *f = ctx->functions();
+                saveGl();
+                while (f->glGetError() != GL_NO_ERROR) {}
                 GLuint tex = 0;
                 f->glGenTextures(1, &tex);
                 f->glBindTexture(GL_TEXTURE_2D, tex);
                 pImageTarget(GL_TEXTURE_2D, img);
-                f->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-                f->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-                f->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-                f->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-                b.image = img;
-                b.tex = tex;
-                b.texGen = b.gen;
+                const GLenum targetErr = f->glGetError();
+                if (targetErr != GL_NO_ERROR) {
+                    qWarning("CaptureScene: glEGLImageTargetTexture2DOES a échoué (0x%x)", targetErr);
+                    f->glDeleteTextures(1, &tex);
+                    pDestroyImage(dpy, img);
+                    restoreGl();
+                    failed = true;
+                } else {
+                    f->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+                    f->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+                    f->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+                    f->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+                    restoreGl();
+                    b.image = img;
+                    b.tex = tex;
+                    b.texGen = b.gen;
+                }
             }
         }
-        if (b.tex) {
+        if (failed) {
             if (m_current >= 0 && m_current != idx)
-                m_releaseMask |= 1u << m_current;
-            if (m_current != idx || !node) {
-                m_current = idx;
-                auto *tex = QNativeInterface::QSGOpenGLTexture::fromNative(b.tex, window(), QSize(int(b.w), int(b.h)));
-                if (!node)
-                    node = new QSGSimpleTextureNode;
-                node->setOwnsTexture(true);
-                node->setTexture(tex);
-                node->setTextureCoordinatesTransform((b.flags & 1) ? QSGSimpleTextureNode::MirrorVertically
-                                                                    : QSGSimpleTextureNode::NoTransform);
-            }
+                m_deferredReleaseMask |= 1u << m_current;
+            delete node;
+            node = nullptr;
+            m_current = -1;
+            m_releaseMask |= 1u << idx;
             m_latest = -1;
-            uint64_t one = 1;
-            if (m_releaseMask)
-                (void)!write(m_wake, &one, sizeof one);
+            wakeLocked();
+        } else if (b.tex) {
+            if (m_current >= 0 && m_current != idx)
+                m_deferredReleaseMask |= 1u << m_current;
+            if (m_current != idx || !node || recreated) {
+                auto *tex = QNativeInterface::QSGOpenGLTexture::fromNative(
+                    b.tex, window(), QSize(int(b.w), int(b.h)), QQuickWindow::TextureIsOpaque);
+                if (!tex) {
+                    if (m_current >= 0 && m_current != idx)
+                        m_deferredReleaseMask |= 1u << m_current;
+                    delete node;
+                    node = nullptr;
+                    m_current = -1;
+                    m_releaseMask |= 1u << idx;
+                    m_latest = -1;
+                    wakeLocked();
+                } else {
+                    m_current = idx;
+                    if (!node)
+                        node = new QSGSimpleTextureNode;
+                    node->setOwnsTexture(true);
+                    node->setFiltering(QSGTexture::Linear);
+                    node->setTexture(tex);
+                    node->setTextureCoordinatesTransform((b.flags & 1) ? QSGSimpleTextureNode::MirrorVertically
+                                                                        : QSGSimpleTextureNode::NoTransform);
+                    m_latest = -1;
+                }
+            } else {
+                m_latest = -1;
+            }
         }
     }
     if (node)
@@ -432,6 +595,7 @@ QSGNode *CaptureScene::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
 
 void CaptureScene::releaseResources()
 {
+    updateWindowConnection(nullptr);
     // Item removed from its window (hidden popup, inactive Loader, destruction): without this every
     // instance left its dmabuf imports in video memory (~20 MB per buffer at 3440x1440).
     {
@@ -444,10 +608,13 @@ void CaptureScene::releaseResources()
             b.image = nullptr;
             b.texGen = ~0u;
         }
-        if (m_current >= 0) {
-            m_releaseMask |= 1u << m_current;
-            uint64_t one = 1;
-            (void)!write(m_wake, &one, sizeof one);
+        uint32_t toRelease = m_deferredReleaseMask;
+        m_deferredReleaseMask = 0;
+        if (m_current >= 0)
+            toRelease |= 1u << m_current;
+        if (toRelease) {
+            m_releaseMask |= toRelease;
+            wakeLocked();
         }
         m_current = -1;
     }

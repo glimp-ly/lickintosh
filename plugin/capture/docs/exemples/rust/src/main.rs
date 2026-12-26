@@ -55,8 +55,15 @@ struct State {
 }
 
 fn dma_buf_sync(fd: i32, flags: u64) {
-    unsafe {
-        libc::ioctl(fd, DMA_BUF_IOCTL_SYNC, &flags as *const u64);
+    loop {
+        let rc = unsafe { libc::ioctl(fd, DMA_BUF_IOCTL_SYNC, &flags as *const u64) };
+        if rc == 0 {
+            break;
+        }
+        match std::io::Error::last_os_error().raw_os_error() {
+            Some(libc::EINTR) | Some(libc::EAGAIN) => continue,
+            _ => break,
+        }
     }
 }
 
@@ -65,12 +72,31 @@ impl State {
         if !self.configured {
             return;
         }
-        let Some(buffer) = self.scene_buffers[index].as_ref() else {
+        let Some(buffer) = self.scene_buffers.get(index).and_then(Option::as_ref) else {
+            return;
+        };
+        if buffer.width == 0 || buffer.height == 0 {
+            return;
+        }
+        let Some(min_stride) = (buffer.width as usize).checked_mul(4) else {
+            return;
+        };
+        if (buffer.stride as usize) < min_stride {
+            return;
+        }
+        let Some(span) = (buffer.stride as usize).checked_mul(buffer.height as usize) else {
+            return;
+        };
+        let Some(len) = (buffer.offset as usize).checked_add(span) else {
             return;
         };
 
-        let len = buffer.offset as usize + buffer.stride as usize * buffer.height as usize;
-        let Ok(map) = (unsafe { MmapOptions::new().len(len).map(&File::from_raw_fd(libc::dup(buffer.fd.as_raw_fd()))) }) else {
+        let dup_fd = unsafe { libc::dup(buffer.fd.as_raw_fd()) };
+        if dup_fd < 0 {
+            return;
+        }
+        let file = unsafe { File::from_raw_fd(dup_fd) };
+        let Ok(map) = (unsafe { MmapOptions::new().len(len).map(&file) }) else {
             return;
         };
 
@@ -83,9 +109,16 @@ impl State {
                 let sy = self.y + row;
                 let mut value = 0u32;
                 if sx >= 0 && sy >= 0 && (sx as u32) < buffer.width && (sy as u32) < buffer.height {
-                    let at = buffer.offset as usize + sy as usize * buffer.stride as usize + sx as usize * 4;
-                    let source = u32::from_le_bytes(map[at..at + 4].try_into().unwrap());
-                    value = source ^ 0x00ff_ffff;
+                    if let Some(at) = (sy as usize)
+                        .checked_mul(buffer.stride as usize)
+                        .and_then(|o| o.checked_add(buffer.offset as usize))
+                        .and_then(|o| (sx as usize).checked_mul(4).and_then(|x| o.checked_add(x)))
+                    {
+                        if let Some(bytes) = map.get(at..at + 4) {
+                            let source = u32::from_le_bytes(bytes.try_into().unwrap());
+                            value = source ^ 0x00ff_ffff;
+                        }
+                    }
                 }
                 let at = (row as usize * self.width as usize + column as usize) * 4;
                 let bytes = value.to_le_bytes();
@@ -188,6 +221,10 @@ fn main() {
     let y: i32 = args[3].parse().expect("y");
     let width: i32 = args[4].parse().expect("width");
     let height: i32 = args[5].parse().expect("height");
+    if width <= 0 || height <= 0 {
+        eprintln!("invalid size: {}x{}", width, height);
+        exit(1);
+    }
 
     let connection = Connection::connect_to_env().expect("no wayland display");
     let (globals, mut queue) = registry_queue_init::<State>(&connection).expect("registry");
@@ -201,15 +238,24 @@ fn main() {
     let shm: wl_shm::WlShm = globals.bind(&qh, 1..=1, ()).expect("wl_shm");
     let layer_shell: zwlr_layer_shell_v1::ZwlrLayerShellV1 = globals.bind(&qh, 1..=1, ()).expect("zwlr_layer_shell_v1");
 
-    let size = (width * height * 4) as usize;
+    let stride = width.checked_mul(4).expect("stride overflow");
+    let size = (stride as usize).checked_mul(height as usize).expect("size overflow");
     let memory = unsafe {
         let fd = libc::memfd_create(c"window".as_ptr(), 0);
-        libc::ftruncate(fd, size as libc::off_t);
-        File::from_raw_fd(fd)
+        if fd < 0 {
+            eprintln!("memfd_create failed");
+            exit(1);
+        }
+        let file = File::from_raw_fd(fd);
+        if libc::ftruncate(file.as_raw_fd(), size as libc::off_t) != 0 {
+            eprintln!("ftruncate failed");
+            exit(1);
+        }
+        file
     };
     let window_pixels = unsafe { MmapOptions::new().len(size).map_mut(&memory).expect("mmap") };
-    let pool = shm.create_pool(memory.as_fd(), size as i32, &qh, ());
-    let window_buffer = pool.create_buffer(0, width, height, width * 4, wl_shm::Format::Xrgb8888, &qh, ());
+    let pool = shm.create_pool(memory.as_fd(), i32::try_from(size).expect("size"), &qh, ());
+    let window_buffer = pool.create_buffer(0, width, height, stride, wl_shm::Format::Xrgb8888, &qh, ());
     pool.destroy();
 
     let surface = compositor.create_surface(&qh, ());
