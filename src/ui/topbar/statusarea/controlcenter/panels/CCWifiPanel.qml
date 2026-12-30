@@ -186,7 +186,7 @@ Item {
                 }
 
                 Repeater {
-                    model: NetworkManager.networksKnown.filter(function(n) { return !!n && !n.active })
+                    model: ScriptModel { values: NetworkManager.networksKnown.filter(function(n) { return !!n && !n.active }) }
                     delegate: NetRow {
                         required property var modelData
                         width:    parent.width
@@ -250,9 +250,9 @@ Item {
 
                     Repeater {
                         id: _otherNets
-                        model: NetworkManager.networks.filter(function(n) {
+                        model: ScriptModel { values: NetworkManager.networks.filter(function(n) {
                             return !!n && !n.active && NetworkManager.networksKnown.indexOf(n) === -1
-                        })
+                        }) }
                         delegate: NetRow {
                             required property var modelData
                             width:    parent.width
