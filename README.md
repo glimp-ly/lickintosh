@@ -178,6 +178,8 @@ The main modifier is `SUPER`.
 | `SUPER + SHIFT + Print` | Area screenshot, copied only |
 | `ALT + SUPER + Escape` | Kill a window (`hyprctl kill`) |
 
+Scripts can show a Live Activity in the notch: `qs -c lickintosh ipc call activity set <id> <title> <percent>`, then `... activity done <id>`.
+
 </details>
 
 ## • configuration •

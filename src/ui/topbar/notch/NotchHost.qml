@@ -49,12 +49,12 @@ Item {
     readonly property bool notchPeek:      NotchState.visualState === "peek"
     readonly property bool notchExpanded:  NotchState.expanded
     readonly property bool notchIdleShape: !root.notchExpanded && !root.notchPeek
-    readonly property bool notchDashboard: root.notchExpanded && !NotchState.hasUrgentActivity
+    readonly property bool notchDashboard: root.notchExpanded && !NotchState.hasUrgentActivity && NotchState.primaryKind !== "transfer"
 
     readonly property real notchTargetWidth: root.notchDashboard ? (root.sideEdge ? Math.min(320, root.width - root.topOffset - 16) : Math.min(1200, root.width - 2 * root.themeMargin))
                                            : root.notchExpanded  ? (root.sideEdge ? 300 : 440)
                                            : root.notchPeek      ? Math.min(260, root.sideEdge ? (root.width - root.topOffset - 16) : (root.zoneRight - root.zoneLeft - 24))
-                                           : NotchState.primaryKind === "media" ? 156
+                                           : NotchState.primaryKind === "media" || NotchState.primaryKind === "transfer" ? 156
                                                                                 : 130
     readonly property real notchTargetHeight: root.notchDashboard ? (root.sideEdge ? Math.min(720, root.height - 2 * Math.max(8, root.edgeMinPad)) : 270)
                                             : root.notchExpanded  ? (root.sideEdge ? Math.min(440, root.height - 2 * Math.max(8, root.edgeMinPad)) : 300)

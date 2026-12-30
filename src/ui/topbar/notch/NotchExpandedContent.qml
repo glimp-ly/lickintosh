@@ -7,7 +7,7 @@ import qs.ui.topbar.notch.activities
 Item {
     id: root
 
-    readonly property bool isDashboard: !NotchState.hasUrgentActivity
+    readonly property bool isDashboard: !NotchState.hasUrgentActivity && NotchState.primaryKind !== "transfer"
     readonly property string kind: root.isDashboard ? "none" : NotchState.primaryKind
 
     ColumnLayout {
@@ -28,7 +28,7 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             index: root.pageIndex(root.kind)
-            pages: [dashboardComp, timerComp, alarmComp, notificationComp, bluetoothComp]
+            pages: [dashboardComp, timerComp, alarmComp, notificationComp, bluetoothComp, transferComp]
         }
     }
 
@@ -36,6 +36,7 @@ Item {
     Component { id: alarmComp;        AlarmActivity {} }
     Component { id: notificationComp; NotificationActivity {} }
     Component { id: bluetoothComp;    BluetoothActivity {} }
+    Component { id: transferComp;     TransferActivity {} }
     Component { id: dashboardComp;    NotchDashboard {} }
 
     function pageIndex(k) {
@@ -44,6 +45,7 @@ Item {
             case "alarm":        return 2
             case "notification": return 3
             case "bluetooth":    return 4
+            case "transfer":     return 5
             default:             return 0
         }
     }
@@ -54,6 +56,7 @@ Item {
             case "alarm":        return "Alarme"
             case "notification": return "Notification"
             case "bluetooth":    return "Bluetooth"
+            case "transfer":     return I18n.tr("Transferts")
             default:             return ""
         }
     }

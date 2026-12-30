@@ -28,6 +28,7 @@ Item {
             case "focus":          return "dnd.svg"
             case "capture-camera": return "notch/camera.svg"
             case "capture-mic":    return "notch/mic.svg"
+            case "transfer":       return "arrow-right.svg"
             default:               return ""
         }
     }
@@ -44,6 +45,7 @@ Item {
             case "focus":          return "Focus"
             case "capture-camera": return I18n.tr("Caméra active")
             case "capture-mic":    return "Micro actif"
+            case "transfer":       return ActivityState.top ? ActivityState.top.title : ""
             default:               return ""
         }
     }
@@ -112,6 +114,15 @@ Item {
         Item {
             Layout.fillWidth: true
             visible: !root.peek
+        }
+
+        Text {
+            visible: root.kind === "transfer"
+            Layout.alignment: Qt.AlignVCenter
+            text: ActivityState.progressText(ActivityState.top)
+            color: "#0a84ff"
+            font.pixelSize: 11
+            font.family: "SF Pro Text"
         }
 
         Row {

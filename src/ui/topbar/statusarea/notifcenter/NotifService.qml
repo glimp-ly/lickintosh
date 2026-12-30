@@ -198,6 +198,10 @@ Singleton {
                 root.removePopup(notification)
             })
 
+            var value = notification.hints ? notification.hints["value"] : undefined
+            if (value !== undefined)
+                ActivityState.set("notification:" + notification.appName + ":" + notification.summary, notification.summary, "", Number(value), Number(value) >= 100 ? 3000 : 30000)
+
             root.pushPopup(notification)
         }
     }

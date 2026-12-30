@@ -181,6 +181,8 @@ Le modificateur principal est `SUPER`.
 | `SUPER + SHIFT + Impr` | Capture d'une zone, copiée seulement |
 | `ALT + SUPER + Échap` | Tuer une fenêtre (`hyprctl kill`) |
 
+Un script peut afficher une activité en direct dans la notch : `qs -c lickintosh ipc call activity set <id> <titre> <pourcentage>`, puis `... activity done <id>`.
+
 </details>
 
 ## • configuration •
