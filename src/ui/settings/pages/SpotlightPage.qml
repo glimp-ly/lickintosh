@@ -53,6 +53,13 @@ ContentPage {
 
         ConfigSwitch {
             Layout.fillWidth: true
+            text: I18n.tr("Fenêtres ouvertes")
+            checked: ShellConfig.options.spotlight.sources.windows
+            onToggled: function(v) { ShellConfig.options.spotlight.sources.windows = v }
+        }
+
+        ConfigSwitch {
+            Layout.fillWidth: true
             text: I18n.tr("Calculatrice")
             checked: ShellConfig.options.spotlight.sources.calculator
             onToggled: function(v) { ShellConfig.options.spotlight.sources.calculator = v }

@@ -50,6 +50,10 @@ Scope {
     property bool   tooltipVisible: false
 
     property bool   menuVisible:    false
+    property string stackPath:      ""
+    property string stackView:      "auto"
+    property real   stackX:         0
+    property real   stackY:         0
     property string menuMode:       "app"
     property real   menuX:          0
     property real   menuY:          0
@@ -577,6 +581,16 @@ Scope {
     property bool _dockReveal: true
     property bool hoverActive: false
 
+    onStackPathChanged: {
+        if (dockRoot.pinned) return
+        if (dockRoot.stackPath !== "") {
+            _hideTimer.stop()
+            dockRoot._dockReveal = true
+        } else if (!dockRoot.hoverActive) {
+            _hideTimer.restart()
+        }
+    }
+
     onPinnedChanged: {
         if (!dockRoot.pinned && !dockRoot.hoverActive) {
             _hideTimer.restart()
@@ -591,7 +605,7 @@ Scope {
         interval: 800
         repeat:   false
         onTriggered: {
-            if (!dockRoot.pinned) {
+            if (!dockRoot.pinned && dockRoot.stackPath === "") {
                 dockRoot._dockReveal = false
                 dockRoot.closeContextMenu()
             }
@@ -711,6 +725,13 @@ Scope {
         _dropStatCheck.pendingPath = path
         _dropStatCheck.command = ["sh", "-c", 'test -d "$1" && echo dir || echo file', "_", path]
         _dropStatCheck.running = true
+    }
+
+    function setStackView(path, view) {
+        dockRoot.pinnedFiles = dockRoot.pinnedFiles.map(function(f) {
+            return f.path === path ? { path: f.path, isDir: f.isDir, view: view } : f
+        })
+        dockRoot.saveState()
     }
 
     function fileIconPath(entry) {
@@ -1129,7 +1150,21 @@ Scope {
                                         dockRoot.reorderPinnedFiles(fromIndex, toIndex)
                                     }
 
-                                    onClicked: Quickshell.execDetached(["xdg-open", modelData.path])
+                                    onClicked: {
+                                        if (!modelData.isDir) {
+                                            Quickshell.execDetached(["xdg-open", modelData.path])
+                                            return
+                                        }
+                                        if (dockRoot.stackPath === modelData.path) {
+                                            dockRoot.stackPath = ""
+                                            return
+                                        }
+                                        var pt = mapToItem(null, width / 2, height / 2)
+                                        dockRoot.stackX = pt.x + menuXOffset
+                                        dockRoot.stackY = pt.y + menuYOffset
+                                        dockRoot.stackView = modelData.view || "auto"
+                                        dockRoot.stackPath = modelData.path
+                                    }
                                 }
                             }
 
@@ -1275,6 +1310,20 @@ Scope {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    Loader {
+        active: dockRoot.stackPath !== ""
+        sourceComponent: Component {
+            DockStack {
+                folderPath: dockRoot.stackPath
+                view: dockRoot.stackView
+                edge: dockRoot.isLeft ? "left" : dockRoot.isRight ? "right" : dockRoot.isTop ? "top" : "bottom"
+                anchorX: dockRoot.stackX
+                anchorY: dockRoot.stackY
+                onCloseRequested: dockRoot.stackPath = ""
             }
         }
     }
@@ -1431,6 +1480,22 @@ Scope {
                         }
 
                         DockMenuDivider { visible: dockRoot.menuMode === "file" }
+
+                        Repeater {
+                            model: dockRoot.menuMode === "file" && dockRoot.pinnedFiles.some(function(f) { return f.path === dockRoot.menuGroupKey && f.isDir })
+                                ? [{ id: "auto", label: I18n.tr("Affichage automatique") }, { id: "fan", label: I18n.tr("Afficher en éventail") }, { id: "grid", label: I18n.tr("Afficher en grille") }]
+                                : []
+
+                            DockMenuItem {
+                                required property var modelData
+                                label: modelData.label
+                                onHoveredIn: dockRoot.submenuVisible = false
+                                onActivated: {
+                                    dockRoot.setStackView(dockRoot.menuGroupKey, modelData.id)
+                                    dockRoot.closeContextMenu()
+                                }
+                            }
+                        }
 
                         DockMenuItem {
                             visible:     dockRoot.menuMode === "file"

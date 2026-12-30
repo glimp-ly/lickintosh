@@ -165,6 +165,7 @@ Singleton {
                     property bool files:        true
                     property bool actions:      true
                     property bool calculator:   true
+                    property bool windows:      true
                 }
 
                 property JsonObject clipboard: JsonObject {

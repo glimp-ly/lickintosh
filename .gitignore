@@ -8,7 +8,7 @@ venv/
 .DS_Store
 $HOME/.config/quickshell/core/alarms.json
 src/services/shell-config.json
-dock/
+/dock/
 dock-autostart/
 build/
 plugin/bars/build/

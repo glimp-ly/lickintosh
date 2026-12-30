@@ -1147,5 +1147,11 @@
   "Applications": "Applications",
   "Centre de notifications": "Notification Center",
   "Éteindre l'écran": "Turn off display",
-  "Toutes les fenêtres": "All windows"
+  "Toutes les fenêtres": "All windows",
+  "Fenêtres": "Windows",
+  "Fenêtres ouvertes": "Open windows",
+  "Ouvrir dans Fichiers": "Open in Files",
+  "Affichage automatique": "Automatic view",
+  "Afficher en éventail": "View as fan",
+  "Afficher en grille": "View as grid"
 }

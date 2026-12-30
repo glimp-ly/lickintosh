@@ -562,20 +562,58 @@ Scope {
 
     property var appUsage: ({})
 
+    property var queryHistory: []
+
+    function recordQuery(query) {
+        var q = String(query).trim()
+        if (q === "") return
+        var list = root.queryHistory.filter(function(h) { return h !== q })
+        list.unshift(q)
+        root.queryHistory = list.slice(0, 15)
+        historySaveProc.command = ["sh", "-c", "mkdir -p ~/.cache/quickshell && echo " + root.toBase64(JSON.stringify(root.queryHistory)) + " | base64 -d > ~/.cache/quickshell/spotlight_history.json"]
+        historySaveProc.running = true
+    }
+
+    Process {
+        running: true
+        command: ["sh", "-c", "cat ~/.cache/quickshell/spotlight_history.json 2>/dev/null || echo '[]'"]
+        stdout: StdioCollector { id: historyLoadOut }
+        onExited: {
+            try { root.queryHistory = JSON.parse(historyLoadOut.text.trim() || "[]") } catch(e) { root.queryHistory = [] }
+        }
+    }
+
+    Process { id: historySaveProc; command: ["true"] }
+
+    function searchWindows(needle) {
+        var out = []
+        var list = Hyprland.toplevels.values
+        for (var i = 0; i < list.length && out.length < 4; i++) {
+            var top = list[i]
+            var appId = top.wayland ? top.wayland.appId : ""
+            var title = top.title || appId
+            if (title.toLowerCase().indexOf(needle) === -1 && appId.toLowerCase().indexOf(needle) === -1) continue
+            out.push(root.wrapWindow(top, title, appId))
+        }
+        return out
+    }
+
+    function wrapWindow(top, title, appId) {
+        var entry = appId !== "" ? DesktopEntries.heuristicLookup(appId) : null
+        var address = "0x" + top.address
+        return {
+            name: title,
+            description: entry ? entry.name : appId,
+            icon: entry ? entry.icon : appId,
+            isWindow: true,
+            execute: function() { Hyprland.dispatch('hl.dsp.focus({ window = "address:' + address + '" })') }
+        }
+    }
+
     function cloneMap(m) { var o = {}; for (var k in m) o[k] = m[k]; return o }
 
     function toBase64(str) {
-        var encoded = encodeURIComponent(str)
-        var bytes = []
-        for (var i = 0; i < encoded.length; i++) {
-            if (encoded[i] === '%') {
-                bytes.push(parseInt(encoded.substr(i + 1, 2), 16))
-                i += 2
-            } else {
-                bytes.push(encoded.charCodeAt(i))
-            }
-        }
-        return Qt.btoa(bytes)
+        return Qt.btoa(String(str))
     }
 
     readonly property var todos: TasksState.tasks
@@ -598,6 +636,7 @@ Scope {
     }
 
     function recordAppUsage(data) {
+        if (data.isWindow) return
         var key = Frecency.usageKey(data)
         if (key === "") return
         var counts = Frecency.bump(root.appUsage, key, Date.now())
@@ -855,6 +894,7 @@ Scope {
                 property int    currentIdx:     0
                 property var    fileAnswers:    []
                 property var    clipAnswers:    []
+                property int    historyIdx:     -1
 
                 readonly property bool gridMode: (selectedAction === "applications" || selectedAction === "files") && searchField.text === ""
                 readonly property bool wallpaperMode: win.answers.length > 0 && win.answers[0].isWallpaper === true
@@ -905,6 +945,11 @@ Scope {
                         })
                         .slice(0, 5)
                     if (apps.length > 0) sections.push({ title: "Applications", items: apps })
+
+                    if (ShellConfig.options.spotlight.sources.windows) {
+                        var wins = root.searchWindows(tl)
+                        if (wins.length > 0) sections.push({ title: I18n.tr("Fenêtres"), items: wins })
+                    }
 
                     var filePaths = Frecency.rank(root.searchIndex(t, 18), function(p) { return "f:" + p }, root.appUsage, Date.now()).slice(0, 6)
                     if (filePaths.length > 0) {
@@ -1215,6 +1260,7 @@ Scope {
                 function doClose() {
                     win.closing      = true
                     searchField.text = ""
+                    historyIdx       = -1
                     actionsShown     = false
                     hoveredAction    = ""
                     selectedAction   = ""
@@ -1496,6 +1542,8 @@ Scope {
                                         cursorPosition = p.length
                                     }
 
+                                    onTextEdited: win.historyIdx = -1
+
                                     onTextChanged: {
                                         var t = text
                                         if (win.showingShellOutput) win.showingShellOutput = false
@@ -1542,7 +1590,15 @@ Scope {
                                         if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_3) { win.clickAction("actions"); event.accepted = true; return }
                                         if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_4) { searchField.text = ""; win.clickAction("clipboard"); event.accepted = true; return }
                                         if (event.key === Qt.Key_Down)   { win.currentIdx = Math.min(win.currentIdx+1, Math.max(0, win.answers.length - 1)); event.accepted = true; return }
-                                        if (event.key === Qt.Key_Up)     { win.currentIdx = Math.max(win.currentIdx-1, 0); event.accepted = true; return }
+                                        if (event.key === Qt.Key_Up) {
+                                            if (win.currentIdx === 0 && (searchField.text === "" || win.historyIdx >= 0) && root.queryHistory.length > 0) {
+                                                win.historyIdx = Math.min(win.historyIdx + 1, root.queryHistory.length - 1)
+                                                searchField.applyPrefix(root.queryHistory[win.historyIdx])
+                                            } else {
+                                                win.currentIdx = Math.max(win.currentIdx-1, 0)
+                                            }
+                                            event.accepted = true; return
+                                        }
                                         if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                                             var current = win.answers[win.currentIdx]
                                             if (current && current.dummy && current.targetPrefix) {
@@ -1602,6 +1658,7 @@ Scope {
                                     sectioned:        win.selectedAction === "search"
                                     onHoveredIdx:     function(idx) { win.currentIdx = idx }
                                     onItemClicked:    function(data) {
+                                        if (win.selectedAction === "search") root.recordQuery(searchField.text)
                                         if (data.isWallpaper) { root.setWallpaper(data.path, true) } else { root.recordAppUsage(data) }
                                         if (data.instantClose) { win.doClose() } else { win.closeGracefully() }
                                     }
