@@ -42,7 +42,8 @@ if mission then
         plugin = {
             hymission = {
                 workspace_strip_anchor = "top",
-                hide_bar_when_strip = 0,
+                hide_bar_when_strip = 1,
+                workspace_strip_force_show = 1,
                 backdrop_blur = 1,
                 backdrop_color = "rgba(00000040)",
                 workspace_strip_background_color = "rgba(1e1e1e4d)",

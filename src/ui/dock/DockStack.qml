@@ -20,6 +20,15 @@ PanelWindow {
 
     signal closeRequested()
 
+    property bool closing: false
+
+    function dismiss() {
+        if (root.closing) return
+        root.closing = true
+        _appear.stop()
+        _vanish.start()
+    }
+
     screen: {
         var focused = Hyprland.focusedMonitor
         var found = focused ? Quickshell.screens.find(function(s) { return s.name === focused.name }) : null
@@ -41,7 +50,7 @@ PanelWindow {
 
     function open(path) {
         Quickshell.execDetached(["xdg-open", path])
-        root.closeRequested()
+        root.dismiss()
     }
 
     Process {
@@ -64,20 +73,30 @@ PanelWindow {
         property: "progress"
         from: 0
         to: 1
-        duration: ShellMotion.spatial(0.8)
+        duration: ShellMotion.spatial(1.6)
         easing.type: Easing.BezierSpline
         easing.bezierCurve: ShellMotion.spatialCurve
+    }
+
+    NumberAnimation {
+        id: _vanish
+        target: root
+        property: "progress"
+        to: 0
+        duration: ShellMotion.spatial(1.2)
+        easing.type: Easing.InOutCubic
+        onFinished: root.closeRequested()
     }
 
     Item {
         anchors.fill: parent
         focus: true
-        Keys.onEscapePressed: root.closeRequested()
+        Keys.onEscapePressed: root.dismiss()
 
         MouseArea {
             anchors.fill: parent
             acceptedButtons: Qt.LeftButton | Qt.RightButton
-            onClicked: root.closeRequested()
+            onClicked: root.dismiss()
         }
 
         Repeater {

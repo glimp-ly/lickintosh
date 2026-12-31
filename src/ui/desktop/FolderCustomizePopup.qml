@@ -103,7 +103,7 @@ Item {
             CFText {
                 Layout.alignment: Qt.AlignHCenter
                 Layout.maximumWidth: parent.width - 16
-                text: DesktopFiles.labelFor(root.folderName)
+                text: (root.target && root.target.label) || DesktopFiles.labelFor(root.folderName)
                 font.pixelSize: 15
                 font.weight: Font.DemiBold
                 elide: Text.ElideMiddle

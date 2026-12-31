@@ -7,6 +7,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import qs.services
 import qs.components.glass
+import qs.ui.desktop
 
 Scope {
     id: dockRoot
@@ -734,6 +735,18 @@ Scope {
         dockRoot.saveState()
     }
 
+    property var customizeFolder: null
+
+    function styleKey(path) {
+        var base = DesktopFiles.dir + "/"
+        if (path.indexOf(base) === 0 && path.substring(base.length).indexOf("/") < 0) return path.substring(base.length)
+        return path
+    }
+
+    function openFolderCustomize(path) {
+        dockRoot.customizeFolder = { name: dockRoot.styleKey(path), label: path.split("/").pop() }
+    }
+
     function fileIconPath(entry) {
         if (entry.isDir) return IconResolver.forFolder()
         return IconResolver.forFile(entry.path.split("/").pop())
@@ -1139,6 +1152,7 @@ Scope {
                                     menuXOffset:   dockBackdrop.windowPosition.x
                                     menuYOffset:   dockBackdrop.windowPosition.y
                                     groupKey:      modelData.path
+                                    folderStyle:   modelData.isDir ? (DesktopFiles.folderStyles[dockRoot.styleKey(modelData.path)] || null) : null
                                     isPinnedApp:   false
                                     instances:     []
                                     menuMode:      "file"
@@ -1156,7 +1170,7 @@ Scope {
                                             return
                                         }
                                         if (dockRoot.stackPath === modelData.path) {
-                                            dockRoot.stackPath = ""
+                                            if (_stackLoader.item) _stackLoader.item.dismiss()
                                             return
                                         }
                                         var pt = mapToItem(null, width / 2, height / 2)
@@ -1315,6 +1329,26 @@ Scope {
     }
 
     Loader {
+        active: dockRoot.customizeFolder !== null
+        sourceComponent: Component {
+            PanelWindow {
+                anchors { top: true; bottom: true; left: true; right: true }
+                exclusionMode: ExclusionMode.Ignore
+                color: "transparent"
+                WlrLayershell.layer: WlrLayer.Overlay
+                WlrLayershell.namespace: "quickshell:dock-folder"
+                WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+
+                FolderCustomizePopup {
+                    target: dockRoot.customizeFolder
+                    onCloseRequested: dockRoot.customizeFolder = null
+                }
+            }
+        }
+    }
+
+    Loader {
+        id: _stackLoader
         active: dockRoot.stackPath !== ""
         sourceComponent: Component {
             DockStack {
@@ -1365,9 +1399,15 @@ Scope {
                     width:        204
                     height:       _ctxCol.implicitHeight + 12
                     radius:       10
-                    color:        Theme.popup("#EE181818")
-                    border.color: Theme.pick("#22000000", "#33ffffff")
-                    border.width: 1
+                    color:        "transparent"
+
+                    BoxGlass {
+                        anchors.fill: parent
+                        radius: 10
+                        color: Theme.popup(Qt.rgba(0.08, 0.08, 0.08, 0.75))
+                        rimStrength: 1.7
+                        light: "#20ffffff"
+                    }
                     x: dockRoot.isLeft ? Math.min(dockRoot.menuX + dockRoot.baseIconSize / 2 + 18, parent.width - width - 4)
                      : dockRoot.isRight ? Math.max(4, dockRoot.menuX - dockRoot.baseIconSize / 2 - 18 - width)
                      : Math.max(4, Math.min(dockRoot.menuX - width / 2, parent.width - width - 4))
@@ -1498,6 +1538,16 @@ Scope {
                         }
 
                         DockMenuItem {
+                            visible: dockRoot.menuMode === "file" && dockRoot.pinnedFiles.some(function(f) { return f.path === dockRoot.menuGroupKey && f.isDir })
+                            label:   I18n.tr("Personnaliser le dossier…")
+                            onHoveredIn: dockRoot.submenuVisible = false
+                            onActivated: {
+                                dockRoot.openFolderCustomize(dockRoot.menuGroupKey)
+                                dockRoot.closeContextMenu()
+                            }
+                        }
+
+                        DockMenuItem {
                             visible:     dockRoot.menuMode === "file"
                             label:       I18n.tr("Retirer du Dock")
                             destructive: true
@@ -1540,9 +1590,15 @@ Scope {
                     width:        192
                     height:       _subCol.implicitHeight + 12
                     radius:       10
-                    color:        Theme.popup("#EE181818")
-                    border.color: Theme.pick("#22000000", "#33ffffff")
-                    border.width: 1
+                    color:        "transparent"
+
+                    BoxGlass {
+                        anchors.fill: parent
+                        radius: 10
+                        color: Theme.popup(Qt.rgba(0.08, 0.08, 0.08, 0.75))
+                        rimStrength: 1.7
+                        light: "#20ffffff"
+                    }
                     x: {
                         var leftX = _ctxMenu.x - width - 6
                         var rightX = _ctxMenu.x + _ctxMenu.width + 6
@@ -1704,6 +1760,10 @@ Scope {
     component DockIcon: Item {
         id: iconItem
 
+        property var folderStyle: null
+        readonly property string folderTag: iconItem.folderStyle ? iconItem.folderStyle.tag || "" : ""
+        readonly property string folderEmblem: iconItem.folderStyle ? iconItem.folderStyle.emblem || "" : ""
+
         Component.onCompleted: dockRoot._icons.push(iconItem)
         Component.onDestruction: {
             var i = dockRoot._icons.indexOf(iconItem)
@@ -1848,16 +1908,29 @@ Scope {
                 mipmap:          true
                 antialiasing:    true
                 visible:         status === Image.Ready && source !== ""
-                layer.enabled:   ShellConfig.options.dockAppearance.monochromeIcons || ShellConfig.options.dockAppearance.iconTint
+                layer.enabled:   iconItem.folderTag !== "" || ShellConfig.options.dockAppearance.monochromeIcons || ShellConfig.options.dockAppearance.iconTint
                 layer.effect: MultiEffect {
-                    readonly property bool tinted: ShellConfig.options.dockAppearance.iconTint
+                    readonly property bool tagged: iconItem.folderTag !== ""
+                    readonly property bool tinted: !tagged && ShellConfig.options.dockAppearance.iconTint
                     readonly property real strength: ShellConfig.options.dockAppearance.iconTintStrength
-                    saturation: tinted ? -0.75 * strength : -1
-                    colorization: tinted ? strength : 0.0
+                    saturation: tagged ? 0 : tinted ? -0.75 * strength : -1
+                    colorization: tagged ? 0.72 : tinted ? strength : 0.0
                     brightness: tinted ? 0.14 * strength : 0.0
                     contrast: tinted ? 0.04 * strength : 0.0
-                    colorizationColor: ShellConfig.options.dockAppearance.iconTintColor
+                    colorizationColor: tagged ? iconItem.folderTag : ShellConfig.options.dockAppearance.iconTintColor
                 }
+            }
+
+            Image {
+                visible: iconItem.folderEmblem !== "" && status === Image.Ready
+                anchors.centerIn: parent
+                anchors.verticalCenterOffset: parent.height * 0.06
+                width: parent.width * 0.42
+                height: width
+                source: iconItem.folderEmblem !== "" ? Emojis.cdnUrl(iconItem.folderEmblem) : ""
+                fillMode: Image.PreserveAspectFit
+                asynchronous: true
+                smooth: true
             }
 
             Rectangle {
