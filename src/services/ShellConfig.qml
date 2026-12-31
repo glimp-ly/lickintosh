@@ -257,6 +257,11 @@ Singleton {
                 property bool   lockAtStartup:              false
             }
 
+            property JsonObject focus: JsonObject {
+                property string mode: "dnd"
+                property var rules: ({})
+            }
+
             property JsonObject session: JsonObject {
                 property bool focus: false
                 property bool keepAwake: false

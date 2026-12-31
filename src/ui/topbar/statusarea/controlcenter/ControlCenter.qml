@@ -1652,7 +1652,7 @@ Scope {
                                     anchors.verticalCenter: parent.verticalCenter
                                     wrapMode: Text.Wrap
                                     maximumLineCount: 2
-                                    text: I18n.tr("Focus")
+                                    text: root.focusOn ? NotifService.focusName : I18n.tr("Focus")
                                     font.family: "SF Pro Text"
                                     font.pixelSize: 11
                                     font.weight: Font.DemiBold
@@ -1660,8 +1660,10 @@ Scope {
                                 }
                                 MouseArea {
                                     anchors.fill: parent
-                                    onClicked: {
-                                        NotifService.dndEnabled = !NotifService.dndEnabled
+                                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                    onClicked: function(mouse) {
+                                        if (mouse.button === Qt.RightButton) NotifService.cycleFocus()
+                                        else NotifService.dndEnabled = !NotifService.dndEnabled
                                     }
                                     onPressed: focusWidget.isPressed = true
                                     onReleased: focusWidget.isPressed = false

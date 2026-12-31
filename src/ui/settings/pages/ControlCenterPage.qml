@@ -208,4 +208,6 @@ ContentPage {
         Layout.fillWidth: true
         Layout.preferredHeight: 20
     }
+
+    FocusSection {}
 }

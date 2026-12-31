@@ -40,7 +40,7 @@ Item {
     Connections {
         target: root.notifServer
         function onNotification(notification) {
-            if (NotifService.dndEnabled || !root.notchEnabled) return
+            if ((NotifService.dndEnabled && !NotifService.focusAllows(notification)) || !root.notchEnabled) return
             NotchState.notifyIncoming(notification.appName, notification.summary, notification.appIcon)
         }
     }

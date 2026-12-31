@@ -120,11 +120,60 @@ Singleton {
     }
     property bool dndEnabled:   false
 
+    readonly property var focusNames: ({ dnd: I18n.tr("Ne pas déranger"), sleep: I18n.tr("Repos"), work: I18n.tr("Travail"), personal: I18n.tr("Personnel") })
+    readonly property string focusName: root.focusNames[ShellConfig.options.focus.mode] || root.focusNames.dnd
+
+    function focusAllows(notification) {
+        if (notification.urgency === NotificationUrgency.Critical) return true
+        var rule = ShellConfig.options.focus.rules[ShellConfig.options.focus.mode]
+        var app = (notification.appName || "").toLowerCase()
+        if (!rule || !rule.apps || app === "") return false
+        return rule.apps.toLowerCase().split(",").some(function(a) { return a.trim() === app })
+    }
+
+    function cycleFocus() {
+        var ids = Object.keys(root.focusNames)
+        ShellConfig.options.focus.mode = ids[(ids.indexOf(ShellConfig.options.focus.mode) + 1) % ids.length]
+        root.dndEnabled = true
+    }
+
+    property string _scheduleMinute: ""
+
+    function _minutes(text) {
+        var m = /^(\d{1,2})[:h](\d{2})$/.exec(text || "")
+        return m ? Number(m[1]) * 60 + Number(m[2]) : -1
+    }
+
+    function runSchedule(date) {
+        var now = date.getHours() * 60 + date.getMinutes()
+        var key = date.toDateString() + now
+        if (key === root._scheduleMinute) return
+        root._scheduleMinute = key
+        var rules = ShellConfig.options.focus.rules
+        for (var id in rules) {
+            if (root._minutes(rules[id].to) === now && ShellConfig.options.focus.mode === id) root.dndEnabled = false
+        }
+        for (var other in rules) {
+            if (root._minutes(rules[other].from) === now) {
+                ShellConfig.options.focus.mode = other
+                root.dndEnabled = true
+            }
+        }
+    }
+
+    property Timer _scheduleTimer: Timer {
+        interval: 20000
+        repeat: true
+        running: ShellConfig.ready
+        triggeredOnStart: true
+        onTriggered: root.runSchedule(new Date())
+    }
+
     function pushPopup(notification) {
         _centerModel.append({ notifObj: notification })
         root.rebuild()
 
-        if (!root.centerOpened && !root.dndEnabled) {
+        if (!root.centerOpened && (!root.dndEnabled || root.focusAllows(notification))) {
             _popupModel.append({ notifObj: notification })
             _groupTimer.stop()
             _groupTimer.start()

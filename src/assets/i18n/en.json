@@ -1155,5 +1155,13 @@
   "Afficher en éventail": "View as fan",
   "Afficher en grille": "View as grid",
   "Transferts": "Transfers",
-  "Pousse la souris dans un coin de l'écran pour lancer une action. Choisis un coin, puis son action.": "Push the pointer into a corner of the screen to run an action. Pick a corner, then its action."
+  "Pousse la souris dans un coin de l'écran pour lancer une action. Choisis un coin, puis son action.": "Push the pointer into a corner of the screen to run an action. Pick a corner, then its action.",
+  "Concentration": "Focus",
+  "Ne pas déranger": "Do Not Disturb",
+  "Repos": "Sleep",
+  "Travail": "Work",
+  "Personnel": "Personal",
+  "Apps autorisées à notifier": "Apps allowed to notify",
+  "Activer à": "Turn on at",
+  "Désactiver à": "Turn off at"
 }
