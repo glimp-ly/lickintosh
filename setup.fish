@@ -556,6 +556,26 @@ end
 
 function pkg_for --argument-names family item
     switch $item
+        case ocr
+            switch $family
+                case arch
+                    printf '%s\n' tesseract tesseract-data-fra tesseract-data-eng slurp grim wl-clipboard
+                case debian
+                    printf '%s\n' tesseract-ocr tesseract-ocr-fra slurp grim wl-clipboard
+                case fedora
+                    printf '%s\n' tesseract tesseract-langpack-fra slurp grim wl-clipboard
+            end
+        case khal
+            echo khal
+        case localsend scrcpy keepassxc gnome-network-displays
+            echo $item
+        case malcontent
+            switch $family
+                case debian
+                    echo malcontent-gui
+                case '*'
+                    echo malcontent
+            end
         case mod_graphs
             switch $family
                 case arch
@@ -1135,6 +1155,7 @@ function run_uninstall
         test -e ~/.config/fastfetch/config.jsonc.before-lickintosh; and mv ~/.config/fastfetch/config.jsonc.before-lickintosh ~/.config/fastfetch/config.jsonc
     end
     rm -f ~/.config/fastfetch/lickintosh-logo.txt
+    grep -qsx '# lickintosh' ~/.config/khal/config; and rm -f ~/.config/khal/config
     set -l uid (id -u)
     set -l data
     set -a data $qs_dst ~/.config/lickintosh ~/.local/state/lickintosh ~/.cache/lickintosh ~/.local/share/lickintosh ~/.local/lib/lickintosh ~/.config/macos-shell ~/.local/share/quickshell/battery-history.csv ~/.cache/quickshell/wallpaper_thumbs
@@ -1966,6 +1987,27 @@ else
     else
         msg "    echec de la compilation du presse-papiers natif (wl-copy reste utilise)"
     end
+end
+
+say "Outils (texte a l'ecran, calendrier)"
+if test $dev_mode -eq 0; and contains -- $family arch debian fedora
+    if ask "    Installer la lecture de texte a l'ecran et le calendrier (tesseract, khal) ?"
+        refresh_index $family
+        install_items $family ocr khal
+    end
+    if not set -q assume_yes
+        if ask "    Installer les apps compagnons (LocalSend, scrcpy, KeePassXC, ecrans sans fil, controle parental) ?"
+            refresh_index $family
+            for app in localsend scrcpy keepassxc gnome-network-displays malcontent
+                install_items $family $app
+            end
+        end
+    end
+end
+if command -q khal; and not test -e ~/.config/khal/config
+    mkdir -p ~/.config/khal ~/.local/share/calendars/lickintosh
+    printf '%s\n' '# lickintosh' '[calendars]' '[[lickintosh]]' 'path = ~/.local/share/calendars/lickintosh' 'type = calendar' >~/.config/khal/config
+    msg "    calendrier local cree"
 end
 
 say "Icones teintees (couleur d'accentuation)"

@@ -345,6 +345,14 @@ Singleton {
         root.run('cd "$1" || exit 0; for t in "$TERMINAL" kitty alacritty foot wezterm konsole gnome-terminal xterm; do [ -n "$t" ] && command -v "$t" >/dev/null 2>&1 && exec "$t"; done', [dirPath])
     }
 
+    property string localSend: ""
+
+    Process {
+        running: true
+        command: ["sh", "-c", "command -v localsend_app || command -v localsend"]
+        stdout: StdioCollector { onStreamFinished: root.localSend = text.trim() }
+    }
+
     function sharePath(path) {
         root.copyFiles([path])
         root.run('command -v notify-send >/dev/null 2>&1 && notify-send "$1" "$2"', [I18n.tr("Partager"), I18n.tr("Lien copié dans le presse-papiers")])
@@ -674,6 +682,9 @@ Singleton {
             { separator: true },
             { tags: true, colors: root.tagColors, activeTag: activeTag }
         ]
+        if (root.localSend !== "" && !isDir) {
+            items.splice(items.length - 2, 0, { label: I18n.tr("Envoyer avec LocalSend"), action: "localsend", icon: "notch/share.svg" })
+        }
         if (isDir) {
             items.push({ label: I18n.tr("Personnaliser le dossier…"), action: "customize", icon: "notch/tag.svg" })
         }
@@ -710,6 +721,7 @@ Singleton {
         else if (action === "copy-path") root.copyPath(root.targetsOf(target).join("\n"))
         else if (action === "copy-name") root.copyPath(target.name)
         else if (action === "share") root.sharePath(target.path)
+        else if (action === "localsend") Quickshell.execDetached([root.localSend].concat(root.targetsOf(target)))
         else if (action === "terminal") root.openTerminal(target.isDir ? target.path : target.path.slice(0, target.path.lastIndexOf("/")))
         else if (action === "open") root.targetsOf(target).forEach(function(path) { root.open(path, root.nameOfPath(path)) })
         else if (action === "duplicate") root.targetsOf(target).forEach(function(path) { root.duplicate(path) })
