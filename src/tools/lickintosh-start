@@ -133,6 +133,14 @@ rung() {
 
 fast=0
 while :; do
+    case "${WAYLAND_DISPLAY:-}" in
+        /*) sock="$WAYLAND_DISPLAY" ;;
+        *) sock="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/${WAYLAND_DISPLAY:-}" ;;
+    esac
+    if [ "$fast" -gt 0 ] && [ -n "${WAYLAND_DISPLAY:-}" ] && [ ! -S "$sock" ]; then
+        log "wayland session is gone, not restarting"
+        exit 0
+    fi
     rung "$fast"
     log "starting qs (attempt $((fast + 1)))${applied:+, fallback settings:$applied}$([ "$soft" = 1 ] && printf ' QT_QUICK_BACKEND=software')"
     start=$(date +%s)

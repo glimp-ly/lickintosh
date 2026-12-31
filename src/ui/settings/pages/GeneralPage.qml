@@ -18,8 +18,7 @@ Item {
         { id: "storage",   name: I18n.tr("Stockage"),              icon: "settings/general.svg" },
         { id: "datetime",  name: I18n.tr("Date et heure"),         icon: "settings/general.svg" },
         { id: "language",  name: I18n.tr("Langue et région"),      icon: "settings/general.svg" },
-        { id: "login",     name: I18n.tr("Éléments de connexion"), icon: "settings/general.svg" },
-        { id: "corners",   name: I18n.tr("Coins actifs"),          icon: "settings/general.svg" }
+        { id: "login",     name: I18n.tr("Éléments de connexion"), icon: "settings/general.svg" }
     ]
 
     readonly property string _currentSubpageLabel: {
@@ -153,78 +152,6 @@ Item {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-
-            ContentSection {
-                visible: root.currentSubpage === "corners"
-
-                Repeater {
-                    model: [
-                        { id: "topLeft",     name: I18n.tr("En haut à gauche") },
-                        { id: "topRight",    name: I18n.tr("En haut à droite") },
-                        { id: "bottomLeft",  name: I18n.tr("En bas à gauche") },
-                        { id: "bottomRight", name: I18n.tr("En bas à droite") }
-                    ]
-
-                    ColumnLayout {
-                        id: _cornerRow
-                        required property var modelData
-                        Layout.fillWidth: true
-                        spacing: 6
-
-                        CFText {
-                            text: _cornerRow.modelData.name
-                            font.pixelSize: 13
-                            color: Theme.textPrimary
-                        }
-
-                        Flow {
-                            Layout.fillWidth: true
-                            spacing: 8
-
-                            Repeater {
-                                model: [
-                                    { id: "none",          name: I18n.tr("Aucune") },
-                                    { id: "missionControl", name: "Mission Control" },
-                                    { id: "allWindows",    name: I18n.tr("Toutes les fenêtres") },
-                                    { id: "stageManager",  name: "Stage Manager" },
-                                    { id: "desktop",       name: I18n.tr("Afficher le bureau") },
-                                    { id: "launchpad",     name: I18n.tr("Applications") },
-                                    { id: "spotlight",     name: "Spotlight" },
-                                    { id: "controlCenter", name: I18n.tr("Centre de contrôle") },
-                                    { id: "notifications", name: I18n.tr("Centre de notifications") },
-                                    { id: "screenshot",    name: I18n.tr("Capture d'écran") },
-                                    { id: "lock",          name: I18n.tr("Verrouiller") },
-                                    { id: "screenOff",     name: I18n.tr("Éteindre l'écran") }
-                                ]
-
-                                Rectangle {
-                                    id: _chip
-                                    required property var modelData
-                                    readonly property bool active: ShellConfig.options.hotCorners[_cornerRow.modelData.id] === modelData.id
-                                    width: _chipText.implicitWidth + 24
-                                    height: 28
-                                    radius: 14
-                                    color: active ? "#0a84ff" : Theme.fillRow
-
-                                    CFText {
-                                        id: _chipText
-                                        anchors.centerIn: parent
-                                        text: _chip.modelData.name
-                                        font.pixelSize: 12
-                                        color: _chip.active ? "#ffffff" : Theme.textPrimary
-                                    }
-
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: ShellConfig.options.hotCorners[_cornerRow.modelData.id] = _chip.modelData.id
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
 
             ContentSection {
                 visible: root.currentSubpage === "about"

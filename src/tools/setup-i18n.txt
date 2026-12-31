@@ -281,7 +281,6 @@ F||journal complet : ||full log: ||registro completo: ||END
 F||Quickshell n'est pas stable apres 24 s : le lancement n'est pas confirme, lis ||Quickshell is not stable after 24 s: the launch is not confirmed, read ||Quickshell no es estable tras 24 s: el inicio no esta confirmado, lee ||END
 F||Quickshell n'a pas demarre (voir ||Quickshell did not start (see ||Quickshell no se inicio (mira ||END
 F||lancement de Quickshell non confirme (voir ||Quickshell launch not confirmed (see ||inicio de Quickshell no confirmado (mira ||END
-E||Quickshell tourne deja et ni son code ni le plugin n'ont change||Quickshell is already running and neither its code nor the plugin changed||Quickshell ya esta en ejecucion y ni su codigo ni el plugin han cambiado||END
 F||retour automatique a la version precedente du shell (||automatic return to the previous shell version (||regreso automatico a la version anterior del shell (||END
 F||la version precedente tourne : la nouvelle version du shell est a corriger (journal : ||the previous version is running: the new shell version needs fixing (log: ||la version anterior funciona: hay que corregir la nueva version del shell (registro: ||END
 F||la version precedente ne demarre pas non plus : lis ||the previous version does not start either: read ||la version anterior tampoco arranca: lee ||END

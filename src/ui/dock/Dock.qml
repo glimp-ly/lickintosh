@@ -1343,10 +1343,10 @@ Scope {
 
                 WlrLayershell.layer:         WlrLayer.Overlay
                 WlrLayershell.namespace:     "quickshell:dock-catcher"
+                exclusionMode: ExclusionMode.Ignore
                 WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
                 anchors { top: true; bottom: true; left: true; right: true }
-                exclusiveZone: 0
                 color:         "transparent"
 
                 mask: Region { item: _catcherArea }
@@ -1366,7 +1366,7 @@ Scope {
                     height:       _ctxCol.implicitHeight + 12
                     radius:       10
                     color:        Theme.popup("#EE181818")
-                    border.color: "#33ffffff"
+                    border.color: Theme.pick("#22000000", "#33ffffff")
                     border.width: 1
                     x: dockRoot.isLeft ? Math.min(dockRoot.menuX + dockRoot.baseIconSize / 2 + 18, parent.width - width - 4)
                      : dockRoot.isRight ? Math.max(4, dockRoot.menuX - dockRoot.baseIconSize / 2 - 18 - width)
@@ -1541,7 +1541,7 @@ Scope {
                     height:       _subCol.implicitHeight + 12
                     radius:       10
                     color:        Theme.popup("#EE181818")
-                    border.color: "#33ffffff"
+                    border.color: Theme.pick("#22000000", "#33ffffff")
                     border.width: 1
                     x: {
                         var leftX = _ctxMenu.x - width - 6
@@ -1657,7 +1657,7 @@ Scope {
             }
             elide:          Text.ElideRight
             text:           (menuItem.checked ? "✓  " : "") + menuItem.label
-            color:          menuItem.enabled ? (menuItem.destructive ? "#ff6b6b" : "#f2f2f2") : "#66ffffff"
+            color:          menuItem.enabled ? (menuItem.destructive ? "#ff6b6b" : Theme.pick(Theme.textPrimary, "#f2f2f2")) : Theme.pick(Theme.textSecondary, "#66ffffff")
             font.pixelSize: 13
             renderType:     Text.NativeRendering
         }
@@ -1697,7 +1697,7 @@ Scope {
                 verticalCenter: parent.verticalCenter
             }
             height: 1
-            color:  "#22ffffff"
+            color:  Theme.pick("#22000000", "#22ffffff")
         }
     }
 

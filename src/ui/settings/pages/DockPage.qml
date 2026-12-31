@@ -167,6 +167,8 @@ ContentPage {
         }
     }
 
+    HotCornersSection {}
+
     Item {
         Layout.fillWidth: true
         Layout.preferredHeight: 20

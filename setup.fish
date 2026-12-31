@@ -2165,44 +2165,40 @@ else if test -z "$HYPRLAND_INSTANCE_SIGNATURE"
 else
     set -l running 0
     qs_running; and set running 1
-    if test $running -eq 1; and test $shell_replaced -eq 0; and test $plugin_changed -eq 0; and not set -q _flag_reinstall
-        msg "    Quickshell tourne deja et ni son code ni le plugin n'ont change"
-    else
-        if test $running -eq 1
-            $qs_bin -c $qs_name kill >/dev/null 2>&1
-            for n in 1 2 3 4 5 6
-                qs_running; or break
-                sleep 0.5
-            end
-            qs_running; and pkill -u (id -u) -f -- (qs_pattern)
+    if test $running -eq 1
+        $qs_bin -c $qs_name kill >/dev/null 2>&1
+        for n in 1 2 3 4 5 6
+            qs_running; or break
             sleep 0.5
         end
-        shell_start_and_wait
-        if test $launch_verdict = ok
-            msg "    Quickshell lance et stable (8 s sans erreur ni plantage)"
-        else if test $launch_verdict = failed
-            msg "    Quickshell n'a pas demarre : la configuration ne se charge pas ou le shell plante" >&2
-            shell_report_failure
-            if test -n "$shell_backup_dir"; and test -d "$shell_backup_dir"
-                msg "    retour automatique a la version precedente du shell ($shell_backup_dir)" >&2
-                shell_stop
-                shell_restore_backup $shell_backup_dir
-                shell_start_and_wait
-                if test $launch_verdict = ok
-                    msg "    la version precedente tourne : la nouvelle version du shell est a corriger (journal : "(shell_log_path)")"
-                    set -a warnings "la nouvelle version du shell ne demarre pas : version precedente restauree"
-                else
-                    msg "    la version precedente ne demarre pas non plus : lis "(shell_log_path) >&2
-                    set -a warnings "aucune version du shell ne demarre (voir "(shell_log_path)")"
-                end
+        qs_running; and pkill -u (id -u) -f -- (qs_pattern)
+        sleep 0.5
+    end
+    shell_start_and_wait
+    if test $launch_verdict = ok
+        msg "    Quickshell lance et stable (8 s sans erreur ni plantage)"
+    else if test $launch_verdict = failed
+        msg "    Quickshell n'a pas demarre : la configuration ne se charge pas ou le shell plante" >&2
+        shell_report_failure
+        if test -n "$shell_backup_dir"; and test -d "$shell_backup_dir"
+            msg "    retour automatique a la version precedente du shell ($shell_backup_dir)" >&2
+            shell_stop
+            shell_restore_backup $shell_backup_dir
+            shell_start_and_wait
+            if test $launch_verdict = ok
+                msg "    la version precedente tourne : la nouvelle version du shell est a corriger (journal : "(shell_log_path)")"
+                set -a warnings "la nouvelle version du shell ne demarre pas : version precedente restauree"
             else
-                msg "    pas de sauvegarde a restaurer : pour revenir a une version stable, git -C $repo checkout main puis relance setup.fish --reinstall" >&2
-                set -a warnings "Quickshell n'a pas demarre (voir "(shell_log_path)")"
+                msg "    la version precedente ne demarre pas non plus : lis "(shell_log_path) >&2
+                set -a warnings "aucune version du shell ne demarre (voir "(shell_log_path)")"
             end
         else
-            msg "    Quickshell n'est pas stable apres 24 s : le lancement n'est pas confirme, lis "(shell_log_path) >&2
-            set -a warnings "lancement de Quickshell non confirme (voir "(shell_log_path)")"
+            msg "    pas de sauvegarde a restaurer : pour revenir a une version stable, git -C $repo checkout main puis relance setup.fish --reinstall" >&2
+            set -a warnings "Quickshell n'a pas demarre (voir "(shell_log_path)")"
         end
+    else
+        msg "    Quickshell n'est pas stable apres 24 s : le lancement n'est pas confirme, lis "(shell_log_path) >&2
+        set -a warnings "lancement de Quickshell non confirme (voir "(shell_log_path)")"
     end
 end
 

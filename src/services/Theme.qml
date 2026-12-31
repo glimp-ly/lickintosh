@@ -443,6 +443,33 @@ Singleton {
         return lua
     }
 
+    readonly property string missionPayload: {
+        var light = root.isLight
+        var accent = String(root.accent)
+        var hex = accent.length === 9 ? accent.substring(3) : accent.substring(1)
+        var colors = {
+            backdrop_color: light ? "ffffff33" : "00000040",
+            workspace_strip_background_color: light ? "ffffff59" : "1e1e1e4d",
+            workspace_strip_inactive_color: light ? "ffffff40" : "ffffff1f",
+            workspace_strip_active_color: light ? "ffffff8c" : "ffffff38",
+            workspace_strip_empty_color: light ? "ffffff33" : "ffffff14",
+            workspace_strip_new_color: light ? "ffffff40" : "ffffff1f",
+            workspace_strip_active_tint_color: hex + "33",
+            workspace_strip_plus_color: light ? "1d1d1fe0" : "ffffffe0",
+            focus_selected_color: hex + "f2",
+            focus_hover_color: light ? "1d1d1f66" : "ffffff8c"
+        }
+        var parts = []
+        for (var key in colors) parts.push(key + " = \"rgba(" + colors[key] + ")\"")
+        return "if hl.plugin and hl.plugin.hymission then hl.config({ plugin = { hymission = { " + parts.join(", ") + " } } }) end"
+    }
+
+    function applyMission() {
+        if (root.applyToCompositor) Quickshell.execDetached(["hyprctl", "eval", root.missionPayload])
+    }
+
+    onMissionPayloadChanged: root.applyMission()
+
     readonly property string blurSignature: root.compositorBlur ? root.blurPayload() : ""
 
     function sync() {
@@ -462,6 +489,7 @@ Singleton {
     function applySystem() {
         if (!root.applyToCompositor)
             return
+        root.applyMission()
         var scheme = root.isLight ? "prefer-light" : "prefer-dark"
         var script = "setkey() { if command -v dconf >/dev/null 2>&1; then dconf write \"/org/gnome/desktop/interface/$1\" \"'$2'\"; "
             + "elif command -v gsettings >/dev/null 2>&1; then gsettings set org.gnome.desktop.interface \"$1\" \"$2\"; fi; }; "

@@ -43,6 +43,14 @@ if mission then
             hymission = {
                 workspace_strip_anchor = "top",
                 hide_bar_when_strip = 0,
+                backdrop_blur = 1,
+                backdrop_color = "rgba(00000040)",
+                workspace_strip_background_color = "rgba(1e1e1e4d)",
+                workspace_strip_active_color = "rgba(ffffff38)",
+                workspace_strip_inactive_color = "rgba(ffffff1f)",
+                focus_selected_color = "rgba(0a84fff2)",
+                workspace_strip_new_color = "rgba(ffffff1f)",
+                workspace_strip_empty_color = "rgba(ffffff14)",
             },
         },
     })
