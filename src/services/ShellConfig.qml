@@ -299,6 +299,10 @@ Singleton {
                 property string bottomRight: "none"
             }
 
+            property JsonObject automations: JsonObject {
+                property list<var> items: []
+            }
+
             property JsonObject shortcuts: JsonObject {
                 property list<var> items: []
             }

@@ -408,7 +408,17 @@ Scope {
 
     function refreshUserActions() { userActionsProc.running = true }
 
-    readonly property var allActions: root.systemActions.concat(root.userActions).concat(
+    function quoted(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'" }
+    function toolCommand(args) { return "qs -p " + root.quoted(Quickshell.shellDir) + " ipc call tools " + args }
+
+    readonly property var toolActions: [
+        { title: I18n.tr("Outils d'écriture"), description: "SUPER + W", icon: "notch/list.svg", cmd: root.toolCommand("writing"), keywords: ["writing", "ecriture", "corriger", "reformuler"], instantClose: true },
+        { title: I18n.tr("Contexte d'écran"), description: "SUPER + I", icon: "search.svg", cmd: root.toolCommand("screen"), keywords: ["screen", "ecran", "ocr", "visuel"], instantClose: true },
+        { title: I18n.tr("Journal"), description: "SUPER + J", icon: "notch/list.svg", cmd: root.toolCommand("journal"), keywords: ["journal", "diary", "note"], instantClose: true },
+        { title: I18n.tr("Overlay de jeu"), description: "SUPER + G", icon: "indicator.svg", cmd: root.toolCommand("overlay"), keywords: ["game", "jeu", "overlay"], instantClose: true }
+    ]
+
+    readonly property var allActions: root.systemActions.concat(root.userActions).concat(root.toolActions).concat(
         ShortcutsState.items.map(function(s) {
             return {
                 title: s.name,
@@ -997,6 +1007,17 @@ Scope {
                         var sub = t.substring(1)
                         var out = []
 
+                        var eventRest = root.extractRest(sub, ["event ", "rdv "])
+                        if (eventRest !== null) {
+                            var parsed = ActionState.parseEvent(eventRest)
+                            if (parsed) {
+                                out.push({ title: parsed.title, description: Qt.formatDateTime(parsed.date, "dddd dd MMMM HH:mm"), icon: "notch/plus-circle.svg", cmd: root.toolCommand("event " + root.quoted(eventRest.trim())) })
+                            } else {
+                                out.push({ title: I18n.tr("Format : demain 15h dentiste"), description: ">rdv", icon: "notch/plus-circle.svg", dummy: true })
+                            }
+                            return out
+                        }
+
                         var calcRest = root.extractRest(sub, root.calcAliases)
                         if (calcRest !== null) {
                             var expr = calcRest.trim()
@@ -1109,6 +1130,7 @@ Scope {
                                                     out.push({ title: "Emoji",           description: "Prefix: >: ou >emoji",   icon: "face-smile",             dummy: true, targetPrefix: ">emoji " })
                                                     out.push({ title: I18n.tr("Traduction"), description: "Prefix: >tr [langue] texte", icon: "notch/globe.svg", dummy: true, targetPrefix: ">tr " })
                                                     out.push({ title: "Commande shell",  description: "Prefix: >$ ou >sh",      icon: "utilities-terminal",     dummy: true, targetPrefix: ">sh " })
+ out.push({ title: I18n.tr("Événement"), description: "Prefix: >rdv demain 15h dentiste", icon: "notch/plus-circle.svg", dummy: true, targetPrefix: ">rdv " })
                                                     out.push({ title: "Todo",            description: "Prefix: >+ ou >todo — vide pour voir la liste",    icon: "notch/check-circle.svg",               dummy: true, targetPrefix: ">todo " })
                                                 }
                                                 var sys2 = root.allActions.filter(function(a) {

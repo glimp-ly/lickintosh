@@ -178,6 +178,10 @@ The main modifier is `SUPER`.
 | `SUPER + SHIFT + Print` | Area screenshot, copied only |
 | `ALT + SUPER + Escape` | Kill a window (`hyprctl kill`) |
 
+Writing Tools (`SUPER + W`, on the selected text), screen context (`SUPER + I`, OCR of a region), Journal (`SUPER + J`, saved in `~/Documents/Journal`), game overlay (`SUPER + G`). Natural-language events in Spotlight: `>rdv demain 15h dentiste`. Automations (time, charger) are in Settings, Shortcuts.
+
+To store secrets in KeePassXC, enable *Secret Service integration* in its settings.
+
 Scripts can show a Live Activity in the notch: `qs -c lickintosh ipc call activity set <id> <title> <percent>`, then `... activity done <id>`.
 
 </details>

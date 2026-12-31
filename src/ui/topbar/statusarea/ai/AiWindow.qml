@@ -119,6 +119,18 @@ Scope {
                     function onOpenedChanged() { win.showProgress = root.opened ? 1 : 0 }
                 }
 
+                Timer {
+                    interval: 250
+                    repeat: true
+                    running: root.opened && ActionState.pendingPrompt !== ""
+                    onTriggered: {
+                        if (win.loading) return
+                        var prompt = ActionState.pendingPrompt
+                        ActionState.pendingPrompt = ""
+                        win.sendMessage(prompt)
+                    }
+                }
+
                 property bool   slashMenuOpen: false
                 property bool   recentsOpen:   false
                 property var    slashFiltered: []

@@ -279,4 +279,6 @@ ContentPage {
             }
         }
     }
+
+    AutomationSection {}
 }

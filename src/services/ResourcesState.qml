@@ -10,6 +10,7 @@ Singleton {
 
     reloadableId: "resourcesState"
 
+    property bool live: false
     property real cpuPercent:     0
     property string cpuName:      ""
     property real cpuTempC:       0
@@ -190,7 +191,7 @@ Singleton {
 
     Timer {
         interval: 2000
-        running: !GameMode.enabled
+        running: !GameMode.enabled || root.live
         repeat: true
         triggeredOnStart: true
         onTriggered: {

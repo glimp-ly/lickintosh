@@ -27,6 +27,7 @@ import qs.ui.lockscreen
 import qs.ui.desktop
 import qs.ui.widgets
 import qs.ui.hotcorners
+import qs.ui.tools
 
 ShellRoot {
     id: appRoot
@@ -67,6 +68,12 @@ ShellRoot {
         case "screenOff":     Hyprland.dispatch('hl.dsp.dpms({ action = "disable" })'); break
         }
     }
+
+    Connections {
+        target: ActionState
+        function onAssistantRequested() { appRoot.aiOpened = true }
+    }
+    ToolsPanels {}
 
     HotCorners {
         id: hotCorners
