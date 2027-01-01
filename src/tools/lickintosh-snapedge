@@ -1,0 +1,47 @@
+#!/bin/sh
+PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+export PATH
+REV=cb50e4caa5342c98bd03cfa22802c38a5e3c21c9
+URL="${LICKINTOSH_SNAPEDGE_URL:-https://github.com/hyprnux/hyprsnapedge}"
+LK=lickintosh
+[ "${LICKINTOSH_DEV:-}" = 1 ] && LK=lickintosh-dev
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}/$LK"
+SRC="$DATA/build/hyprsnapedge"
+SO="$DATA/plugins/hyprsnapedge.so"
+STAMP="$DATA/plugins/hyprsnapedge.rev"
+die() { echo "lickintosh-snapedge: $*" >&2; exit 1; }
+version() { echo "$REV $(pkg-config --modversion hyprland 2>/dev/null)"; }
+missing() {
+    for tool in git make g++ pkg-config; do
+        command -v "$tool" >/dev/null 2>&1 || printf ' %s' "$tool"
+    done
+    command -v pkg-config >/dev/null 2>&1 || return 0
+    pkg-config --exists hyprland || printf ' hyprland'
+}
+build() {
+    m="$(missing)"
+    [ -z "$m" ] || die "prerequis manquants :$m"
+    if [ -f "$SO" ] && [ -f "$STAMP" ] && [ "$(cat "$STAMP")" = "$(version)" ]; then
+        echo "hyprsnapedge est a jour"
+        return 0
+    fi
+    mkdir -p "$SRC" "$DATA/plugins" || exit 1
+    [ -d "$SRC/.git" ] || git -C "$SRC" init -q || die "git init"
+    if ! git -C "$SRC" cat-file -e "$REV^{commit}" 2>/dev/null; then
+        GIT_TERMINAL_PROMPT=0 git -C "$SRC" fetch -q --depth 1 "$URL" "$REV" || die "telechargement impossible"
+    fi
+    git -C "$SRC" checkout -q -f "$REV" || die "version introuvable : $REV"
+    rm -rf "$SRC/build"
+    lua="$(pkg-config --cflags lua 2>/dev/null || pkg-config --cflags lua5.4 2>/dev/null)"
+    make -C "$SRC" PREFIX_MAP="$lua" >/dev/null || die "echec de la compilation"
+    cp -f "$SRC/build/hyprsnapedge.so" "$SO.new" && mv -f "$SO.new" "$SO" || die "installation impossible : $SO"
+    version > "$STAMP"
+    rm -rf "$SRC/build"
+    echo "hyprsnapedge installe : $SO"
+}
+case "${1:-build}" in
+    build) build ;;
+    remove) rm -rf "$SRC" "$SO" "$STAMP" ;;
+    status) [ -f "$SO" ] && echo "hyprsnapedge : $(cat "$STAMP" 2>/dev/null)" || echo "hyprsnapedge : non installe" ;;
+    *) echo "usage: lickintosh-snapedge [build | remove | status]" >&2; exit 2 ;;
+esac

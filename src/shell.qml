@@ -28,6 +28,7 @@ import qs.ui.desktop
 import qs.ui.widgets
 import qs.ui.hotcorners
 import qs.ui.tools
+import qs.ui.snap
 
 ShellRoot {
     id: appRoot
@@ -74,6 +75,7 @@ ShellRoot {
         function onAssistantRequested() { appRoot.aiOpened = true }
     }
     ToolsPanels {}
+    SnapPreview {}
 
     HotCorners {
         id: hotCorners

@@ -622,11 +622,11 @@ function pkg_for --argument-names family item
         case hymission_build
             switch $family
                 case arch
-                    printf '%s\n' hyprland git cmake ninja pkgconf gcc lua glib2 gtk4 libadwaita gtk4-layer-shell
+                    printf '%s\n' hyprland git cmake ninja make pkgconf gcc lua glib2 gtk4 libadwaita gtk4-layer-shell
                 case debian
-                    printf '%s\n' hyprland hyprland-dev git cmake ninja-build pkg-config g++ liblua5.4-dev libglib2.0-dev libgtk-4-dev libadwaita-1-dev libgtk4-layer-shell-dev
+                    printf '%s\n' hyprland hyprland-dev git cmake ninja-build make pkg-config g++ liblua5.4-dev libglib2.0-dev libgtk-4-dev libadwaita-1-dev libgtk4-layer-shell-dev
                 case fedora
-                    printf '%s\n' hyprland-devel git cmake ninja-build pkgconf-pkg-config gcc-c++ lua-devel glib2-devel gtk4-devel libadwaita-devel gtk4-layer-shell-devel
+                    printf '%s\n' hyprland-devel git cmake ninja-build make pkgconf-pkg-config gcc-c++ lua-devel glib2-devel gtk4-devel libadwaita-devel gtk4-layer-shell-devel
             end
         case hyprpm hyprpm_build
             switch $family
@@ -1972,6 +1972,15 @@ else
     else
         set -a warnings "Mission Control : compilation de hymission impossible (relance setup.fish apres avoir installe les dependances)"
     end
+end
+
+say "Placement des fenetres (hyprsnapedge)"
+if test $dev_mode -eq 1
+    msg "    version de test : hyprsnapedge de la version stable inchange"
+else if run_logged "hyprsnapedge (make)" sh $src/tools/lickintosh-snapedge build
+    msg "    apercu de placement installe : glisse une fenetre flottante vers un bord"
+else
+    set -a warnings "Placement des fenetres : compilation de hyprsnapedge impossible (relance setup.fish apres avoir installe les dependances)"
 end
 
 say "Module presse-papiers natif (Lickintosh.Clipboard)"

@@ -180,6 +180,8 @@ The main modifier is `SUPER`.
 
 Writing Tools (`SUPER + W`, on the selected text), screen context (`SUPER + I`, OCR of a region), Journal (`SUPER + J`, saved in `~/Documents/Journal`), game overlay (`SUPER + G`). Natural-language events in Spotlight: `>rdv demain 15h dentiste`. Automations (time, charger) are in Settings, Shortcuts.
 
+Window snapping: drag a floating window (`SUPER + V` to float it) to a screen edge or corner. Uses [hyprsnapedge](https://github.com/hyprnux/hyprsnapedge) (BSD-3-Clause).
+
 To store secrets in KeePassXC, enable *Secret Service integration* in its settings.
 
 Scripts can show a Live Activity in the notch: `qs -c lickintosh ipc call activity set <id> <title> <percent>`, then `... activity done <id>`.
