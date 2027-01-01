@@ -1609,13 +1609,20 @@ Scope {
                                         if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_2) { searchField.text = ""; win.clickAction("files"); event.accepted = true; return }
                                         if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_3) { win.clickAction("actions"); event.accepted = true; return }
                                         if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_4) { searchField.text = ""; win.clickAction("clipboard"); event.accepted = true; return }
-                                        if (event.key === Qt.Key_Down)   { win.currentIdx = Math.min(win.currentIdx+1, Math.max(0, win.answers.length - 1)); event.accepted = true; return }
+                                        if (event.key === Qt.Key_Down) {
+                                            if (win.answers.length > 0) {
+                                                results.beginKeyboardNav()
+                                                win.currentIdx = (win.currentIdx + 1) % win.answers.length
+                                            }
+                                            event.accepted = true; return
+                                        }
                                         if (event.key === Qt.Key_Up) {
-                                            if (win.currentIdx === 0 && (searchField.text === "" || win.historyIdx >= 0) && root.queryHistory.length > 0) {
+                                            if (win.selectedAction !== "clipboard" && win.currentIdx === 0 && (searchField.text === "" || win.historyIdx >= 0) && root.queryHistory.length > 0) {
                                                 win.historyIdx = Math.min(win.historyIdx + 1, root.queryHistory.length - 1)
                                                 searchField.applyPrefix(root.queryHistory[win.historyIdx])
-                                            } else {
-                                                win.currentIdx = Math.max(win.currentIdx-1, 0)
+                                            } else if (win.answers.length > 0) {
+                                                results.beginKeyboardNav()
+                                                win.currentIdx = (win.currentIdx - 1 + win.answers.length) % win.answers.length
                                             }
                                             event.accepted = true; return
                                         }

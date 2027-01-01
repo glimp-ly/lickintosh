@@ -25,22 +25,38 @@ ListView {
     signal todoAddRequested(string text)
     signal todoItemActivated(var id, bool done)
 
+    property bool  _keyboardNav: false
+    property point _lastMousePos: Qt.point(-1, -1)
+
+    function beginKeyboardNav() {
+        _keyboardNav = true
+        _lastMousePos = Qt.point(-1, -1)
+    }
+
     function shQuote(s) {
         return "'" + String(s).replace(/'/g, "'\\''") + "'"
     }
 
     function activateIndex(idx) {
         var item = itemAtIndex(idx)
+        if (!item && idx >= 0 && idx < count) {
+            positionViewAtIndex(idx, ListView.Contain)
+            item = itemAtIndex(idx)
+        }
         if (item) item.activate()
     }
 
     onCurrentIdxChanged: {
-        positionViewAtIndex(currentIdx, ListView.Contain)
+        if (currentIdx < 0 || currentIdx >= count) return
+        if (currentIdx === 0) positionViewAtBeginning()
+        else if (currentIdx === count - 1) positionViewAtEnd()
+        else positionViewAtIndex(currentIdx, ListView.Contain)
     }
 
     spacing: 2
     implicitHeight: contentHeight
     boundsBehavior: Flickable.StopAtBounds
+    clip: true
 
     model: ScriptModel {
         values: (root.searchText === "" && !root.showWhenEmpty) ? [] : root.answers
@@ -263,7 +279,22 @@ ListView {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape:  Qt.PointingHandCursor
-            onEntered:  { root.hoveredIdx(row.index) }
+            onEntered: {
+                if (!root._keyboardNav)
+                    root.hoveredIdx(row.index)
+            }
+            onPositionChanged: function(mouse) {
+                var pt = mapToItem(root, mouse.x, mouse.y)
+                if (root._lastMousePos.x < 0) {
+                    root._lastMousePos = pt
+                    return
+                }
+                if (Math.abs(pt.x - root._lastMousePos.x) >= 2 || Math.abs(pt.y - root._lastMousePos.y) >= 2) {
+                    root._lastMousePos = pt
+                    root._keyboardNav = false
+                    root.hoveredIdx(row.index)
+                }
+            }
             onClicked: {
                 if (row.modelData.dummy && row.modelData.targetPrefix) {
                     searchField.applyPrefix(row.modelData.targetPrefix)
