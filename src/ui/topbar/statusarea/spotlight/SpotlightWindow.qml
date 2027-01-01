@@ -1537,8 +1537,20 @@ Scope {
                                         if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_2) { searchField.text = ""; win.clickAction("files"); event.accepted = true; return }
                                         if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_3) { win.clickAction("actions"); event.accepted = true; return }
                                         if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_4) { searchField.text = ""; win.clickAction("clipboard"); event.accepted = true; return }
-                                        if (event.key === Qt.Key_Down)   { win.currentIdx = Math.min(win.currentIdx+1, Math.max(0, win.answers.length - 1)); event.accepted = true; return }
-                                        if (event.key === Qt.Key_Up)     { win.currentIdx = Math.max(win.currentIdx-1, 0); event.accepted = true; return }
+                                        if (event.key === Qt.Key_Down) {
+                                            if (win.answers.length > 0) {
+                                                results.beginKeyboardNav()
+                                                win.currentIdx = (win.currentIdx + 1) % win.answers.length
+                                            }
+                                            event.accepted = true; return
+                                        }
+                                        if (event.key === Qt.Key_Up) {
+                                            if (win.answers.length > 0) {
+                                                results.beginKeyboardNav()
+                                                win.currentIdx = (win.currentIdx - 1 + win.answers.length) % win.answers.length
+                                            }
+                                            event.accepted = true; return
+                                        }
                                         if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                                             var current = win.answers[win.currentIdx]
                                             if (current && current.dummy && current.targetPrefix) {
