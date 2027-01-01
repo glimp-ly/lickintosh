@@ -23,7 +23,9 @@ Loader {
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
-        WlrLayershell.namespace: "lickintosh:tools"
+        WlrLayershell.namespace: "quickshell:tools"
+
+        GlassBackdrop { element: "menus" }
 
         MouseArea {
             anchors.fill: parent
@@ -39,6 +41,15 @@ Loader {
             color: "transparent"
             focus: true
             Keys.onEscapePressed: ActionState.panel = ""
+            Keys.onPressed: event => {
+                var view = content.item ? content.item : null
+                if (!view || view.count === undefined) return
+                if (event.key === Qt.Key_Down || event.key === Qt.Key_Tab) view.cursor = (view.cursor + 1) % view.count
+                else if (event.key === Qt.Key_Up || event.key === Qt.Key_Backtab) view.cursor = (view.cursor + view.count - 1) % view.count
+                else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) view.activate()
+                else return
+                event.accepted = true
+            }
 
             opacity: 0
             scale: 0.96
@@ -49,7 +60,7 @@ Loader {
             BoxGlass {
                 anchors.fill: parent
                 radius: 18
-                color: Theme.popup(Qt.rgba(0.08, 0.08, 0.08, 0.85))
+                color: Theme.popup(Qt.rgba(0.08, 0.08, 0.08, 0.75))
                 rimStrength: 1.7
                 light: "#20ffffff"
             }
@@ -74,9 +85,11 @@ Loader {
                 }
 
                 Loader {
+                    id: content
                     Layout.fillWidth: true
                     sourceComponent: ActionState.panel === "journal" ? journal
-                                   : ActionState.panel === "overlay" ? overlay : chooser
+                                   : ActionState.panel === "overlay" ? overlay
+                                   : ActionState.panel === "message" ? message : chooser
                 }
             }
         }
@@ -89,7 +102,10 @@ Loader {
             Layout.fillWidth: true
             implicitHeight: 34
             radius: 9
-            color: on ? Theme.accent : hover.containsMouse ? Theme.fillRow : "transparent"
+            property bool current: false
+            color: on ? Theme.accent : current || hover.containsMouse ? Theme.fillRow : "transparent"
+            border.width: current ? 1 : 0
+            border.color: Theme.accent
 
             CFText {
                 anchors.verticalCenter: parent.verticalCenter
@@ -110,10 +126,24 @@ Loader {
         }
 
         Component {
+            id: message
+
+            CFText {
+                text: ActionState.subject
+                wrapMode: Text.Wrap
+                font.pixelSize: 13
+            }
+        }
+
+        Component {
             id: chooser
 
             ColumnLayout {
+                id: list
                 spacing: 4
+                property int cursor: 0
+                readonly property int count: actions.count
+                function activate() { actions.itemAt(list.cursor).picked() }
 
                 CFText {
                     Layout.fillWidth: true
@@ -127,6 +157,7 @@ Loader {
                 }
 
                 Repeater {
+                    id: actions
                     model: ActionState.kind === "writing" ? [
                         { label: I18n.tr("Corriger"), ask: "Fix spelling and grammar. Keep the original language. Reply with the corrected text only." },
                         { label: I18n.tr("Reformuler"), ask: "Rewrite this text so it is clearer. Keep the original language. Reply with the text only." },
@@ -143,6 +174,8 @@ Loader {
 
                     Row_ {
                         required property var modelData
+                        required property int index
+                        current: list.cursor === index
                         label: modelData.label
                         onPicked: {
                             if (modelData.search) ActionState.search(ActionState.subject)
@@ -239,7 +272,11 @@ Loader {
             id: overlay
 
             ColumnLayout {
+                id: game
                 spacing: 4
+                property int cursor: 0
+                readonly property int count: 3
+                function activate() { [gameRow, dndRow, shotRow][game.cursor].picked() }
 
                 CFText {
                     text: "CPU " + Math.round(ResourcesState.cpuPercent) + " %  ·  RAM " + ResourcesState.memoryUsedGb.toFixed(1) + " / " + ResourcesState.memoryTotalGb.toFixed(1) + " Go"
@@ -250,18 +287,24 @@ Loader {
                 Component.onDestruction: ResourcesState.live = false
 
                 Row_ {
+                    id: gameRow
+                    current: game.cursor === 0
                     label: I18n.tr("Mode jeu")
                     on: GameMode.enabled
                     onPicked: GameMode.toggle()
                 }
 
                 Row_ {
+                    id: dndRow
+                    current: game.cursor === 1
                     label: I18n.tr("Ne pas déranger")
                     on: NotifService.dndEnabled
                     onPicked: NotifService.dndEnabled = !NotifService.dndEnabled
                 }
 
                 Row_ {
+                    id: shotRow
+                    current: game.cursor === 2
                     label: I18n.tr("Capturer l'écran")
                     onPicked: {
                         ActionState.panel = ""

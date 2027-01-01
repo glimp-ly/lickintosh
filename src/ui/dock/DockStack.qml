@@ -4,6 +4,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import qs.services
+import qs.components.glass
 
 PanelWindow {
     id: root
@@ -36,7 +37,7 @@ PanelWindow {
     }
 
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.namespace: "lickintosh:dock-stack"
+    WlrLayershell.namespace: "quickshell:dock-stack"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
@@ -88,6 +89,8 @@ PanelWindow {
         onFinished: root.closeRequested()
     }
 
+    GlassBackdrop { element: "menus" }
+
     Item {
         anchors.fill: parent
         focus: true
@@ -127,7 +130,14 @@ PanelWindow {
                     width: Math.min(_fanLabel.implicitWidth, 220) + 20
                     height: 24
                     radius: 12
-                    color: Theme.popup("#EE181818")
+                    color: "transparent"
+
+                    BoxGlass {
+                        anchors.fill: parent
+                        radius: 12
+                        color: Theme.popup(Qt.rgba(0.08, 0.08, 0.08, 0.75))
+                        light: "#20ffffff"
+                    }
 
                     Text {
                         id: _fanLabel
@@ -156,9 +166,7 @@ PanelWindow {
             width: columns * 92 + 24
             height: rows * 92 + 68
             radius: 18
-            color: Theme.popup("#EE181818")
-            border.color: "#33ffffff"
-            border.width: 1
+            color: "transparent"
             opacity: root.progress
             scale: 0.85 + 0.15 * root.progress
             transformOrigin: root.edge === "top" ? Item.Top : root.edge === "left" ? Item.Left : root.edge === "right" ? Item.Right : Item.Bottom
@@ -168,6 +176,14 @@ PanelWindow {
             y: root.edge === "left" || root.edge === "right" ? Math.max(8, Math.min(root.anchorY - height / 2, parent.height - height - 8))
              : root.edge === "top" ? root.anchorY + 48
              : root.anchorY - height - 48
+
+            BoxGlass {
+                anchors.fill: parent
+                radius: 18
+                color: Theme.popup(Qt.rgba(0.08, 0.08, 0.08, 0.75))
+                rimStrength: 1.7
+                light: "#20ffffff"
+            }
 
             MouseArea { anchors.fill: parent }
 

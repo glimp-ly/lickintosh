@@ -606,7 +606,7 @@ Scope {
         interval: 800
         repeat:   false
         onTriggered: {
-            if (!dockRoot.pinned && dockRoot.stackPath === "") {
+            if (!dockRoot.pinned && dockRoot.stackPath === "" && dockRoot.customizeFolder === null) {
                 dockRoot._dockReveal = false
                 dockRoot.closeContextMenu()
             }
@@ -737,6 +737,16 @@ Scope {
 
     property var customizeFolder: null
 
+    onCustomizeFolderChanged: {
+        if (dockRoot.pinned) return
+        if (dockRoot.customizeFolder !== null) {
+            _hideTimer.stop()
+            dockRoot._dockReveal = true
+        } else if (!dockRoot.hoverActive) {
+            _hideTimer.restart()
+        }
+    }
+
     function styleKey(path) {
         var base = DesktopFiles.dir + "/"
         if (path.indexOf(base) === 0 && path.substring(base.length).indexOf("/") < 0) return path.substring(base.length)
@@ -744,7 +754,7 @@ Scope {
     }
 
     function openFolderCustomize(path) {
-        dockRoot.customizeFolder = { name: dockRoot.styleKey(path), label: path.split("/").pop() }
+        dockRoot.customizeFolder = { name: dockRoot.styleKey(path), label: path.split("/").pop(), anchor: { x: dockRoot.menuX, y: dockRoot.menuY, edge: dockRoot.isLeft ? "left" : dockRoot.isRight ? "right" : dockRoot.isTop ? "top" : "bottom" } }
     }
 
     function fileIconPath(entry) {
@@ -1339,6 +1349,8 @@ Scope {
                 WlrLayershell.namespace: "quickshell:dock-folder"
                 WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
 
+                GlassBackdrop { element: "menus" }
+
                 FolderCustomizePopup {
                     target: dockRoot.customizeFolder
                     onCloseRequested: dockRoot.customizeFolder = null
@@ -1384,6 +1396,8 @@ Scope {
                 color:         "transparent"
 
                 mask: Region { item: _catcherArea }
+
+                GlassBackdrop { element: "menus" }
 
                 MouseArea {
                     id: _catcherArea

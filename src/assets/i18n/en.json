@@ -1192,5 +1192,6 @@
   "Heure invalide (ex. 22:00).": "Invalid time (e.g. 22:00).",
   "Overlay de jeu": "Game overlay",
   "Événement": "Event",
-  "Envoyer avec LocalSend": "Send with LocalSend"
+  "Envoyer avec LocalSend": "Send with LocalSend",
+  "Aucun texte reconnu dans la zone.": "No text recognised in the region."
 }

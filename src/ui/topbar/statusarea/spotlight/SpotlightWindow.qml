@@ -408,14 +408,11 @@ Scope {
 
     function refreshUserActions() { userActionsProc.running = true }
 
-    function quoted(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'" }
-    function toolCommand(args) { return "qs -p " + root.quoted(Quickshell.shellDir) + " ipc call tools " + args }
-
     readonly property var toolActions: [
-        { title: I18n.tr("Outils d'écriture"), description: "SUPER + W", icon: "notch/list.svg", cmd: root.toolCommand("writing"), keywords: ["writing", "ecriture", "corriger", "reformuler"], instantClose: true },
-        { title: I18n.tr("Contexte d'écran"), description: "SUPER + I", icon: "search.svg", cmd: root.toolCommand("screen"), keywords: ["screen", "ecran", "ocr", "visuel"], instantClose: true },
-        { title: I18n.tr("Journal"), description: "SUPER + J", icon: "notch/list.svg", cmd: root.toolCommand("journal"), keywords: ["journal", "diary", "note"], instantClose: true },
-        { title: I18n.tr("Overlay de jeu"), description: "SUPER + G", icon: "indicator.svg", cmd: root.toolCommand("overlay"), keywords: ["game", "jeu", "overlay"], instantClose: true }
+        { title: I18n.tr("Outils d'écriture"), description: "SUPER + W", icon: "notch/list.svg", tool: "writing", keywords: ["writing", "ecriture", "corriger", "reformuler"], instantClose: true },
+        { title: I18n.tr("Contexte d'écran"), description: "SUPER + I", icon: "search.svg", tool: "screen", keywords: ["screen", "ecran", "ocr", "visuel"], instantClose: true },
+        { title: I18n.tr("Journal"), description: "SUPER + J", icon: "notch/list.svg", tool: "journal", keywords: ["journal", "diary", "note"], instantClose: true },
+        { title: I18n.tr("Overlay de jeu"), description: "SUPER + G", icon: "indicator.svg", tool: "overlay", keywords: ["game", "jeu", "overlay"], instantClose: true }
     ]
 
     readonly property var allActions: root.systemActions.concat(root.userActions).concat(root.toolActions).concat(
@@ -1011,7 +1008,7 @@ Scope {
                         if (eventRest !== null) {
                             var parsed = ActionState.parseEvent(eventRest)
                             if (parsed) {
-                                out.push({ title: parsed.title, description: Qt.formatDateTime(parsed.date, "dddd dd MMMM HH:mm"), icon: "notch/plus-circle.svg", cmd: root.toolCommand("event " + root.quoted(eventRest.trim())) })
+                                out.push({ title: parsed.title, description: Qt.formatDateTime(parsed.date, "dddd dd MMMM HH:mm"), icon: "notch/plus-circle.svg", eventText: eventRest.trim() })
                             } else {
                                 out.push({ title: I18n.tr("Format : demain 15h dentiste"), description: ">rdv", icon: "notch/plus-circle.svg", dummy: true })
                             }
@@ -1207,7 +1204,8 @@ Scope {
                     if (a.randomWallpaper) return I18n.tr("Changer")
                     if (a.reindex) return I18n.tr("Actualiser")
                     if (a.screenshotMode) return I18n.tr("Capturer")
-                    if (a.cmd) return I18n.tr("Exécuter")
+                    if (a.cmd || a.tool) return I18n.tr("Exécuter")
+                    if (a.eventText) return I18n.tr("Ajouter")
                     if (a.path) return I18n.tr("Ouvrir")
                     return ""
                 }

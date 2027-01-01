@@ -363,6 +363,13 @@ Singleton {
     }
 
     function popupPos(target, cw, ch, pw, ph) {
+        if (target && target.anchor) {
+            var a = target.anchor
+            var side = a.edge === "left" || a.edge === "right"
+            var ax = a.edge === "left" ? a.x + 48 : a.edge === "right" ? a.x - cw - 48 : a.x - cw / 2
+            var ay = a.edge === "top" ? a.y + 48 : side ? a.y - ch / 2 : a.y - ch - 48
+            return Qt.point(Math.round(Math.max(12, Math.min(ax, pw - cw - 12))), Math.round(Math.max(12, Math.min(ay, ph - ch - 12))))
+        }
         if (!target || !target.rect) return Qt.point(Math.round((pw - cw) / 2), Math.round((ph - ch) / 2))
         var r = target.rect
         var x = r.x - cw - 12

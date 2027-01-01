@@ -360,5 +360,7 @@
   "Envoyer avec LocalSend": "Envoyer avec LocalSend",
   "Mode jeu": "Mode jeu",
   "Ajouter": "Ajouter",
-  "Supprimer": "Supprimer"
+  "Supprimer": "Supprimer",
+  "Aucun texte reconnu dans la zone.": "Aucun texte reconnu dans la zone.",
+  "Désactivé": "Désactivé"
 }

@@ -59,8 +59,12 @@ local function setZoom(value)
 end
 
 hl.bind("ALT + " .. mainMod .. " + code:17", function() setZoom(zoom > 1 and 1 or 2) end)
-hl.bind("ALT + " .. mainMod .. " + code:21", function() setZoom(zoom * 1.25) end, { repeating = true })
-hl.bind("ALT + " .. mainMod .. " + code:20", function() setZoom(zoom / 1.25) end, { repeating = true })
+for _, key in ipairs({ "plus", "equal", "KP_Add" }) do
+    hl.bind("ALT + " .. key, function() setZoom(zoom * 1.25) end, { repeating = true })
+end
+for _, key in ipairs({ "minus", "KP_Subtract" }) do
+    hl.bind("ALT + " .. key, function() setZoom(zoom / 1.25) end, { repeating = true })
+end
 hl.bind("CTRL + " .. mainMod .. " + mouse_up", function() setZoom(zoom * 1.25) end)
 hl.bind("CTRL + " .. mainMod .. " + mouse_down", function() setZoom(zoom / 1.25) end)
 

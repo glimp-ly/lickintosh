@@ -52,17 +52,29 @@ Singleton {
         _screenDelay.restart()
     }
 
+    function fail(kind, message) {
+        root.kind = kind
+        root.subject = message
+        root.panel = "message"
+    }
+
+    function run(name) {
+        if (name === "writing") root.writing()
+        else if (name === "screen") root.screen()
+        else root.toggle(name)
+    }
+
     function toggle(name) {
         root.panel = root.panel === name ? "" : name
     }
 
     Process {
         id: _selection
-        command: ["sh", "-c", "wl-paste -p -n 2>/dev/null || wl-paste -n 2>/dev/null"]
+        command: ["sh", "-c", "wl-paste -p -n -t text 2>/dev/null || wl-paste -n -t text 2>/dev/null"]
         stdout: StdioCollector {
             onStreamFinished: {
                 if (text.trim() === "") {
-                    root.notify(I18n.tr("Outils d'écriture"), I18n.tr("Sélectionne d'abord du texte."))
+                    root.fail("writing", I18n.tr("Sélectionne d'abord du texte."))
                     return
                 }
                 root.subject = text.slice(0, 12000)
@@ -80,15 +92,19 @@ Singleton {
 
     Process {
         id: _ocr
-        command: ["sh", "-c", "command -v tesseract >/dev/null && command -v slurp >/dev/null || exit 3; g=$(slurp) || exit 0; l=$(tesseract --list-langs 2>/dev/null | grep -xE 'fra|eng|spa' | paste -sd+); grim -g \"$g\" - | tesseract - - ${l:+-l \"$l\"} 2>/dev/null"]
+        command: ["sh", "-c", "command -v tesseract >/dev/null && command -v slurp >/dev/null || exit 3; g=$(slurp) || exit 4; l=$(tesseract --list-langs 2>/dev/null | grep -xE 'fra|eng|spa' | paste -sd+ -); grim -g \"$g\" - | tesseract - - ${l:+-l \"$l\"} 2>/dev/null"]
         stdout: StdioCollector { id: _ocrOut }
         onExited: code => {
+            if (code === 4) return
             if (code === 3) {
-                root.notify(I18n.tr("Contexte d'écran"), I18n.tr("tesseract et slurp sont nécessaires (relance setup.fish)."))
+                root.fail("screen", I18n.tr("tesseract et slurp sont nécessaires (relance setup.fish)."))
                 return
             }
             var found = _ocrOut.text.trim()
-            if (found === "") return
+            if (found === "") {
+                root.fail("screen", I18n.tr("Aucun texte reconnu dans la zone."))
+                return
+            }
             root.subject = found.slice(0, 12000)
             root.kind = "screen"
             root.panel = "chooser"

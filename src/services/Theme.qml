@@ -407,7 +407,7 @@ Singleton {
         return "{ " + parts.join(", ") + " }"
     }
 
-    readonly property var blurLayerNamespaces: ["dock", "globalmenu", "applemenu", "notifcenter", "notifpopup", "ai", "spotlight", "cc", "statusmenu", "about", "power", "reload-popup", "osd", "btbattery", "batteryosd", "switcher"]
+    readonly property var blurLayerNamespaces: ["dock", "globalmenu", "applemenu", "notifcenter", "notifpopup", "ai", "spotlight", "cc", "statusmenu", "about", "power", "reload-popup", "osd", "btbattery", "batteryosd", "switcher", "dock-catcher", "dock-folder", "dock-stack", "tools"]
 
     function layerIgnoreEffective() {
         var lowest = root.glassValue("*", "surfaceAlpha")

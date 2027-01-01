@@ -1469,5 +1469,6 @@
   "Heure invalide (ex. 22:00).": "Hora no válida (p. ej. 22:00).",
   "Overlay de jeu": "Superposición de juego",
   "Événement": "Evento",
-  "Envoyer avec LocalSend": "Enviar con LocalSend"
+  "Envoyer avec LocalSend": "Enviar con LocalSend",
+  "Aucun texte reconnu dans la zone.": "No se reconoció texto en la zona."
 }

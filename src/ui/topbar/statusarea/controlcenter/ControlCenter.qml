@@ -188,7 +188,10 @@ Scope {
         return root._slotMemo[id + "y"] !== undefined ? root._slotMemo[id + "y"] : 0
     }
 
-    property real themeContentH: 640
+    property string fanKind: "theme"
+    property real themeFanH: 640
+    property real focusFanH: 320
+    readonly property real themeContentH: root.fanKind === "focus" ? root.focusFanH : root.themeFanH
     property real playerContentH: 560
 
     readonly property int _lastVisibleRow: ControlCatalog.shownRows - 1
@@ -1660,10 +1663,16 @@ Scope {
                                 }
                                 MouseArea {
                                     anchors.fill: parent
-                                    acceptedButtons: Qt.LeftButton | Qt.RightButton
                                     onClicked: function(mouse) {
-                                        if (mouse.button === Qt.RightButton) NotifService.cycleFocus()
-                                        else NotifService.dndEnabled = !NotifService.dndEnabled
+                                        if (mouse.x <= focusCircle.x + focusCircle.width) {
+                                            NotifService.dndEnabled = !NotifService.dndEnabled
+                                            return
+                                        }
+                                        root.wifiOpened = false
+                                        root.btOpened = false
+                                        root.playerExpanded = false
+                                        root.fanKind = "focus"
+                                        root.themeOpened = true
                                     }
                                     onPressed: focusWidget.isPressed = true
                                     onReleased: focusWidget.isPressed = false
@@ -1907,6 +1916,7 @@ Scope {
                                         root.wifiOpened = false
                                         root.btOpened = false
                                         root.playerExpanded = false
+                                        root.fanKind = "theme"
                                         root.themeOpened = true
                                     }
                                     onPressed: themeWidget.isPressed = true
@@ -1918,12 +1928,23 @@ Scope {
 
                     ThemeFan {
                         id: themeFan
-                        onContentHChanged: root.themeContentH = themeFan.contentH
-                        Component.onCompleted: root.themeContentH = themeFan.contentH
+                        onContentHChanged: root.themeFanH = themeFan.contentH
+                        Component.onCompleted: root.themeFanH = themeFan.contentH
                         width: root.gridImplicitWidth
                         height: themeFan.contentH
                         z: 120
-                        open: root.themeOpened
+                        open: root.themeOpened && root.fanKind === "theme"
+                        glassBackdrop: ccBackdrop
+                    }
+
+                    FocusFan {
+                        id: focusFan
+                        onContentHChanged: root.focusFanH = focusFan.contentH
+                        Component.onCompleted: root.focusFanH = focusFan.contentH
+                        width: root.gridImplicitWidth
+                        height: focusFan.contentH
+                        z: 120
+                        open: root.themeOpened && root.fanKind === "focus"
                         glassBackdrop: ccBackdrop
                     }
 
