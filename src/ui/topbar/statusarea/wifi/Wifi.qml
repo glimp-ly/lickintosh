@@ -14,6 +14,7 @@ Item {
         : 0
 
     property string networkIcon: {
+        if (NetworkManager.ethernetConnected) return "network-wired-symbolic.svg";
         if (!NetworkManager.wifiEnabled || networkStrength === 0) return "wifi-off-clear.svg";
         if (networkStrength > 90) return "nm-signal-100-symbolic.svg";
         if (networkStrength > 66) return "nm-signal-66-symbolic.svg";
