@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.VectorImage
 import Quickshell
 import Quickshell.Io
+import qs.services
 
 Item {
     id: root
@@ -50,6 +51,7 @@ Item {
     Component.onCompleted: fetchSignal.running = true
 
     property string networkIcon: {
+        if (NetworkManager.ethernetConnected) return "network-wired-symbolic.svg";
         if (networkStrength == 0) return "wifi-off-clear.svg";
         if (networkStrength > 90) return "nm-signal-100-symbolic.svg";
         if (networkStrength > 66) return "nm-signal-66-symbolic.svg";
